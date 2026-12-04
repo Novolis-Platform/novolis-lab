@@ -3,7 +3,7 @@
     <NovolisGraphicalProfile>true</NovolisGraphicalProfile>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0-android</TargetFramework>
-    <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <Nullable>enable</Nullable>
     <ApplicationId>com.novolis.cursorremote</ApplicationId>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
