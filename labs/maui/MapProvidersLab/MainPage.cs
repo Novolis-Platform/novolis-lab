@@ -955,7 +955,7 @@ public sealed partial class MainPage : TabbedPage, IDisposable
                 map = new MapView
                 {
                     TileSource = source,
-                    Viewport = new MapViewport(DefaultCenter, 13),
+                    Viewport = new(DefaultCenter, 13),
                     InteractionOptions = new MapInteractionOptions
                     {
                         EnableClipboardShortcuts = true,
@@ -1294,12 +1294,12 @@ public sealed partial class MainPage : TabbedPage, IDisposable
     }
 
     static void SetZoom(MapView map, double zoom) =>
-        map.Viewport = new MapViewport(
+        map.Viewport = new(
             map.Viewport.Center,
             global::System.Math.Clamp(
                 zoom,
-                MapViewport.MinimumZoom,
-                MapViewport.MaximumZoom));
+                WebMercatorTiles.MinimumZoom,
+                WebMercatorTiles.MaximumZoom));
 
     sealed record MapSourceDefinition(
         string Name,
