@@ -9,7 +9,7 @@ Connects to a running Avalonia app with the agent host enabled (e.g. **StudioChr
 ```powershell
 cd novolis-lab
 dotnet build labs/commands/AvaloniaAgentMcp -c Release
-dotnet exec labs/commands/AvaloniaAgentMcp/bin/Release/net10.0/AvaloniaAgentMcp.dll --mcp
+dotnet exec labs/commands/AvaloniaAgentMcp/bin/Release/net11.0/AvaloniaAgentMcp.dll --mcp
 ```
 
 Default (no args) also starts MCP stdio mode. Any other args print usage and exit `1`.

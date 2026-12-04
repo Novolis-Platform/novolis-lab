@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- .NET SDK 10.0.100+ (`global.json`)
+- .NET SDK 11.0.100+ (`global.json`)
 - Git 2.40+
 - GitHub CLI (`gh`) logged in (`configure-gpr-user-nuget.ps1` uses your current token)
 - For graphical samples: a desktop environment (Raylib apps)

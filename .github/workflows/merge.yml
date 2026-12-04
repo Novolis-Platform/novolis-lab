@@ -30,7 +30,7 @@ jobs:
           submodules: false
       - uses: Novolis-Platform/novolis-workflows/actions/setup-dotnet@main
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - name: Validate labs manifest
         run: dotnet run --project tools/LabsManifest/LabsManifest.csproj --no-launch-profile -- validate --repo "$GITHUB_WORKSPACE"
       - name: Resolve changed-lab matrix
@@ -82,7 +82,7 @@ jobs:
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
       - uses: Novolis-Platform/novolis-workflows/actions/setup-dotnet@main
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
       - name: Install required MAUI workloads
         shell: bash
         env:

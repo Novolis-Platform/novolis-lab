@@ -5,7 +5,7 @@
 //   dotnet run --file …\fetch-hoydedata-nhm.cs -- --dtm-only
 //
 #:project d:\novolis\novolis-lab\labs\simulation\ArtillerySimulator\scripts\MapPipeline.Support\MapPipeline.Support.csproj
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 #:property ManagePackageVersionsCentrally=false

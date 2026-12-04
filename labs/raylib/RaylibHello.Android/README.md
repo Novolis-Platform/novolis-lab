@@ -1,6 +1,6 @@
 # RaylibHello.Android
 
-Minimal `net10.0-android` NativeActivity that loads **`libnovolis_raylib_android.so`** from `Novolis.Raylib.Native` (`android-arm64`).
+Minimal `net11.0-android` NativeActivity that loads **`libnovolis_raylib_android.so`** from `Novolis.Raylib.Native` (`android-arm64`).
 
 Not registered in `Novolis.Lab.slnx` (Linux CI lacks the Android workload). Build this `.csproj` locally.
 

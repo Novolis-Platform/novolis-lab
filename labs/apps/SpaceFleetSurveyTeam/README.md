@@ -15,7 +15,7 @@ experiments while the survey loop is being developed.
 |---------|------|------|
 | `SpaceFleetSurveyTeam` | `SpaceFleetSurveyTeam/` | Shared field shell UI, survey loop stubs |
 | `SpaceFleetSurveyTeam.Desktop` | `SpaceFleetSurveyTeam.Desktop/` | Windows head (`WinExe`) |
-| `SpaceFleetSurveyTeam.Android` | `SpaceFleetSurveyTeam.Android/` | Android APK (`net10.0-android`, API 23+) |
+| `SpaceFleetSurveyTeam.Android` | `SpaceFleetSurveyTeam.Android/` | Android APK (`net11.0-android`, API 23+) |
 
 ## Run (Desktop)
 

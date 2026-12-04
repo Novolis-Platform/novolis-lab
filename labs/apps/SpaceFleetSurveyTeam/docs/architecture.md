@@ -22,4 +22,4 @@ Sonic and photonic pipelines analyse live signals only. No retained audio or ima
 |---------|------|
 | `SpaceFleetSurveyTeam` | Shared UI + survey loop stubs |
 | `SpaceFleetSurveyTeam.Desktop` | Windows UI iteration |
-| `SpaceFleetSurveyTeam.Android` | Phone field instrument (`net10.0-android`) |
+| `SpaceFleetSurveyTeam.Android` | Phone field instrument (`net11.0-android`) |

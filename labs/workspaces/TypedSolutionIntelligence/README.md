@@ -43,14 +43,14 @@ dotnet run --project d:\novolis\novolis-lab\labs\workspaces\TypedSolutionIntelli
 Add evaluated MSBuild properties, items, and imports:
 
 ```powershell
-dotnet run --project d:\novolis\novolis-lab\labs\workspaces\TypedSolutionIntelligence\TypedSolutionIntelligence.csproj -p:NovolisUseProjectReferences=true -- d:\novolis\novolis-workspaces\Novolis.Workspaces.slnx --evaluate --framework net10.0
+dotnet run --project d:\novolis\novolis-lab\labs\workspaces\TypedSolutionIntelligence\TypedSolutionIntelligence.csproj -p:NovolisUseProjectReferences=true -- d:\novolis\novolis-workspaces\Novolis.Workspaces.slnx --evaluate --framework net11.0
 ```
 
 Add the C# semantic projection (documents and declared types) and catalog queries. This
 enables an MSBuild design-time load, so use it only for a solution you trust:
 
 ```powershell
-dotnet run --project d:\novolis\novolis-lab\labs\workspaces\TypedSolutionIntelligence\TypedSolutionIntelligence.csproj -p:NovolisUseProjectReferences=true -- d:\novolis\novolis-workspaces\Novolis.Workspaces.slnx --semantic --framework net10.0 --namespace Novolis.Workspaces.DotNet
+dotnet run --project d:\novolis\novolis-lab\labs\workspaces\TypedSolutionIntelligence\TypedSolutionIntelligence.csproj -p:NovolisUseProjectReferences=true -- d:\novolis\novolis-workspaces\Novolis.Workspaces.slnx --semantic --framework net11.0 --namespace Novolis.Workspaces.DotNet
 ```
 
 Omit `-p:NovolisUseProjectReferences=true` to consume the published packages from GitHub Packages.

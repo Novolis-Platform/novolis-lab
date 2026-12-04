@@ -1,7 +1,7 @@
 // Fail-closed: Calypso detail/GA blueprints must draft from lock loft, not invent scales/geometry.
 //   dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-blueprints.cs
 // Optional: skip re-emit with --skip-emit (assumes --blueprints already ran).
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property PackAsTool=false
 #:property ManagePackageVersionsCentrally=false

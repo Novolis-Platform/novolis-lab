@@ -3,7 +3,7 @@
 //   dotnet run --file d:\novolis\novolis-lab\labs\simulation\ArtillerySimulator\scripts\diagnose-layer-align.cs
 //
 #:project d:\novolis\novolis-lab\labs\simulation\ArtillerySimulator\scripts\MapPipeline.Support\MapPipeline.Support.csproj
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 #:property ManagePackageVersionsCentrally=false

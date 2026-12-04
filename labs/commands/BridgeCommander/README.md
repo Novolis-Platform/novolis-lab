@@ -62,7 +62,7 @@ Stdio MCP server for Cursor and other MCP clients:
 
 ```bash
 dotnet build -c Release
-dotnet exec bin/Release/net10.0/BridgeCommander.dll --mcp
+dotnet exec bin/Release/net11.0/BridgeCommander.dll --mcp
 ```
 
 **Cursor:** workspace `.cursor/mcp.json` registers `bridge-commander`. MCP/QA modes disable voice automatically.

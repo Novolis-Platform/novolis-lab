@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
     <RootNamespace>CharacterLab</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <Description>Avalonia dogfood — CMU BVH mocap player, wire mannequin, hold-point rifle IK.</Description>

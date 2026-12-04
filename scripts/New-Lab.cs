@@ -2,7 +2,7 @@
 //
 //   dotnet run --file d:\novolis\novolis-lab\scripts\New-Lab.cs -- --name FooLab --stack console
 
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property PackAsTool=false
 #:property ImplicitUsings=enable
@@ -56,7 +56,7 @@ File.WriteAllText(projectPath, $"""
     <Project Sdk="Microsoft.NET.Sdk">
       <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <RootNamespace>Novolis.Lab.{name}</RootNamespace>
         <AssemblyName>Novolis.Lab.{name}</AssemblyName>
       </PropertyGroup>

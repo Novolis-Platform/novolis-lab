@@ -1,6 +1,6 @@
 // dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-visual-gate.cs
 // Set CALYPSO_PREVIEW_SYNC=1 to refresh docs/preview from docs/renders.
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property PackAsTool=false
 #:property ManagePackageVersionsCentrally=false

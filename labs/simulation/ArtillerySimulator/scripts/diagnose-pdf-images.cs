@@ -1,6 +1,6 @@
 // Diagnose embedded images in the configured relief/roads PDFs.
 #:project d:\novolis\novolis-lab\labs\simulation\ArtillerySimulator\scripts\MapPipeline.Support\MapPipeline.Support.csproj
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property ImplicitUsings=enable
 #:property Nullable=enable

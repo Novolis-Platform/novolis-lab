@@ -27,7 +27,7 @@ if (solutionPath is null)
     {
         Evaluate = true,
         Semantic = true,
-        Framework = options.Framework ?? "net10.0",
+        Framework = options.Framework ?? "net11.0",
         QueryNamespace = options.QueryNamespace ?? "Services",
     };
 }
@@ -325,7 +325,7 @@ static void PrintUsage()
     Console.WriteLine("""
         TypedSolutionIntelligence
           [<solution.slnx>] [--evaluate] [--semantic]
-                            [--configuration Debug] [--platform AnyCPU] [--framework net10.0]
+                            [--configuration Debug] [--platform AnyCPU] [--framework net11.0]
                             [--namespace Services] [--project path.csproj]
 
         With no solution path, the lab opens fixture/src/Fixture.slnx and walks every layer

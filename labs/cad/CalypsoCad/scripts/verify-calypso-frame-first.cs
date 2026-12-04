@@ -1,6 +1,6 @@
 //   dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-frame-first.cs
 #:package Novolis.Cad.Primitives@2026.1.*
-#:property TargetFramework=net10.0
+#:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property PackAsTool=false
 #:property ManagePackageVersionsCentrally=false
