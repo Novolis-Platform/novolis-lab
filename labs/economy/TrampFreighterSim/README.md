@@ -2,7 +2,7 @@
 
 Observational tramp freighter circuit — **job evaluation + variable speed**.
 
-Self-contained. Consumes `Novolis.Economy.Core` + ops packages from GitHub Packages (`2026.1.*`). PackageId `Novolis.Economy` is retired.
+Self-contained. Consumes `Novolis.Economy.Core` + ops packages from GitHub Packages (`2027.0.*`). PackageId `Novolis.Economy` is retired.
 
 ## Run
 

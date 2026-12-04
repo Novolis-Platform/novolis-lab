@@ -34,7 +34,7 @@ Requires the Android workload and a connected device or emulator.
 
 ## Platform libraries
 
-Packable instrument gizmos and sensor facades live in platform repos (consume via GitHub Packages `2026.1.*` after publish):
+Packable instrument gizmos and sensor facades live in platform repos (consume via GitHub Packages `2027.0.*` after publish):
 
 | Sensor / UI | Intended home |
 |-------------|----------------|

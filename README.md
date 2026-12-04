@@ -57,7 +57,7 @@ dotnet run --project labs/math/MathGridDemo
 
 Feed: `https://nuget.pkg.github.com/Novolis-Platform/index.json` (see `nuget.config`).
 
-Novolis package versions use floating `2026.1.*` in `Directory.Packages.props`. Org setup: [github-packages-org-settings.md](../novolis-governance/docs/github-packages-org-settings.md).
+Novolis package versions use floating `2027.0.*` in `Directory.Packages.props`. Org setup: [github-packages-org-settings.md](../novolis-governance/docs/github-packages-org-settings.md).
 
 If restore returns 401, re-run `configure-gpr-user-nuget.ps1` (credentials live in `%APPDATA%\NuGet\NuGet.Config`).
 

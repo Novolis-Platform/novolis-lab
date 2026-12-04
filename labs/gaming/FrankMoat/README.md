@@ -46,4 +46,4 @@ dotnet run --project d:\novolis\novolis-lab\labs\gaming\FrankMoat\FrankMoat.cspr
 
 ## Packages
 
-`Novolis.Game.Scenes` + `Novolis.Silk` — GPR `2026.1.*`.
+`Novolis.Game.Scenes` + `Novolis.Silk` — GPR `2027.0.*`.

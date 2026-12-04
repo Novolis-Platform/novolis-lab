@@ -2,7 +2,7 @@
 
 Avalonia dogfood board for the vertically integrated commodity chain (Raw → Mid → Fin → retail).
 
-Consumes published `Novolis.Economy.Core` + ops packages from GitHub Packages (`2026.1.*`). PackageId `Novolis.Economy` is retired.
+Consumes published `Novolis.Economy.Core` + ops packages from GitHub Packages (`2027.0.*`). PackageId `Novolis.Economy` is retired.
 
 ## Run
 

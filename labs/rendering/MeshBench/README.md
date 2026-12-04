@@ -43,6 +43,6 @@ Default workspace: `%LocalAppData%\Novolis\MeshBench\default-workspace`
 
 ## Packages
 
-MeshBench consumes `Novolis.Avalonia.Raylib` and `Novolis.Raylib.Runtime` from GitHub Packages (`2026.1.*`). After changing the Raylib host in `novolis-avalonia` / `novolis-raylib`, merge to `main` and publish packages (version bump in `build/version.json`) before lab picks up on-demand rendering APIs.
+MeshBench consumes `Novolis.Avalonia.Raylib` and `Novolis.Raylib.Runtime` from GitHub Packages (`2027.0.*`). After changing the Raylib host in `novolis-avalonia` / `novolis-raylib`, merge to `main` and publish packages (version bump in `build/version.json`) before lab picks up on-demand rendering APIs.
 
 Optional: `NOVOLIS_RAY_BACKEND=cpu` forces CPU path tracing for comparison.

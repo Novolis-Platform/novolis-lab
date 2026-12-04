@@ -24,4 +24,4 @@ dotnet run --project d:\novolis\novolis-lab\labs\gaming\TapDuelFootball -p:Novol
 
 ## Packages
 
-`Novolis.Game.Scenes`, `Novolis.Game.MenuFlows`, `Novolis.Silk` — GPR `2026.1.*`.
+`Novolis.Game.Scenes`, `Novolis.Game.MenuFlows`, `Novolis.Silk` — GPR `2027.0.*`.

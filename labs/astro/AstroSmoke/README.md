@@ -1,6 +1,6 @@
 # AstroSmoke
 
-Console smoke test for **Novolis.Astro.*** and **Novolis.Physics.Astro** from GitHub Packages (`2026.1.*`).
+Console smoke test for **Novolis.Astro.*** and **Novolis.Physics.Astro** from GitHub Packages (`2027.0.*`).
 
 Exercises a synthetic catalog → prototype-compatible range bands → Dijkstra route → habitability/strategic assessment → overlay aliases → SVG/TSV plot, plus ly↔m conversions.
 

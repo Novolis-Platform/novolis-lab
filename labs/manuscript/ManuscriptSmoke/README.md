@@ -1,6 +1,6 @@
 # ManuscriptSmoke
 
-Console smoke test for **Novolis.Markup.Manuscript** and **Novolis.Audio.Voice.Manuscript** from GitHub Packages (`2026.1.*`).
+Console smoke test for **Novolis.Markup.Manuscript** and **Novolis.Audio.Voice.Manuscript** from GitHub Packages (`2027.0.*`).
 
 Parses a sample chapter for callout metadata and word count, then builds a TTS **SpeechPlanner** dry-run (no audio synthesis).
 

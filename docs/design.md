@@ -18,7 +18,7 @@
 | GitHub Packages | `https://nuget.pkg.github.com/Novolis-Platform/index.json` |
 | nuget.org | Third-party dependencies only (`packageSourceMapping` in `nuget.config`) |
 
-Version pin: `Directory.Packages.props` → floating `2026.1.*` for Novolis packages.
+Version pin: `Directory.Packages.props` → floating `2027.0.*` for Novolis packages.
 
 ## Local development
 

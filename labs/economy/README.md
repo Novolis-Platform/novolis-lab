@@ -1,6 +1,6 @@
 # Economy dogfood
 
-Self-contained scenarios exercising the Novolis economy kernel and ops packages from GitHub Packages (`2026.1.*`). PackageId `Novolis.Economy` is retired — use `Novolis.Economy.Core` + ops packages.
+Self-contained scenarios exercising the Novolis economy kernel and ops packages from GitHub Packages (`2027.0.*`). PackageId `Novolis.Economy` is retired — use `Novolis.Economy.Core` + ops packages.
 
 ## Apps
 

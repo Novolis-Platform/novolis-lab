@@ -13,4 +13,4 @@ Referenced by dogfood apps that need `ViewPose` → `CameraSnapshot` or `.nov3dj
 
 ## ProjectRef note
 
-Same-repo `ProjectReference` only. Novolis packages resolve from GitHub Packages (`2026.1.*`) unless you build via `Novolis.Platform.slnx` or `-p:NovolisUseProjectReferences=true`.
+Same-repo `ProjectReference` only. Novolis packages resolve from GitHub Packages (`2027.0.*`) unless you build via `Novolis.Platform.slnx` or `-p:NovolisUseProjectReferences=true`.

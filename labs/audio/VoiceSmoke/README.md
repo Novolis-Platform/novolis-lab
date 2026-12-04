@@ -1,6 +1,6 @@
 # VoiceSmoke
 
-Console dogfood for **Novolis.Audio.Voice** from GitHub Packages only (`2026.1.*`).
+Console dogfood for **Novolis.Audio.Voice** from GitHub Packages only (`2027.0.*`).
 
 Synthesizes sample phrases with bundled Piper models via Sherpa ONNX.
 

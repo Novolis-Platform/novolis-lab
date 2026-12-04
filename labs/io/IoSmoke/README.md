@@ -1,6 +1,6 @@
 # IoSmoke
 
-Headless dogfood for the core **Novolis.IO.*** packages (from GitHub Packages `2026.1.*`, or ProjectReference mode).
+Headless dogfood for the core **Novolis.IO.*** packages (from GitHub Packages `2027.0.*`, or ProjectReference mode).
 
 ## Exercises
 

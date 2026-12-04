@@ -1,6 +1,6 @@
 # StarMapLab
 
-Avalonia lab lab **Novolis.Avalonia.StarMap** with **Novolis.Astro** (catalog, routing, assessment, overlay) and **Novolis.Physics.Astro** from GitHub Packages (`2026.1.*`).
+Avalonia lab lab **Novolis.Avalonia.StarMap** with **Novolis.Astro** (catalog, routing, assessment, overlay) and **Novolis.Physics.Astro** from GitHub Packages (`2027.0.*`).
 
 ## Features
 

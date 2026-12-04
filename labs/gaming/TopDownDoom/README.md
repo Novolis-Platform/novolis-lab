@@ -96,7 +96,7 @@ Downloads [square CC0 characters](https://opengameart.org/content/hand-drawn-squ
 
 ## Packages and tooling
 
-`Novolis.Game.Scenes`, `Novolis.Game.MenuFlows`, `Novolis.Silk` — GPR `2026.1.*`.
+`Novolis.Game.Scenes`, `Novolis.Game.MenuFlows`, `Novolis.Silk` — GPR `2027.0.*`.
 
 The extractor is the `novolis-doom` developer tool in
 `novolis-tools/src/Novolis.Tools.Doom.Cli`.

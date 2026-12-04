@@ -4,8 +4,8 @@
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 #:property ManagePackageVersionsCentrally=false
-#:package Novolis.Agent.Core@2026.1.*
-#:package Novolis.Agent.Surface@2026.1.*
+#:package Novolis.Agent.Core@2027.0.*
+#:package Novolis.Agent.Surface@2027.0.*
 
 // Drive ArtillerySimulator over the agent HTTP surface (start the game with --headless first).
 //   dotnet run --project d:\novolis\novolis-lab\labs\simulation\ArtillerySimulator\ArtillerySimulator.csproj -p:NovolisUseProjectReferences=true -c Release -- --headless

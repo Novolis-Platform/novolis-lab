@@ -1,7 +1,7 @@
 // Fail-closed: every bh-* group centroid pierces the ship spine.
 // Spine = mid athwart (X≈0) × mid height (SectionAt.mid = HullHeight/2) × stem→stern.
 //   dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-bh-spine.cs
-#:package Novolis.Cad.Primitives@2026.1.*
+#:package Novolis.Cad.Primitives@2027.0.*
 #:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property PackAsTool=false
