@@ -1020,7 +1020,7 @@ public sealed partial class MainPage : TabbedPage, IDisposable
         return page;
     }
 
-    static IReadOnlyList<MapMarker> CreateSampleMarkers() =>
+    static MapMarker[] CreateSampleMarkers() =>
     [
         new(
             "harbor",
@@ -1060,10 +1060,11 @@ public sealed partial class MainPage : TabbedPage, IDisposable
             Tag: "sample-south"),
     ];
 
-    static IReadOnlyList<MapTrackOverlay> CreateSampleTracks() =>
+    static MapTrackOverlay[] CreateSampleTracks() =>
     [
         new(
             "sample-track",
+            (GeoCoordinate[])
             [
                 new GeoCoordinate(58.138, 7.979),
                 new GeoCoordinate(58.144, 7.990),
@@ -1075,10 +1076,11 @@ public sealed partial class MainPage : TabbedPage, IDisposable
             Colors.Orange),
     ];
 
-    static IReadOnlyList<MapPolygonOverlay> CreateSamplePolygons() =>
+    static MapPolygonOverlay[] CreateSamplePolygons() =>
     [
         new(
             "sample-area",
+            (GeoCoordinate[])
             [
                 new GeoCoordinate(58.143, 7.981),
                 new GeoCoordinate(58.151, 7.981),
@@ -1090,7 +1092,7 @@ public sealed partial class MainPage : TabbedPage, IDisposable
             Colors.MediumSeaGreen.WithAlpha(0.15f)),
     ];
 
-    static IReadOnlyList<MapCircleOverlay> CreateSampleCircles() =>
+    static MapCircleOverlay[] CreateSampleCircles() =>
     [
         new(
             "sample-radius",
