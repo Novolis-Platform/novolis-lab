@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Novolis.IO.Git;
 using Novolis.IO.Paths;
+using Novolis.Workspaces.Ledger;
+using Novolis.Workspaces.Ledger.DotNet;
+using Novolis.Workspaces.Ledger.Git;
 using Spectre.Console;
 
 namespace RepoStudio.Cli;
@@ -42,6 +45,32 @@ internal static class SpectreHost
                         includeStashCount: false);
                     Write(options, matrix);
                     return matrix.Summary.Behind > 0 && matrix.Summary.Dirty > 0 ? 1 : 0;
+                }
+                case "work":
+                {
+                    var ledger = WorkLedger.Open(Path.Combine(root, "novolis-governance", "work"));
+                    var active = ledger.TryGetActive();
+                    if (active is null)
+                    {
+                        Write(options, new { active = (object?)null });
+                        return 2;
+                    }
+
+                    var snapshot = GitForestSnapshot.Capture(root);
+                    var footprint = snapshot.Footprint(active);
+                    var impact = DotNetForestImpact.Compute(footprint, root);
+                    Write(options, new
+                    {
+                        active = new { active.Id, active.Title, active.Outcome },
+                        footprint = footprint.ChangedRepos,
+                        impact = impact.Nodes,
+                        matrix = new
+                        {
+                            snapshot.Matrix.Summary.Total,
+                            snapshot.Matrix.Summary.Dirty,
+                        },
+                    });
+                    return 0;
                 }
                 case "fetch":
                 {

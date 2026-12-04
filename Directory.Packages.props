@@ -124,6 +124,10 @@
     <PackageVersion Include="Novolis.Workspaces.DotNet.MSBuild" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Workspaces.DotNet.Roslyn" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Workspaces.DotNet.Indexing" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Workspaces.Ledger" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Workspaces.Ledger.Git" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Workspaces.Ledger.DotNet" Version="2027.0.*" />
+
     <PackageVersion Include="Novolis.CodeGen.Pipeline" Version="2027.0.*" />
     <PackageVersion Include="Novolis.CodeGen.Reflection" Version="2027.0.*" />
     <PackageVersion Include="Novolis.CodeGen.Reflection.Dump" Version="2027.0.*" />

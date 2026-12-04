@@ -18,5 +18,8 @@
     <LibraryReference Include="Novolis.Avalonia.Studio" />
     <LibraryReference Include="Novolis.IO.Git" />
     <LibraryReference Include="Novolis.IO.Paths" />
+    <LibraryReference Include="Novolis.Workspaces.Ledger" />
+    <LibraryReference Include="Novolis.Workspaces.Ledger.Git" />
+    <LibraryReference Include="Novolis.Workspaces.Ledger.DotNet" />
   </ItemGroup>
 </Project>

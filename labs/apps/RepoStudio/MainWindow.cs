@@ -26,6 +26,7 @@ internal sealed class MainWindow : Window
     readonly GitWorkingTreeView _working = new();
     readonly GitActionBar _actions = new();
     readonly GitFetchAgeLabel _fetchAge = new();
+    readonly WorkLedgerPanel _work = new();
     TabControl? _detailTabs;
     readonly TextBlock _openLabel = new()
     {
@@ -84,6 +85,7 @@ internal sealed class MainWindow : Window
             Title = $"Repo Studio — {_root}";
             Flash("Loading workspace…");
             _ = RefreshMatrixAsync(includeStashCount: false);
+            await Task.Run(() => Dispatcher.UIThread.Post(() => _work.Refresh())).ConfigureAwait(true);
 
             _scheduler = new FetchScheduler(_git);
             _scheduler.CycleCompleted += (_, _) =>
@@ -110,10 +112,23 @@ internal sealed class MainWindow : Window
         };
         _detailTabs = tabs;
 
-        var left = Pane(
-            "Repositories",
-            _repos,
-            headerRight: _fetchAge);
+        var leftTabs = new TabControl
+        {
+            Items =
+            {
+                new TabItem
+                {
+                    Header = "Repositories",
+                    Content = Pane(null, _repos, headerRight: _fetchAge),
+                },
+                new TabItem
+                {
+                    Header = "Work",
+                    Content = Pane("Work ledger", _work),
+                },
+            },
+        };
+        var left = leftTabs;
 
         var mid = new Grid
         {
@@ -436,6 +451,7 @@ internal sealed class MainWindow : Window
                     Flash("Refreshing…");
                     await RefreshMatrixAsync(includeStashCount: true).ConfigureAwait(false);
                     await RefreshOpenRepoAsync().ConfigureAwait(false);
+                    await Dispatcher.UIThread.InvokeAsync(() => _work.Refresh());
                     break;
                 case GitChromeCommand.Fetch:
                 {
