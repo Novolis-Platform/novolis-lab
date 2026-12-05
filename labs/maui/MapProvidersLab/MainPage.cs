@@ -81,7 +81,7 @@ public sealed partial class MainPage : TabbedPage, IDisposable
 
     ContentPage CreateCelestialPage(CatalogPackId pack)
     {
-        var provenance = CatalogPacks.GetProvenance(pack);
+        var provenance = CatalogPackAccess.GetProvenance(pack);
         var title = pack == CatalogPackId.NearSol100 ? "Near-Sol 100" : "HYG Local 1901";
         var scene = new ProjectedSceneView
         {
@@ -1121,7 +1121,7 @@ public sealed partial class MainPage : TabbedPage, IDisposable
         CatalogPackId pack,
         string cacheDirectory)
     {
-        var provenance = CatalogPacks.GetProvenance(pack);
+        var provenance = CatalogPackAccess.GetProvenance(pack);
         var packageVersion = typeof(CatalogPacks).Assembly.GetName().Version?.ToString()
             ?? "current";
         var buildId = typeof(CatalogPacks).Assembly.ManifestModule.ModuleVersionId
@@ -1134,7 +1134,7 @@ public sealed partial class MainPage : TabbedPage, IDisposable
             var temporary = snapshot.FullName + ".tmp";
             try
             {
-                await using var source = CatalogPacks.OpenNdjson(pack);
+                await using var source = CatalogPackAccess.OpenNdjson(pack);
                 await using (var destination = new FileStream(
                     temporary,
                     FileMode.Create,
