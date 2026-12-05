@@ -48,9 +48,14 @@ jobs:
                 ci-matrix --repo "$GITHUB_WORKSPACE" --all > /tmp/matrix.json
             else
               git diff --name-only "$before...${{ github.sha }}" > /tmp/changed-files.txt || true
-              dotnet run --project tools/LabsManifest/LabsManifest.csproj --no-launch-profile -- \
-                ci-matrix --repo "$GITHUB_WORKSPACE" --changed-files /tmp/changed-files.txt \
-                > /tmp/matrix.json
+              if grep -qx 'build/version.json' /tmp/changed-files.txt || grep -qx 'build/version.props' /tmp/changed-files.txt; then
+                dotnet run --project tools/LabsManifest/LabsManifest.csproj --no-launch-profile -- \
+                  ci-matrix --repo "$GITHUB_WORKSPACE" --all > /tmp/matrix.json
+              else
+                dotnet run --project tools/LabsManifest/LabsManifest.csproj --no-launch-profile -- \
+                  ci-matrix --repo "$GITHUB_WORKSPACE" --changed-files /tmp/changed-files.txt \
+                  > /tmp/matrix.json
+              fi
             fi
           fi
           echo "matrix=$(jq -c '.include' /tmp/matrix.json)" >> "$GITHUB_OUTPUT"

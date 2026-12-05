@@ -240,6 +240,8 @@ internal static class Program
         var all = changedFiles.Count == 0
             || changedFiles.Any(path =>
                 string.Equals(path, "build/labs.json", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(path, "build/version.json", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(path, "build/version.props", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(path, "Directory.Packages.props", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(path, "Directory.Build.props", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith(".github/workflows/", StringComparison.OrdinalIgnoreCase));
