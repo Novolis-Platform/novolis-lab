@@ -1,6 +1,5 @@
 using System.Text.Json;
-using CalypsoCad.Generation;
-using CalypsoCad.Models;
+using CalypsoCad.Structure;
 using CalypsoInternalsCad.Export;
 using Novolis.Cad.Primitives;
 

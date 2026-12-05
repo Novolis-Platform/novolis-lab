@@ -14,7 +14,7 @@ Dogfood app that turns the Calypso **internals drawing pack** into Novolis CAD c
 | `calypso-internals.obj` / `.mtl` | Tessellated 3D (hull + spaces + walls) |
 | `manifest.json` | Counts + file list |
 
-Lock → CAD generation is shared source with `CalypsoCad` (`CalypsoLockGenerator`). This app owns the export/view path for the internals pack.
+The lab calls `CalypsoCad`’s lock generator through a project reference and uses the same lock files. It owns the Wavefront export and orbit viewer for the internals pack.
 
 ## Run
 
