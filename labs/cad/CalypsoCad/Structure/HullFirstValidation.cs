@@ -18,8 +18,11 @@ internal static class HullFirstValidation
         public bool Ok => Checks.All(c => c.Ok);
     }
 
-    public static Report Evaluate(CadDocument doc, float loa = 69f)
+    public static Report Evaluate(CadDocument doc, float? loaOverride = null)
     {
+        var loa = loaOverride is > 0f
+            ? loaOverride.Value
+            : Novolis.Ship.Primitives.ShipDocumentMetrics.GetLoaMeters(doc);
         var frames = doc.Entities
             .Where(e => e.Name is not null
                         && e.Name.StartsWith("frame-", StringComparison.OrdinalIgnoreCase)
@@ -44,7 +47,7 @@ internal static class HullFirstValidation
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var schedule = CalypsoBulkheads.BuildSchedule(loa);
+        var schedule = CalypsoBulkheads.BuildSchedule(loa, CalypsoLockGenerator.ReadBulkheadStationMap());
         var missingBh = schedule
             .Where(s => !bhAsms.Any(a => a!.Contains(s.Id, StringComparison.OrdinalIgnoreCase)))
             .Select(s => s.Id)

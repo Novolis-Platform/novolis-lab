@@ -1,5 +1,6 @@
 using CalypsoCad.Blueprints;
 using CalypsoCad.Blueprints.DrawingPackage;
+using CalypsoCad.Review;
 using CalypsoCad.Session;
 using CalypsoCad.Structure;
 using CalypsoCad.Viewport;
@@ -378,10 +379,55 @@ internal static class CalypsoAcceptanceGates
             return 0;
         });
 
+    public static int InteriorSelection() =>
+        CalypsoHeadlessHost.WithViewport((session, renderer) =>
+        {
+            var reference = CalypsoCompartmentReferenceExporter.Export(session);
+            Console.WriteLine($"Compartment reference Markdown → {reference.MarkdownPath}");
+            Console.WriteLine($"Compartment reference JSON → {reference.JsonPath}");
+
+            var renders = HeadlessInteriorSelectionExporter.Export(session, renderer);
+            if (renders.Count == 0)
+            {
+                Console.Error.WriteLine("Interior selection export produced no frames (Silk/GPU may be unavailable).");
+                return 2;
+            }
+
+            Console.WriteLine($"Interior selection exports ({renders.Count}):");
+            foreach (var path in renders)
+                Console.WriteLine($"  {path}");
+            return 0;
+        });
+
+    public static int CompartmentReference() =>
+        CalypsoHeadlessHost.WithViewport((session, _) =>
+        {
+            var reference = CalypsoCompartmentReferenceExporter.Export(session);
+            Console.WriteLine($"Compartment reference Markdown → {reference.MarkdownPath}");
+            Console.WriteLine($"Compartment reference JSON → {reference.JsonPath}");
+            return 0;
+        });
+
     public static int GenerateOnly()
     {
         CalypsoHeadlessHost.EnsureGenerated();
         return 0;
+    }
+
+    public static int DimensionStudy()
+    {
+        try
+        {
+            var paths = CalypsoDimensionStudy.Emit();
+            Console.WriteLine($"Dimension study JSON → {paths.JsonPath}");
+            Console.WriteLine($"Dimension study Markdown → {paths.MarkdownPath}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            return 1;
+        }
     }
 
     public static int DeckGeometry()
@@ -472,7 +518,7 @@ internal static class CalypsoAcceptanceGates
             Console.WriteLine($"Wrote bay CAD → {session.GeneratedDirectory}");
 
             var joints = StructuralAssemblyGraph.ReadJointsFromDocument(session.Document);
-            const float loa = 69f;
+            var loa = Novolis.Ship.Primitives.ShipDocumentMetrics.GetLoaMeters(session.Document);
             var report = StructuralBayGeometry.Evaluate(session.Document, joints, loa);
             var reportPath = Path.Combine(CalypsoProjectPaths.StructuralBayDirectory, "validation-report.md");
             StructuralBayGeometry.WriteReportMarkdown(report, reportPath);

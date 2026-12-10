@@ -107,6 +107,7 @@ internal static class ShipGenerationPipeline
 
             var frameName = id.StartsWith("frame-", StringComparison.OrdinalIgnoreCase) ? id : $"frame-{id}";
             var gaps = passageGapsAt(z, 0.28f);
+            var hatchPortals = hatchPortalsAt(z, 0.28f);
 
             if (context.Constraints.InCargoClearance(zStem))
             {
@@ -117,12 +118,12 @@ internal static class ShipGenerationPipeline
 
             CalypsoShipbuildingFrames.AddTransverseFrameWeb(
                 entities, loa, frameName, z, topo.Web, halfDepthZ, gaps, bowAligned, topo.DeckUps,
-                hatchPortals: null);
+                hatchPortals: hatchPortals);
             if (!bowAligned)
             {
                 CalypsoShipbuildingFrames.AddTransverseDeckBeams(
                     entities, loa, z, frameName, topo.Web, halfDepthZ, topo.DeckUps, gaps, topo.TPlate,
-                    topo.OpenAtriumSpans);
+                    topo.OpenAtriumSpans, hatchPortals);
             }
 
             // Secondary interior supports from compartment layout (not solid webs).

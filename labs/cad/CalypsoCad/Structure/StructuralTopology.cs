@@ -18,6 +18,9 @@ internal sealed class StructuralTopology
     public required float HoldFore { get; init; }
     public required float HoldAft { get; init; }
     public required float HoldDoorBand { get; init; }
+    public required float CorrInner { get; init; }
+    public required float CorrOuter { get; init; }
+    public required float CorrW { get; init; }
     public required float ZStart { get; init; }
     public required float ZEnd { get; init; }
     public required IReadOnlyList<(int DeckNum, float PlateTop)> SandwichDecks { get; init; }

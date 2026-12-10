@@ -24,8 +24,6 @@ internal static class ShipHierarchyBuilder
             "Structural stations", ShipHierarchyIds.ReferenceGeometry);
         EnsureOrg(registry, ShipHierarchyIds.DeckElevations, CadSystem.Reference, CadAssemblyKind.SystemGroup,
             "Deck elevations", ShipHierarchyIds.ReferenceGeometry);
-        EnsureOrg(registry, ShipHierarchyIds.CompartmentEnvelopes, CadSystem.Reference, CadAssemblyKind.SystemGroup,
-            "Compartment envelopes", ShipHierarchyIds.ReferenceGeometry);
         EnsureOrg(registry, ShipHierarchyIds.ClearanceVolumes, CadSystem.Reference, CadAssemblyKind.SystemGroup,
             "Clearance volumes", ShipHierarchyIds.ReferenceGeometry);
 
@@ -64,21 +62,39 @@ internal static class ShipHierarchyBuilder
         EnsureOrg(registry, ShipHierarchyIds.DeckP1, CadSystem.Deck, CadAssemblyKind.SystemGroup,
             "Deck +1", ShipHierarchyIds.DeckStructure);
 
+        EnsureOrg(registry, ShipHierarchyIds.AccessGroup, CadSystem.Organization, CadAssemblyKind.SystemGroup,
+            "Access and closures", ShipHierarchyIds.ShipRoot);
         EnsureOrg(registry, ShipHierarchyIds.Closures, CadSystem.Closures, CadAssemblyKind.SystemGroup,
-            "Closures and access", ShipHierarchyIds.ShipRoot);
+            "Hatches, doors and airlocks", ShipHierarchyIds.AccessGroup);
+        EnsureOrg(registry, ShipHierarchyIds.SystemsGroup, CadSystem.Organization, CadAssemblyKind.SystemGroup,
+            "Engineering systems", ShipHierarchyIds.ShipRoot);
         EnsureOrg(registry, ShipHierarchyIds.Machinery, CadSystem.Machinery, CadAssemblyKind.SystemGroup,
-            "Machinery and equipment", ShipHierarchyIds.ShipRoot);
+            "Machinery and equipment", ShipHierarchyIds.SystemsGroup);
+        EnsureOrg(registry, ShipHierarchyIds.HabitabilityGroup, CadSystem.Organization, CadAssemblyKind.SystemGroup,
+            "Habitability and interior", ShipHierarchyIds.ShipRoot);
         EnsureOrg(registry, ShipHierarchyIds.Interior, CadSystem.Interior, CadAssemblyKind.SystemGroup,
-            "Interior outfitting", ShipHierarchyIds.ShipRoot);
+            "Interior fit-out", ShipHierarchyIds.HabitabilityGroup);
+        EnsureOrg(registry, ShipHierarchyIds.CompartmentEnvelopes, CadSystem.Reference, CadAssemblyKind.SystemGroup,
+            "Compartments and spaces", ShipHierarchyIds.Interior);
+        EnsureOrg(registry, ShipHierarchyIds.SpacesDeckM1, CadSystem.Reference, CadAssemblyKind.SystemGroup,
+            "Deck -1 spaces", ShipHierarchyIds.CompartmentEnvelopes);
+        EnsureOrg(registry, ShipHierarchyIds.SpacesDeck0, CadSystem.Reference, CadAssemblyKind.SystemGroup,
+            "Deck 0 spaces", ShipHierarchyIds.CompartmentEnvelopes);
+        EnsureOrg(registry, ShipHierarchyIds.SpacesDeckP1, CadSystem.Reference, CadAssemblyKind.SystemGroup,
+            "Deck +1 spaces", ShipHierarchyIds.CompartmentEnvelopes);
+        EnsureOrg(registry, ShipHierarchyIds.SpacesVertical, CadSystem.Reference, CadAssemblyKind.SystemGroup,
+            "Full-height volumes (ENG / HOLD)", ShipHierarchyIds.CompartmentEnvelopes);
         EnsureOrg(registry, ShipHierarchyIds.Partitions, CadSystem.Interior, CadAssemblyKind.PartitionGroup,
             "Partitions", ShipHierarchyIds.Interior);
         EnsureOrg(registry, ShipHierarchyIds.Furniture, CadSystem.Interior, CadAssemblyKind.OutfitGroup,
             "Furniture and fixtures", ShipHierarchyIds.Interior);
 
+        EnsureOrg(registry, ShipHierarchyIds.CargoGroup, CadSystem.Organization, CadAssemblyKind.SystemGroup,
+            "Cargo and logistics", ShipHierarchyIds.ShipRoot);
         EnsureOrg(registry, ShipHierarchyIds.CargoSystems, CadSystem.Cargo, CadAssemblyKind.SystemGroup,
-            "Cargo systems", ShipHierarchyIds.ShipRoot);
+            "Cargo systems and hatch gear", ShipHierarchyIds.CargoGroup);
         EnsureOrg(registry, ShipHierarchyIds.LoadedCargo, CadSystem.Cargo, CadAssemblyKind.CargoStack,
-            "Loaded cargo", ShipHierarchyIds.ShipRoot);
+            "C40 hold cargo · 1 deep × 5 abreast × 3 high", ShipHierarchyIds.CargoGroup);
 
         EnsureOrg(registry, ShipHierarchyIds.Diagnostics, CadSystem.Diagnostics, CadAssemblyKind.DiagnosticsGroup,
             "Diagnostics", ShipHierarchyIds.ShipRoot);
@@ -112,7 +128,9 @@ internal static class ShipHierarchyBuilder
             AssemblyId = id,
         };
 
-        foreach (var child in registry.ChildAssemblies(id).OrderBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase))
+        foreach (var child in registry.ChildAssemblies(id)
+                     .OrderBy(c => AssemblyOrder(id.Value, c.Id.Value))
+                     .ThenBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase))
             node.Children.Add(BuildAssemblyNode(registry, child.Id));
 
         foreach (var part in registry.PartsOf(id).OrderBy(p => p.DisplayName, StringComparer.OrdinalIgnoreCase))
@@ -127,30 +145,185 @@ internal static class ShipHierarchyBuilder
             });
         }
 
-        if (string.Equals(id.Value, ShipHierarchyIds.HullLoft, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(id.Value, ShipHierarchyIds.CompartmentEnvelopes, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(id.Value, ShipHierarchyIds.StructuralStations, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(id.Value, ShipHierarchyIds.DeckElevations, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(id.Value, ShipHierarchyIds.ClearanceVolumes, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(id.Value, ShipHierarchyIds.Diagnostics, StringComparison.OrdinalIgnoreCase))
+        // References are allowed under any semantic reference/functional
+        // branch.  The old hard-coded allow-list left deck spaces invisible in
+        // the Explorer even though they were present in the document.
+        foreach (var r in registry.References
+                     .Where(r => r.ParentAssemblyId is { } p
+                                 && string.Equals(p.Value, id.Value, StringComparison.OrdinalIgnoreCase))
+                     .OrderBy(r => ReferenceOrder(r))
+                     .ThenBy(r => r.DisplayName, StringComparer.OrdinalIgnoreCase))
         {
-            foreach (var r in registry.References
-                         .Where(r => r.ParentAssemblyId is { } p
-                                     && string.Equals(p.Value, id.Value, StringComparison.OrdinalIgnoreCase))
-                         .OrderBy(r => r.DisplayName, StringComparer.OrdinalIgnoreCase))
+            node.Children.Add(new ShipExplorerNode
             {
-                node.Children.Add(new ShipExplorerNode
-                {
-                    Id = r.Id,
-                    Title = r.DisplayName,
-                    Kind = ShipExplorerNodeKind.Reference,
-                    ReferenceId = r.Id,
-                    AssemblyId = r.ParentAssemblyId,
-                });
-            }
+                Id = r.Id,
+                Title = r.DisplayName,
+                Kind = ShipExplorerNodeKind.Reference,
+                ReferenceId = r.Id,
+                AssemblyId = r.ParentAssemblyId,
+            });
         }
 
         return node;
+    }
+
+    private static int AssemblyOrder(string parentId, string childId)
+    {
+        if (string.Equals(parentId, ShipHierarchyIds.ShipRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.ReferenceGeometry => 10,
+                ShipHierarchyIds.PhysicalStructure => 20,
+                ShipHierarchyIds.AccessGroup => 30,
+                ShipHierarchyIds.SystemsGroup => 40,
+                ShipHierarchyIds.HabitabilityGroup => 50,
+                ShipHierarchyIds.CargoGroup => 60,
+                ShipHierarchyIds.Diagnostics => 90,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.PhysicalStructure, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.Hull => 10,
+                ShipHierarchyIds.Transverse => 20,
+                ShipHierarchyIds.Longitudinal => 30,
+                ShipHierarchyIds.DeckStructure => 40,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.Hull, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.PressureHullShell => 10,
+                ShipHierarchyIds.KnuckleStringers => 20,
+                ShipHierarchyIds.ShellStiffeners => 30,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.Transverse, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.HeavyBulkheads => 10,
+                ShipHierarchyIds.RingFrames => 20,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.Longitudinal, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.PrimaryHullGirders => 10,
+                ShipHierarchyIds.ThrustStructure => 20,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.DeckStructure, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.DeckM1 => 10,
+                ShipHierarchyIds.Deck0 => 20,
+                ShipHierarchyIds.DeckP1 => 30,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.ReferenceGeometry, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.HullLoft => 10,
+                ShipHierarchyIds.StructuralStations => 20,
+                ShipHierarchyIds.DeckElevations => 30,
+                ShipHierarchyIds.ClearanceVolumes => 40,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.AccessGroup, StringComparison.OrdinalIgnoreCase))
+            return string.Equals(childId, ShipHierarchyIds.Closures, StringComparison.OrdinalIgnoreCase) ? 10 : 80;
+
+        if (string.Equals(parentId, ShipHierarchyIds.SystemsGroup, StringComparison.OrdinalIgnoreCase))
+            return string.Equals(childId, ShipHierarchyIds.Machinery, StringComparison.OrdinalIgnoreCase) ? 10 : 80;
+
+        if (string.Equals(parentId, ShipHierarchyIds.HabitabilityGroup, StringComparison.OrdinalIgnoreCase))
+            return string.Equals(childId, ShipHierarchyIds.Interior, StringComparison.OrdinalIgnoreCase) ? 10 : 80;
+
+        if (string.Equals(parentId, ShipHierarchyIds.Interior, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.CompartmentEnvelopes => 10,
+                ShipHierarchyIds.Partitions => 20,
+                ShipHierarchyIds.Furniture => 30,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.CompartmentEnvelopes, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.SpacesDeckM1 => 10,
+                ShipHierarchyIds.SpacesDeck0 => 20,
+                ShipHierarchyIds.SpacesDeckP1 => 30,
+                ShipHierarchyIds.SpacesVertical => 40,
+                _ => 80,
+            };
+        }
+
+        if (string.Equals(parentId, ShipHierarchyIds.CargoGroup, StringComparison.OrdinalIgnoreCase))
+        {
+            return childId switch
+            {
+                ShipHierarchyIds.CargoSystems => 10,
+                ShipHierarchyIds.LoadedCargo => 20,
+                _ => 80,
+            };
+        }
+
+        return 50;
+    }
+
+    private static int ReferenceOrder(CadReferenceObject reference)
+    {
+        if (reference.Kind == CadReferenceKind.CompartmentEnvelope)
+        {
+            return reference.CompartmentId?.ToUpperInvariant() switch
+            {
+                "BRIDGE" => 10,
+                "ACCESS" => 20,
+                "CORR_P" or "CORR_S" => 30,
+                "CROSSING" => 40,
+                "STAIRS_P" or "ELEV_S" => 50,
+                "CREW_1" or "CREW_2" or "CREW_3" or "CREW_4" or "CREW_5" => 60,
+                "PAX_1" or "PAX_2" or "PAX_3" or "PAX_4" or "PAX_5" => 70,
+                "GALLEY" or "INFIRMARY" or "LOUNGE" or "STORE_P1" => 80,
+                "AIRLOCK_A_PORT" or "AIRLOCK_A_STBD" or "AIRLOCK_B_PORT" or "AIRLOCK_B_STBD" => 90,
+                "FUEL" or "UTILITY_M1" => 100,
+                "ENG" or "HOLD" => 110,
+                _ => 120,
+            };
+        }
+
+        return reference.Kind switch
+        {
+            CadReferenceKind.HullLoft => 10,
+            CadReferenceKind.OuterMoldedLine => 20,
+            CadReferenceKind.InnerMoldedLine => 30,
+            CadReferenceKind.DeckElevation => 40,
+            _ => 100,
+        };
     }
 
     private static void AttachLeafAssemblies(ShipPartRegistry registry)
@@ -159,11 +332,14 @@ internal static class ShipHierarchyBuilder
         {
             if (IsOrganizational(asm.Kind))
                 continue;
-            if (asm.ParentAssemblyId is not null)
-                continue;
 
             var parent = ResolveParent(asm);
-            registry.RegisterAssembly(asm with { ParentAssemblyId = AssemblyId.Of(parent) });
+            // Re-home legacy snapshots as well as newly generated leaves.  A
+            // semantic hierarchy migration must not leave old parent links in
+            // place merely because they were serialized by an earlier build.
+            if (asm.ParentAssemblyId is null
+                || !string.Equals(asm.ParentAssemblyId.Value.Value, parent, StringComparison.OrdinalIgnoreCase))
+                registry.RegisterAssembly(asm with { ParentAssemblyId = AssemblyId.Of(parent) });
         }
     }
 
@@ -217,9 +393,25 @@ internal static class ShipHierarchyBuilder
         if (asm.System == CadSystem.Closures)
             return ShipHierarchyIds.Closures;
         if (asm.System == CadSystem.Interior)
+        {
+            if (asm.Kind == CadAssemblyKind.PartitionGroup
+                || asm.Id.Value.Contains("partition", StringComparison.OrdinalIgnoreCase)
+                || asm.Id.Value.Contains("bulkhead", StringComparison.OrdinalIgnoreCase))
+                return ShipHierarchyIds.Partitions;
+            if (asm.Kind == CadAssemblyKind.OutfitGroup
+                || asm.Id.Value.Contains("furniture", StringComparison.OrdinalIgnoreCase)
+                || asm.Id.Value.Contains("outfit", StringComparison.OrdinalIgnoreCase))
+                return ShipHierarchyIds.Furniture;
             return ShipHierarchyIds.Interior;
+        }
         if (asm.System == CadSystem.Cargo)
-            return ShipHierarchyIds.LoadedCargo;
+        {
+            return asm.Kind == CadAssemblyKind.CargoStack
+                   || asm.Id.Value.Contains("c40", StringComparison.OrdinalIgnoreCase)
+                   || asm.Id.Value.Contains("loaded", StringComparison.OrdinalIgnoreCase)
+                ? ShipHierarchyIds.LoadedCargo
+                : ShipHierarchyIds.CargoSystems;
+        }
         if (asm.System == CadSystem.Machinery)
             return ShipHierarchyIds.Machinery;
         if (asm.System == CadSystem.Longitudinal)
@@ -302,15 +494,74 @@ internal static class ShipHierarchyBuilder
             if (!string.Equals(space.Kind, "space", StringComparison.OrdinalIgnoreCase)
                 || string.IsNullOrWhiteSpace(space.Name))
                 continue;
+
+            var parent = SpaceParent(space);
             registry.RegisterReference(new CadReferenceObject(
                 $"ref-space-{space.Name}",
                 CadReferenceKind.CompartmentEnvelope,
-                $"Compartment · {space.Name}",
-                AssemblyId.Of(ShipHierarchyIds.CompartmentEnvelopes),
+                SpaceTitle(space.Name, space.Deck, parent),
+                AssemblyId.Of(parent),
                 EntityId: space.Id,
                 DeckUp: space.Deck,
                 CompartmentId: space.Name));
         }
+    }
+
+    private static string SpaceParent(CadEntity space)
+    {
+        if (space.Properties is { } props
+            && props.TryGetValue("volumeScope", out var scope)
+            && scope.ValueKind == JsonValueKind.String
+            && string.Equals(scope.GetString(), "vertical", StringComparison.OrdinalIgnoreCase))
+            return ShipHierarchyIds.SpacesVertical;
+
+        return space.Deck switch
+        {
+            -1 => ShipHierarchyIds.SpacesDeckM1,
+            1 => ShipHierarchyIds.SpacesDeckP1,
+            _ => ShipHierarchyIds.SpacesDeck0,
+        };
+    }
+
+    private static string SpaceTitle(string name, int deck, string parent)
+    {
+        var label = name.ToUpperInvariant() switch
+        {
+            "BRIDGE" => "Bridge",
+            "ACCESS" => "Access vestibule",
+            "CORR_P" => "Port corridor",
+            "CORR_S" => "Starboard corridor",
+            "CROSSING" => "Crossing / transverse passage",
+            "STAIRS_P" => "Port stairs",
+            "ELEV_S" => "Service lift",
+            "GALLEY" => "Galley",
+            "INFIRMARY" => "Infirmary",
+            "LOUNGE" => "Passenger lounge",
+            "STORE_P1" => "Passenger stores",
+            "FUEL" => "Fuel service room",
+            "UTILITY_M1" => "Lower utility room",
+            "ENG" => "Engineering volume",
+            "HOLD" => "C40 cargo hold",
+            _ when name.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase)
+                => $"Crew cabin {name[5..]}",
+            _ when name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase)
+                => $"Passenger cabin {name[4..]}",
+            _ when name.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase)
+                => $"Airlock A · {name[10..].ToUpperInvariant()}",
+            _ when name.StartsWith("AIRLOCK_B_", StringComparison.OrdinalIgnoreCase)
+                => $"Airlock B · {name[10..].ToUpperInvariant()}",
+            _ => name,
+        };
+
+        var deckLabel = parent == ShipHierarchyIds.SpacesVertical
+            ? "VERTICAL"
+            : deck switch
+            {
+                -1 => "DK−1",
+                1 => "DK+1",
+                _ => "DK0",
+            };
+        return $"{label} [{deckLabel}] · {name}";
     }
 
     private static void RegisterUnclassifiedBucket(ShipPartRegistry registry)

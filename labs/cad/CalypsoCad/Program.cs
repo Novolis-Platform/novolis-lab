@@ -31,6 +31,38 @@ internal static class Program
             return;
         }
 
+        if (HasFlag(args, "--walkthrough"))
+        {
+            Environment.ExitCode = CalypsoAcceptanceGates.Walkthrough();
+            return;
+        }
+
+        if (HasFlag(args, "--walkthrough-closing-shot"))
+        {
+            Environment.ExitCode = CalypsoHeadlessHost.WithViewport((session, renderer) =>
+            {
+                var path = HeadlessWalkthroughExporter.ExportClosingShot(
+                    session, renderer, session.GeneratedDirectory);
+                Console.WriteLine(path is null
+                    ? "Walkthrough closing shot failed"
+                    : $"Walkthrough closing shot → {path}");
+                return path is null ? 2 : 0;
+            });
+            return;
+        }
+
+        if (HasFlag(args, "--interior-selection"))
+        {
+            Environment.ExitCode = CalypsoAcceptanceGates.InteriorSelection();
+            return;
+        }
+
+        if (HasFlag(args, "--compartment-reference"))
+        {
+            Environment.ExitCode = CalypsoAcceptanceGates.CompartmentReference();
+            return;
+        }
+
         // Utility flags (skills / gates) — not product modes.
         if (HasFlag(args, "--structure-audit"))
         {
@@ -83,6 +115,12 @@ internal static class Program
         if (HasFlag(args, "--acceptance"))
         {
             Environment.ExitCode = RunAcceptance();
+            return;
+        }
+
+        if (HasFlag(args, "--dimension-study"))
+        {
+            Environment.ExitCode = CalypsoAcceptanceGates.DimensionStudy();
             return;
         }
 

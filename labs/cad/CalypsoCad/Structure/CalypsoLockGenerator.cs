@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CalypsoCad.Blueprints;
+using CalypsoCad.Fabrication;
 using Novolis.Cad.Primitives;
 using Novolis.Ship.Primitives;
 using Novolis.Ship.Structure;
@@ -9,38 +11,93 @@ using Novolis.Ship.Structure;
 namespace CalypsoCad.Structure;
 
 /// <summary>
-/// Rev H lock-driven Calypso freighter from CAL-INT-GA-001.json (LOA 69 mid-stretch).
+/// Rev I lock-driven Calypso freighter from CAL-INT-GA-001.json.
 /// Emits spaces/walls/openings, vacuum-assisted D3 hatches, L-airlocks, 5 cabins, structure BOM/mass.
 /// </summary>
 internal static class CalypsoLockGenerator
 {
     public const float DeckSpacing = 4f;
     public const float WallThickness = 0.15f;
+    private enum BoundaryAxis
+    {
+        X,
+        Z,
+    }
     /// <summary>OML plate thickness (manufacturer CAL-HULL-CAD-001 / lock T_SHELL).</summary>
     public const float TShell = 0.008f;
     public const float TShellPublic = TShell;
-    public const float OuterSkinAreaM2 = 3796.055f;
-    public const float ManufacturerPad = 0.5f;
 
-    /// <summary>Fallback when <c>hullLoft.stations</c> is missing. Numbers match CAL-INT-GA-001.json.</summary>
-    private static readonly (float Z, float Beam, float H)[] ForeStations =
-    [
-        (0f, 3.5f, 4f),
-        (3.25f, 10f, 7.5f),
-        (10f, 17f, 10.5f),
-        (17f, 20f, 12f),
-        (41f, 20f, 12f),
-        (65f, 20f, 12f),
-        (69f, 20f, 12f),
-    ];
+    internal sealed record LockAuthoritySnapshot(
+        string Revision,
+        float Loa,
+        float Beam,
+        float Oah,
+        float DeckM1,
+        float DeckD0,
+        float DeckD1,
+        float RoomHeight,
+        float ForwardServiceEnd,
+        float HoldFore,
+        float HoldAft,
+        float CorridorZ0,
+        float CorridorZ1,
+        float CorridorWidth,
+        float FrameBay,
+        float C40Length,
+        float C40Width,
+        float C40Height,
+        float C40Cell,
+        int C40Columns,
+        int C40Tiers,
+        string SourcePath)
+    {
+        public float HoldClearLength => MathF.Max(0f, HoldAft - HoldFore);
 
-    private static (float Z, float Beam, float H)[] ActiveStations = ForeStations;
+        public int BaselineC40Count => C40Columns * C40Tiers;
+    }
+
+    internal sealed record FunctionalSystemsSnapshot(
+        bool Valid,
+        string Detail,
+        int NominalCrew,
+        int MaxPersons,
+        int MissionDays,
+        float CabinPressureKPa,
+        float DesignDeltaPressureKPa,
+        float ContinuousPowerKW,
+        float PeakPowerKW,
+        float HeatRejectionKW,
+        int MainEngineCount,
+        int RcsClusterCount,
+        int RadiatorPanelCount,
+        int FlightComputerCount,
+        int BatteryCount,
+        int ForwardDockingPortCount)
+    {
+        public static FunctionalSystemsSnapshot Missing(string detail) =>
+            new(false, detail, 0, 0, 0, 0f, 0f, 0f, 0f, 0f, 0, 0, 0, 0, 0, 0);
+    }
+
+    internal sealed record BoundaryIntegritySnapshot(
+        bool Valid,
+        string Detail,
+        int ClosureCount,
+        int PenetrationCount,
+        IReadOnlyList<string> ClosureIds,
+        IReadOnlyList<string> PenetrationIds)
+    {
+        public static BoundaryIntegritySnapshot Missing(string detail) =>
+            new(false, detail, 0, 0, [], []);
+    }
+
+    private static (float Z, float Beam, float H)[] ActiveStations = [];
 
     /// <summary>
     /// Vertical spine = OAH mid (lock envelope). Loft halfHeight tapers the section about this
     /// mid — never mid=height/2 from keel (that sinks bow BH toward the keel).
     /// </summary>
-    private static float ActiveOahMid = 6f;
+    private static float ActiveOahMid;
+    private static float ActiveChamfer;
 
     private static readonly Guid ShapeHullExt = Guid.Parse("e0000000-0000-4000-8000-000000000001");
     private static readonly Guid ShapeHullInt = Guid.Parse("e0000000-0000-4000-8000-000000000002");
@@ -73,6 +130,257 @@ internal static class CalypsoLockGenerator
     public static string DefaultOutputDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad", "generated");
 
+    internal static LockAuthoritySnapshot ReadAuthority()
+    {
+        var lockDoc = LoadLock();
+        var env = lockDoc.Envelope
+                   ?? throw new InvalidOperationException("Lock missing envelope");
+        var hold = lockDoc.Compartments?.FirstOrDefault(c =>
+            string.Equals(c.Id, "HOLD", StringComparison.OrdinalIgnoreCase))
+                   ?? throw new InvalidOperationException("Lock missing HOLD compartment");
+        var corridors = (lockDoc.Compartments ?? [])
+            .Where(c => c.Id is not null
+                        && (c.Id.StartsWith("CORR_", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (corridors.Count == 0)
+            throw new InvalidOperationException("Lock missing CORR_P/CORR_S compartments");
+
+        var c40 = lockDoc.Exterior?.C40
+                   ?? throw new InvalidOperationException("Lock missing exterior.c40 cargo layout");
+        var decks = lockDoc.Decks
+                    ?? throw new InvalidOperationException("Lock missing decks definition");
+        var frames = lockDoc.Frames
+                     ?? throw new InvalidOperationException("Lock missing frames definition");
+        var circ = lockDoc.Circulation
+                    ?? throw new InvalidOperationException("Lock missing circulation definition");
+        var forwardServiceEnd = new[] { "BRIDGE", "ACCESS", "CROSSING" }
+            .Select(id => (float)RequiredCompartment(lockDoc, id).Z1)
+            .Max();
+        RequirePositive(c40.L, "exterior.c40.L");
+        RequirePositive(c40.W, "exterior.c40.W");
+        RequirePositive(c40.H, "exterior.c40.H");
+        RequirePositive(c40.Cell, "exterior.c40.cell");
+        if (c40.Depth != 1)
+            throw new InvalidOperationException("Lock exterior.c40 depth must be exactly 1 (one-deep)");
+        if (c40.Cols <= 0 || c40.Tiers <= 0)
+            throw new InvalidOperationException("Lock exterior.c40 cols/tiers must be positive");
+        RequirePositive(frames.BayM, "frames.bayM");
+        RequirePositive(circ.CorrW, "circulation.CORR_W");
+
+        return new LockAuthoritySnapshot(
+            string.IsNullOrWhiteSpace(lockDoc.Rev) ? "I" : lockDoc.Rev!,
+            RequirePositive(env.Loa, "envelope.LOA"),
+            RequirePositive(env.Beam, "envelope.BEAM"),
+            RequirePositive(env.Oah, "envelope.OAH"),
+            RequirePositive(decks.M1, "decks.m1"),
+            RequirePositive(decks.D0, "decks.d0"),
+            RequirePositive(decks.D1, "decks.d1"),
+            RequirePositive(decks.RoomH, "decks.roomH"),
+            forwardServiceEnd,
+            (float)hold.Z0,
+            (float)hold.Z1,
+            corridors.Min(c => (float)c.Z0),
+            corridors.Max(c => (float)c.Z1),
+            (float)circ.CorrW,
+            (float)frames.BayM,
+            (float)c40.L,
+            (float)c40.W,
+            (float)c40.H,
+            (float)c40.Cell,
+            c40.Cols,
+            c40.Tiers,
+            GetLockPath());
+    }
+
+    internal static FunctionalSystemsSnapshot ReadFunctionalSystems()
+    {
+        var lockDoc = LoadLock();
+        var missing = new List<string>();
+        var basis = lockDoc.DesignBasis;
+        var systems = lockDoc.Systems;
+        var operations = lockDoc.Operations;
+        if (basis is null)
+            missing.Add("designBasis");
+        if (systems is null)
+            missing.Add("systems");
+        if (operations is null)
+            missing.Add("operations");
+        if (basis is null || systems is null || operations is null)
+            return FunctionalSystemsSnapshot.Missing($"missing lock sections: {string.Join(", ", missing)}");
+
+        var propulsion = systems.Propulsion;
+        var power = systems.Power;
+        var thermal = systems.Thermal;
+        var lifeSupport = systems.LifeSupport;
+        var avionics = systems.Avionics;
+        var docking = systems.Docking;
+        if (propulsion?.Main is null)
+            missing.Add("systems.propulsion.main");
+        if (propulsion?.Rcs is null)
+            missing.Add("systems.propulsion.rcs");
+        if (propulsion?.Propellant is null)
+            missing.Add("systems.propulsion.propellant");
+        if (power is null)
+            missing.Add("systems.power");
+        if (thermal is null)
+            missing.Add("systems.thermal");
+        if (lifeSupport is null)
+            missing.Add("systems.lifeSupport");
+        if (avionics is null)
+            missing.Add("systems.avionics");
+        if (docking?.Collar is null)
+            missing.Add("systems.docking.collar");
+        if (thermal is not null && (thermal.PanelMounts?.Count ?? 0) < 2)
+            missing.Add("systems.thermal.panelMounts[2]");
+        if (propulsion?.Rcs is not null && (propulsion.Rcs.Mounts?.Count ?? 0) < 4)
+            missing.Add("systems.propulsion.rcs.mounts[4]");
+        if (basis.LoadCases is null || basis.LoadCases.Count < 4)
+            missing.Add("designBasis.loadCases[4]");
+        if (operations.FlightModes is null || operations.FlightModes.Count < 4)
+            missing.Add("operations.flightModes[4]");
+        if (operations.MissionProfiles is null || operations.MissionProfiles.Count < 2)
+            missing.Add("operations.missionProfiles[2]");
+
+        var validNumbers = basis.NominalCrew > 0
+                           && basis.MaxPersons >= basis.NominalCrew
+                           && basis.MissionDays > 0
+                           && basis.CabinPressureKPa > 0
+                           && basis.DesignDeltaPressureKPa > 0
+                           && basis.ContinuousPowerKW > 0
+                           && basis.PeakPowerKW >= basis.ContinuousPowerKW
+                           && basis.HeatRejectionKW > 0
+                           && lifeSupport?.PressureKPa > 0
+                           && lifeSupport.MaxPersons >= lifeSupport.Crew
+                           && lifeSupport.Days > 0
+                           && power?.ContinuousKW >= basis.ContinuousPowerKW
+                           && power.PeakKW >= power.ContinuousKW
+                           && thermal?.RejectKW >= basis.HeatRejectionKW
+                           && propulsion?.Main?.Count >= 2
+                           && propulsion.Main.ThrustEachKN > 0
+                           && propulsion?.Rcs?.ClusterCount >= 4
+                           && avionics?.FlightComputers >= 3
+                           && power?.BatteryCount >= 2
+                           && docking?.ForwardPorts >= 1
+                           && operations.TurnaroundDays > 0;
+        if (!validNumbers)
+            missing.Add("invalid functional design-basis values");
+
+        if (missing.Count > 0)
+            return FunctionalSystemsSnapshot.Missing(string.Join(", ", missing));
+
+        return new FunctionalSystemsSnapshot(
+            true,
+            "design basis and subsystem records present",
+            basis.NominalCrew,
+            basis.MaxPersons,
+            basis.MissionDays,
+            (float)basis.CabinPressureKPa,
+            (float)basis.DesignDeltaPressureKPa,
+            (float)basis.ContinuousPowerKW,
+            (float)basis.PeakPowerKW,
+            (float)basis.HeatRejectionKW,
+            propulsion!.Main!.Count,
+            propulsion.Rcs!.ClusterCount,
+            thermal!.PanelMounts!.Count,
+            avionics!.FlightComputers,
+            power!.BatteryCount,
+            docking!.ForwardPorts);
+    }
+
+    internal static BoundaryIntegritySnapshot ReadBoundaryIntegrity()
+    {
+        var lockDoc = LoadLock();
+        var integrity = lockDoc.BoundaryIntegrity;
+        if (integrity is null)
+            return BoundaryIntegritySnapshot.Missing("missing boundaryIntegrity lock section");
+
+        var closures = integrity.RatedClosures ?? [];
+        var penetrations = integrity.Penetrations ?? [];
+        var missing = new List<string>();
+        var requiredClosures = new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD" };
+        var closureIds = closures
+            .Where(c => !string.IsNullOrWhiteSpace(c.Id))
+            .Select(c => c.Id!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var penetrationIds = penetrations
+            .Where(p => !string.IsNullOrWhiteSpace(p.Id))
+            .Select(p => p.Id!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        foreach (var id in requiredClosures)
+        {
+            if (!closureIds.Contains(id, StringComparer.OrdinalIgnoreCase))
+                missing.Add($"boundaryIntegrity.ratedClosures[{id}]");
+        }
+
+        if (closures.Count < requiredClosures.Length)
+            missing.Add("boundaryIntegrity.ratedClosures[4]");
+        if (penetrations.Count < 4)
+            missing.Add("boundaryIntegrity.penetrations[4]");
+        if (closures.Any(c => string.IsNullOrWhiteSpace(c.Id)
+                              || string.IsNullOrWhiteSpace(c.Type)
+                              || string.IsNullOrWhiteSpace(c.From)
+                              || string.IsNullOrWhiteSpace(c.To)
+                              || c.ClearDiameterM <= 0
+                              || string.IsNullOrWhiteSpace(c.PressureClass)
+                              || string.IsNullOrWhiteSpace(c.NormalState)
+                              || string.IsNullOrWhiteSpace(c.Isolation)))
+            missing.Add("invalid rated closure record");
+        if (penetrations.Any(p => string.IsNullOrWhiteSpace(p.Id)
+                                  || string.IsNullOrWhiteSpace(p.From)
+                                  || string.IsNullOrWhiteSpace(p.To)
+                                  || string.IsNullOrWhiteSpace(p.System)
+                                  || string.IsNullOrWhiteSpace(p.Subsystem)
+                                  || string.IsNullOrWhiteSpace(p.BoundaryClass)
+                                  || string.IsNullOrWhiteSpace(p.Isolation)))
+            missing.Add("invalid penetration record");
+
+        return missing.Count == 0
+            ? new BoundaryIntegritySnapshot(true, "rated closures and penetrations present", closures.Count, penetrations.Count, closureIds, penetrationIds)
+            : new BoundaryIntegritySnapshot(false, string.Join(", ", missing), closures.Count, penetrations.Count, closureIds, penetrationIds);
+    }
+
+    internal static IReadOnlyDictionary<string, float> ReadBulkheadStationMap() =>
+        BulkheadStationMap(LoadLock());
+
+    internal static IReadOnlyList<float> ReadDeckElevations() =>
+        DeckStructureElevations(LoadLock());
+
+    internal static float ReadManufacturerOuterSkinAreaM2()
+    {
+        foreach (var path in CandidateHullCadPaths())
+        {
+            if (!File.Exists(path))
+                continue;
+            var hull = ManufacturerHullDocument.Load(path);
+            if (hull.GoldenSkinAreaM2 <= 0f)
+                throw new InvalidOperationException(
+                    $"Manufacturer hull has no positive massProperties.outerSkinArea_m2: {path}");
+            return hull.GoldenSkinAreaM2;
+        }
+
+        throw new FileNotFoundException("CAL-HULL-CAD-001.json not found");
+    }
+
+    private static float RequirePositive(double value, string name) =>
+        value > 0d && double.IsFinite(value)
+            ? (float)value
+            : throw new InvalidOperationException($"Lock value {name} must be positive");
+
+    private static string GetLockPath()
+    {
+        foreach (var path in CandidateLockPaths())
+        {
+            if (File.Exists(path))
+                return path;
+        }
+
+        throw new FileNotFoundException(
+            "CAL-INT-GA-001.json not found. Expected under docs/internals or output lock/.");
+    }
+
     public static string Generate(string? outputDirectory = null)
     {
         var dir = outputDirectory ?? DefaultOutputDirectory;
@@ -97,7 +405,7 @@ internal static class CalypsoLockGenerator
 
         var lockDoc = LoadLock();
         var layers = BuildLayers(stamp);
-        var shapes = BuildShapes(stamp);
+        var shapes = BuildShapes(stamp, lockDoc.Rev);
         var cad = BuildCad(stamp, lockDoc);
         if (preservedExterior is { Count: > 0 })
             cad.Entities.AddRange(preservedExterior);
@@ -120,11 +428,12 @@ internal static class CalypsoLockGenerator
         var loa = (float)env.Loa;
         var web = lockDoc.Frames?.WebM is > 0 ? (float)lockDoc.Frames.WebM : 0.15f;
         var tPlate = lockDoc.Decks?.TPlate is > 0.02 ? (float)lockDoc.Decks.TPlate : 0.1f;
-        var deckUp = lockDoc.Decks?.D0 is > 0 ? (float)lockDoc.Decks.D0 : 4.4f;
+        var deckUps = DeckStructureElevations(lockDoc);
+        var deckUp = deckUps[1];
 
         var stamp = DateTime.UtcNow.ToString("o");
         var layers = BuildLayers(stamp);
-        var shapes = BuildShapes(stamp);
+        var shapes = BuildShapes(stamp, lockDoc.Rev);
         var (cad, _, _) = StructuralBayAssembly.Emit(loa, web, tPlate, deckUp);
         CadDocumentBundle.Write(dir, layers, shapes, cad, "calypso-structural-bay");
         return dir;
@@ -178,12 +487,13 @@ internal static class CalypsoLockGenerator
     internal static bool CorridorClearAtFrameSamples(float loa)
     {
         var lockDoc = LoadLock();
-        var corrW = lockDoc.Circulation?.CorrW is > 0 ? (float)lockDoc.Circulation.CorrW : 3f;
+        var authority = ReadAuthority();
+        var corrW = authority.CorridorWidth;
         var minClear = corrW - 0.12f;
-        // Sample the CORR spine only (DK-001) — ACCESS clear = CORR_W; CROSS F–A = CORR_W.
-        const float corrZ0 = 23f;
-        var corrZ1 = MathF.Min(49.25f, loa - 4f);
-        for (var z = corrZ0; z <= corrZ1 + 1e-3f; z += 4f)
+        // Sample the lock-defined CORR spine only (DK-001).
+        var corrZ0 = authority.CorridorZ0;
+        var corrZ1 = MathF.Min(authority.CorridorZ1, loa - authority.FrameBay);
+        for (var z = corrZ0; z <= corrZ1 + 1e-3f; z += authority.FrameBay)
         {
             var gaps = CollectAthwartPassageGaps(lockDoc, z, 0.28f);
             var widest = gaps.Count == 0 ? 0f : gaps.Max(g => g.Y1 - g.Y0);
@@ -196,17 +506,10 @@ internal static class CalypsoLockGenerator
 
     private static CalypsoLockDocument LoadLock()
     {
-        foreach (var path in CandidateLockPaths())
-        {
-            if (!File.Exists(path))
-                continue;
-            var json = File.ReadAllText(path);
-            return JsonSerializer.Deserialize<CalypsoLockDocument>(json, JsonOpts)
-                   ?? throw new InvalidOperationException($"Failed to parse lock JSON: {path}");
-        }
-
-        throw new FileNotFoundException(
-            "CAL-INT-GA-001.json not found. Expected under docs/internals or output lock/.");
+        var path = GetLockPath();
+        var json = File.ReadAllText(path);
+        return JsonSerializer.Deserialize<CalypsoLockDocument>(json, JsonOpts)
+               ?? throw new InvalidOperationException($"Failed to parse lock JSON: {path}");
     }
 
     private static IEnumerable<string> CandidateLockPaths()
@@ -261,9 +564,9 @@ internal static class CalypsoLockGenerator
             DefaultLineWeightMm = 0.35f,
         };
 
-    private static CadShapesDocument BuildShapes(string stamp) => new()
+    private static CadShapesDocument BuildShapes(string stamp, string? revision) => new()
     {
-        Name = "Calypso Rev H lock shapes",
+        Name = $"Calypso Rev {(string.IsNullOrWhiteSpace(revision) ? "I" : revision)} lock shapes",
         CreatedAt = stamp,
         ModifiedAt = stamp,
         BaseDocument = "calypso.cadjson",
@@ -312,6 +615,7 @@ internal static class CalypsoLockGenerator
         var loa = (float)env.Loa;
         var beam = (float)env.Beam;
         var oah = (float)env.Oah;
+        var deckUps = DeckStructureElevations(lockDoc);
         Publication.CadDocumentAdapter.Active.SetShip(new Model.ShipDefinition(
             "CALYPSO",
             loa,
@@ -377,20 +681,45 @@ internal static class CalypsoLockGenerator
 
         CalypsoHullNest.RefineAllSpaceFootprints(entities, loa);
         // Contiguous passageway (ACCESS/CROSSING/CORR_*): no partition walls — BH cutouts +
-        // open-frame chord gaps are the only transverse barriers. Cabin/ENG walls stay.
+        // open-frame chord gaps are the only transverse barriers. ENG and HOLD are different:
+        // each is one deck-independent pressure volume with one full-height boundary set.
         foreach (var (space, deck, up0, height) in wallJobs)
         {
             if (IsPassagewaySpace(space.Name))
                 continue;
-            AddRoomWalls(entities, space, deck, up0, height, loa);
+            if (string.Equals(space.Name, "HOLD", StringComparison.OrdinalIgnoreCase))
+            {
+                var hold = lockDoc.Hold
+                           ?? throw new InvalidOperationException("Lock missing HOLD access definition");
+                AddHoldVolumeWalls(
+                    entities,
+                    space,
+                    deck,
+                    up0,
+                    height,
+                    (float)hold.DoorW,
+                    (float)hold.DoorH,
+                    (float)hold.Sill,
+                    lockDoc.Hatches ?? [],
+                    deckUps,
+                    loa);
+            }
+            else
+            {
+                AddRoomWalls(entities, space, deck, up0, height, loa);
+            }
         }
 
         foreach (var hatch in lockDoc.Hatches ?? [])
         {
             var deck = hatch.Deck;
-            var c = LockToWorld((float)hatch.Y, (float)hatch.Up, (float)hatch.Z, loa);
             var clearW = (float)hatch.ClearW;
             var clearH = (float)hatch.ClearH;
+            // The lock's Up field is the schedule reference elevation, not a guaranteed
+            // portal centreline.  A vertical hatch must land on the finished deck floor;
+            // otherwise deck sandwich plates and girders appear to run through the clear.
+            var sillUp = DeckFloorForOpening(deck, deckUps, (float)hatch.Up, clearH);
+            var c = LockToWorld((float)hatch.Y, sillUp + clearH * 0.5f, (float)hatch.Z, loa);
             var isOuterVacuumPreview = string.Equals(hatch.To, "SPACE", StringComparison.OrdinalIgnoreCase)
                                        || string.Equals(hatch.Faces, "outer hull", StringComparison.OrdinalIgnoreCase)
                                        || hatch.Id!.StartsWith("D3-", StringComparison.OrdinalIgnoreCase);
@@ -420,6 +749,9 @@ internal static class CalypsoLockGenerator
             var fromSpace = hatch.From ?? "A";
             var toSpace = hatch.To ?? "B";
             ShipCad.TagOpeningConnects(opening, fromSpace, toSpace);
+            opening.Properties ??= new Dictionary<string, JsonElement>();
+            opening.Properties["deckSillUp"] = JsonSerializer.SerializeToElement(sillUp);
+            opening.Properties["lockReferenceUp"] = JsonSerializer.SerializeToElement((float)hatch.Up);
 
             var isOuterVacuum = string.Equals(toSpace, "SPACE", StringComparison.OrdinalIgnoreCase)
                                || string.Equals(hatch.Faces, "outer hull", StringComparison.OrdinalIgnoreCase)
@@ -460,14 +792,34 @@ internal static class CalypsoLockGenerator
             entities.Add(ShipCad.CreateAirlock($"L-Airlock {side}", vestibule.Id, outer.Id, inner.Id));
         }
 
-        // Hab pressure volume: all non-hold, non-airlock spaces on decks −1/0/+1
+        // Pressure volumes are explicit boundaries. Fuel/service and engineering spaces are
+        // deliberately excluded from the habitable atmosphere even though they are physically
+        // inside the same manufacturer hull.
         var habMembers = spaceByKey.Values
             .Where(s => s.Name is not null
                         && !s.Name.StartsWith("AIRLOCK", StringComparison.OrdinalIgnoreCase)
-                        && !string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase))
+                        && !string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(s.Name, "FUEL", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(s.Name, "ENG", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(s.Name, "UTILITY_M1", StringComparison.OrdinalIgnoreCase))
             .Select(s => s.Id)
             .ToList();
         entities.Add(ShipCad.CreatePressureVolume("Habitable", habMembers, "habitable", 101.3f));
+
+        var technicalMembers = spaceByKey.Values
+            .Where(s => string.Equals(s.Name, "ENG", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(s.Name, "UTILITY_M1", StringComparison.OrdinalIgnoreCase))
+            .Select(s => s.Id)
+            .ToList();
+        if (technicalMembers.Count > 0)
+            entities.Add(ShipCad.CreatePressureVolume("Technical", technicalMembers, "technical", 101.3f));
+
+        var propellantMembers = spaceByKey.Values
+            .Where(s => string.Equals(s.Name, "FUEL", StringComparison.OrdinalIgnoreCase))
+            .Select(s => s.Id)
+            .ToList();
+        if (propellantMembers.Count > 0)
+            entities.Add(ShipCad.CreatePressureVolume("Propellant service", propellantMembers, "propellant-service", 101.3f));
 
         if (spaceByKey.TryGetValue(SpaceKey("HOLD", 0), out var holdSpace)
             || (holdSpace = spaceByKey.Values.FirstOrDefault(s => s.Name == "HOLD")) is not null)
@@ -478,21 +830,26 @@ internal static class CalypsoLockGenerator
         // Arrangement last: outfit, cargo, hatch frames (structure already present).
         AddOutfit(entities, lockDoc, loa);
         AddInteriorCargoDetails(entities, lockDoc, loa);
-        AddInteriorDetail(entities, loa);
-        AddPassagewayHatchFrames(entities, lockDoc, loa);
-        IntegrateInteriorHatches(entities, loa);
+        AddInteriorDetail(entities, lockDoc, loa);
+        AddFunctionalInternalSystems(entities, lockDoc, spaceByKey, loa);
+        AddPassagewayHatchFrames(entities, lockDoc, loa, deckUps);
+        IntegrateInteriorHatches(entities, loa, deckUps);
+        AddCompartmentBoundaryClosures(entities);
         ClampAllBoxesInside(entities, loa);
+        AddExteriorFromLock(entities, lockDoc, loa, beam, oah);
 
         // BH / airlock punches need dedicated hosts BEFORE wall splitting — otherwise
         // OpeningDerivation latches onto short cabin walls and crashes / swiss-cheeses partitions.
-        EnsurePassageOpeningHosts(entities, loa);
+        EnsurePassageOpeningHosts(entities, loa, deckUps);
         OpeningDerivation.Apply(entities);
-        EnsurePassageOpeningHosts(entities, loa);
-        EnsureLiveOpeningHosts(entities, loa);
+        EnsurePassageOpeningHosts(entities, loa, deckUps);
+        EnsureLiveOpeningHosts(entities, loa, deckUps);
 
+        var lockRev = string.IsNullOrWhiteSpace(lockDoc.Rev) ? "I" : lockDoc.Rev!;
+        var loaLabel = loa.ToString("0.###", CultureInfo.InvariantCulture);
         var cad = new CadDocument
         {
-            Name = "Calypso — Rev F (CAL-INT-DK-001 / LOA 69)",
+            Name = $"Calypso — Rev {lockRev} (CAL-INT-DK-001 / LOA {loaLabel})",
             Generator = new CadGenerator { Name = "CalypsoCad.Lock", Version = "2026.1.0" },
             CreatedAt = stamp,
             ModifiedAt = stamp,
@@ -522,7 +879,9 @@ internal static class CalypsoLockGenerator
         StructuralAssemblyGraph.WriteJointsToDocument(cad, criticalJoints);
 
         ShipDocumentMetrics.SetShipEnvelope(cad, loa, beam, oah, DeckSpacing);
-        cad.Properties!["canon"] = JsonSerializer.SerializeToElement("CAL-INT-DK-001 Rev F deck plans");
+        cad.Properties!["canon"] = JsonSerializer.SerializeToElement($"CAL-INT-DK-001 Rev {lockRev} deck plans");
+        cad.Properties["lockRevision"] = JsonSerializer.SerializeToElement(lockRev);
+        cad.Properties["lockEnvelope"] = JsonSerializer.SerializeToElement(new { loa, beam, oah });
         cad.Properties["source"] = JsonSerializer.SerializeToElement("docs/internals/CAL-INT-GA-001.json");
         cad.Properties["deckDrawing"] = JsonSerializer.SerializeToElement("docs/internals/CAL-INT-DK-001.html");
         cad.Properties["outerHull"] = JsonSerializer.SerializeToElement(
@@ -535,6 +894,10 @@ internal static class CalypsoLockGenerator
             lockDoc.Stations?.CabinClearD is > 0 ? lockDoc.Stations.CabinClearD : 7.2);
         cad.Properties["cabinClearW"] = JsonSerializer.SerializeToElement(
             lockDoc.Stations?.CabinClearW is > 0 ? lockDoc.Stations.CabinClearW : 1.92);
+        cad.Properties["livingFitout"] = JsonSerializer.SerializeToElement(
+            lockDoc.LivingFitout ?? new LockLivingFitout());
+        cad.Properties["shirtsleeves"] = JsonSerializer.SerializeToElement(
+            lockDoc.Circulation?.Shirtsleeves);
         cad.Properties["units"] = JsonSerializer.SerializeToElement("m");
         cad.Properties["maturity"] = JsonSerializer.SerializeToElement("fab-002");
         cad.Properties["fabReleaseTarget"] = JsonSerializer.SerializeToElement("CAL-MFG-002");
@@ -545,6 +908,37 @@ internal static class CalypsoLockGenerator
         cad.Properties["reviewDrawingPackage"] = JsonSerializer.SerializeToElement("CAL-DNV-REVIEW-001");
         cad.Properties["classificationIntent"] = JsonSerializer.SerializeToElement(
             "Concept design package for third-party review — not DNV plan approval or rule calculation.");
+        var functional = ReadFunctionalSystems();
+        var boundaryIntegrity = ReadBoundaryIntegrity();
+        cad.Properties["functionalDesignBasis"] = JsonSerializer.SerializeToElement(new
+        {
+            functional.Valid,
+            functional.Detail,
+            functional.NominalCrew,
+            functional.MaxPersons,
+            functional.MissionDays,
+            functional.CabinPressureKPa,
+            functional.DesignDeltaPressureKPa,
+            functional.ContinuousPowerKW,
+            functional.PeakPowerKW,
+            functional.HeatRejectionKW,
+            functional.MainEngineCount,
+            functional.RcsClusterCount,
+            functional.RadiatorPanelCount,
+            functional.FlightComputerCount,
+            functional.BatteryCount,
+            functional.ForwardDockingPortCount,
+        });
+        cad.Properties["boundaryIntegrity"] = JsonSerializer.SerializeToElement(new
+        {
+            boundaryIntegrity.Valid,
+            boundaryIntegrity.Detail,
+            boundaryIntegrity.ClosureCount,
+            boundaryIntegrity.PenetrationCount,
+            boundaryIntegrity.ClosureIds,
+            boundaryIntegrity.PenetrationIds,
+        });
+        cad.Properties["operations"] = JsonSerializer.SerializeToElement(lockDoc.Operations);
         cad.Properties["coordinateFrame"] = JsonSerializer.SerializeToElement(
             new Dictionary<string, string>
             {
@@ -560,7 +954,7 @@ internal static class CalypsoLockGenerator
         AssertInteriorsInsideManufacturerHull(entities, loa, beam, oah);
 
         var spec = PlateMaterialSpec.Aisi316L_8mm;
-        var mass = SkinMassRollup.FromFacetAreas(OuterSkinAreaM2, spec);
+        var mass = SkinMassRollup.FromFacetAreas(ReadManufacturerOuterSkinAreaM2(), spec);
         var bom = new ShipBom
         {
             Drawing = "CAL-HULL-CAD-001",
@@ -577,6 +971,11 @@ internal static class CalypsoLockGenerator
     }
 
     private static string SpaceKey(string id, int deck) => $"{id}@{deck}";
+
+    private static LockCompartment RequiredCompartment(CalypsoLockDocument lockDoc, string id) =>
+        lockDoc.Compartments?.FirstOrDefault(c =>
+            string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase))
+        ?? throw new InvalidOperationException($"Lock missing compartment {id}");
 
     /// <summary>Lock (y starboard, up keel, z from stem) → Cad (+X stbd, +Y up, +Z bow).</summary>
     private static Vector3 LockToWorld(float y, float up, float zFromStem, float loa) =>
@@ -705,6 +1104,12 @@ internal static class CalypsoLockGenerator
             space.Properties["clippedToManufacturerHull"] = JsonSerializer.SerializeToElement(true);
         space.Properties["planRing"] = JsonSerializer.SerializeToElement(source?.PlanRing is { Count: >= 3 });
         space.Properties["drawing"] = JsonSerializer.SerializeToElement("CAL-INT-DK-001");
+        if (IsVerticalVolumeName(id))
+        {
+            space.Properties["volumeScope"] = JsonSerializer.SerializeToElement("vertical");
+            space.Properties["deckIndependent"] = JsonSerializer.SerializeToElement(true);
+            space.Properties["boundaryIntent"] = JsonSerializer.SerializeToElement("full-height pressure volume");
+        }
         return space;
     }
 
@@ -953,6 +1358,14 @@ internal static class CalypsoLockGenerator
 
     private static void AssertBoxInside(CadEntity box, float loa)
     {
+        // Functional propulsion/thermal/docking modules are intentionally outside the
+        // manufacturer OML. Interior installations remain subject to the hard containment gate.
+        if (box.Properties is not null
+            && box.Properties.TryGetValue("exterior", out var exterior)
+            && exterior.ValueKind == JsonValueKind.True
+            && box.Properties.TryGetValue("interiorOnly", out var interiorOnly)
+            && interiorOnly.ValueKind == JsonValueKind.False)
+            return;
         if (box.Points is not { Count: >= 2 })
             return;
         var c = box.Points[0];
@@ -1015,8 +1428,6 @@ internal static class CalypsoLockGenerator
         }
     }
 
-    private const float SectionChamfer = 2.5f;
-
     internal static void SectionAtPublic(float z, out float halfB, out float halfH, out float mid, out float cx, out float cy)
     {
         if (Geometry.HullGeometry.Active is { } hull)
@@ -1036,8 +1447,8 @@ internal static class CalypsoLockGenerator
         halfH = height * 0.5f;
         // Spine pierce: loft verts are authored about OAH/2; halfH only shrinks the envelope.
         mid = ActiveOahMid;
-        cx = MathF.Min(SectionChamfer * (beam / 20f), halfB * 0.45f);
-        cy = MathF.Min(SectionChamfer * (height / 12f), halfH * 0.45f);
+        cx = MathF.Min(ActiveChamfer * (beam / 20f), halfB * 0.45f);
+        cy = MathF.Min(ActiveChamfer * (height / 12f), halfH * 0.45f);
     }
 
     /// <summary>Athwart half-width of the octagon at this height, inside the plate by <paramref name="inset"/>.</summary>
@@ -1107,13 +1518,143 @@ internal static class CalypsoLockGenerator
     internal static bool IsPassagewaySpace(string? id) =>
         id is "ACCESS" or "CROSSING" or "CORR_P" or "CORR_S";
 
+    private static bool IsVerticalVolumeName(string? id) =>
+        string.Equals(id, "ENG", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(id, "HOLD", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsCabinSpace(string? id) =>
+        id?.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) == true
+        || id?.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) == true;
+
     private static void AddRoomWalls(List<CadEntity> entities, CadEntity space, int deck, float floorY, float height, float loa)
     {
         _ = loa;
         if (space.Points is not { Count: >= 4 } pts)
             return;
 
-        // Centerline sits inboard of the footprint so the slab (thickness centered on the line) stays inside.
+        // The airlock plan rings are deliberately sampled at 250 mm so the
+        // shell clip is stable, but those samples are not structural joints.
+        // Keep long collinear boundary runs for the door derivation pass; a
+        // one-segment (250 mm) wall cannot accept a 1 m hatch cut.
+        var wallPts = space.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true
+            ? CollapseCollinearRing(pts)
+            : pts;
+        if (wallPts.Count < 4)
+            return;
+
+        // Ordinary partitions sit inboard of the lock footprint so their slab stays
+        // inside the manufacturer nest. C0n cabins are different: the lock footprint
+        // is the finished clear envelope and its 80 mm wall stack is outside that
+        // envelope, shared at the 2.0 m module boundaries. Applying the ordinary
+        // 150 mm/inboard rule here was the source of the 1.58 m physical cabin width.
+        var cabin = IsCabinSpace(space.Name);
+        var wallThickness = cabin ? (float)InternalsLockCabinPatch.WallT : WallThickness;
+        var wallOffset = cabin ? -wallThickness * 0.5f : WallThickness * 0.5f + 0.02f;
+        var area = 0f;
+        for (var i = 0; i < wallPts.Count; i++)
+        {
+            var p = wallPts[i];
+            var q = wallPts[(i + 1) % wallPts.Count];
+            area += p[0] * q[2] - q[0] * p[2];
+        }
+
+        for (var i = 0; i < wallPts.Count; i++)
+        {
+            var a0 = wallPts[i];
+            var b0 = wallPts[(i + 1) % wallPts.Count];
+            var dx = b0[0] - a0[0];
+            var dz = b0[2] - a0[2];
+            var len = MathF.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-4f)
+                continue;
+            var nx = (area >= 0f ? -dz : dz) / len;
+            var nz = (area >= 0f ? dx : -dx) / len;
+            float[] a = [a0[0] + nx * wallOffset, floorY, a0[2] + nz * wallOffset];
+            float[] b = [b0[0] + nx * wallOffset, floorY, b0[2] + nz * wallOffset];
+            entities.Add(new CadEntity
+            {
+                Kind = "wall",
+                Name = $"w-{space.Name}-{i}",
+                LayerId = LayerWall,
+                Deck = deck,
+                A = a,
+                B = b,
+                Thickness = wallThickness,
+                Height = height,
+                Properties = IsVerticalVolumeName(space.Name)
+                    ? new Dictionary<string, JsonElement>
+                    {
+                        ["boundaryVolume"] = JsonSerializer.SerializeToElement(space.Name),
+                        ["boundaryRole"] = JsonSerializer.SerializeToElement("full-height-volume-wall"),
+                        ["volumeScope"] = JsonSerializer.SerializeToElement("vertical"),
+                    }
+                    : null,
+                Sides = new CadWallSides
+                {
+                    A = new CadWallSide { ShapeId = ShapeLining },
+                    B = new CadWallSide { ShapeId = ShapeHullInt },
+                },
+            });
+        }
+    }
+
+    private static List<float[]> CollapseCollinearRing(IReadOnlyList<float[]> points)
+    {
+        var result = points
+            .Where(p => p is { Length: >= 3 })
+            .Select(p => new[] { p[0], p[1], p[2] })
+            .ToList();
+        if (result.Count < 4)
+            return result;
+
+        var changed = true;
+        while (changed && result.Count > 4)
+        {
+            changed = false;
+            for (var i = 0; i < result.Count; i++)
+            {
+                var previous = result[(i + result.Count - 1) % result.Count];
+                var current = result[i];
+                var next = result[(i + 1) % result.Count];
+                var abX = current[0] - previous[0];
+                var abZ = current[2] - previous[2];
+                var bcX = next[0] - current[0];
+                var bcZ = next[2] - current[2];
+                var cross = abX * bcZ - abZ * bcX;
+                var dot = abX * bcX + abZ * bcZ;
+                if (MathF.Abs(cross) > 1e-4f || dot < -1e-5f)
+                    continue;
+
+                result.RemoveAt(i);
+                changed = true;
+                break;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Emit the HOLD as one continuous vertical volume. The aft boundary is split around
+    /// the lock-defined cargo door; no room ring is allowed to cap that opening.
+    /// </summary>
+    private static void AddHoldVolumeWalls(
+        List<CadEntity> entities,
+        CadEntity space,
+        int deck,
+        float floorY,
+        float height,
+        float doorW,
+        float doorH,
+        float doorSill,
+        IReadOnlyList<LockHatch> hatches,
+        IReadOnlyList<float> deckUps,
+        float loa)
+    {
+        _ = loa;
+        if (space.Points is not { Count: >= 4 } pts)
+            return;
+
         var area = 0f;
         for (var i = 0; i < pts.Count; i++)
         {
@@ -1123,29 +1664,202 @@ internal static class CalypsoLockGenerator
         }
 
         var halfT = WallThickness * 0.5f + 0.02f;
+        var aftZ = pts.Min(p => p[2]);
+        var foreZ = pts.Max(p => p[2]);
+        // The clipped plan ring may coincide with the stern IML at the final station.
+        // Set the cargo-door boundary just inboard so its wall thickness stays inside
+        // the manufacturer hull rather than poking through the tapered shell.
+        var aftWallZ = aftZ + MathF.Max(0.12f, halfT + 0.04f);
         for (var i = 0; i < pts.Count; i++)
         {
             var a0 = pts[i];
             var b0 = pts[(i + 1) % pts.Count];
-            var dx = b0[0] - a0[0];
-            var dz = b0[2] - a0[2];
-            var len = MathF.Sqrt(dx * dx + dz * dz);
-            if (len < 1e-4f)
+            // The cargo-door edge is dealt with below so the clear opening remains real.
+            if (MathF.Abs(a0[2] - aftZ) <= 0.08f && MathF.Abs(b0[2] - aftZ) <= 0.08f)
                 continue;
+
+            // HOLD is a single full-height pressure volume, but its three deck-level
+            // corridor hatches are real rectangular apertures in the fore boundary.
+            // Do not emit one uninterrupted wall and then place a second hatch-host
+            // slab in front of it: that is the solid "mystery wall" seen in the viewer.
+            if (MathF.Abs(a0[2] - foreZ) <= 0.08f && MathF.Abs(b0[2] - foreZ) <= 0.08f)
+            {
+                AddHoldForeBoundaryWithHatches(
+                    a0[0], b0[0], foreZ, floorY, floorY + height, hatches, deckUps);
+                continue;
+            }
+
+            AddVolumeWall(
+                $"w-HOLD-{i}",
+                [a0[0], floorY, a0[2]],
+                [b0[0], floorY, b0[2]],
+                height,
+                isCargoDoorBoundary: false);
+        }
+
+        void AddHoldForeBoundaryWithHatches(
+            float edgeA,
+            float edgeB,
+            float boundaryZ,
+            float wallBase,
+            float wallTop,
+            IReadOnlyList<LockHatch> allHatches,
+            IReadOnlyList<float> floors)
+        {
+            var x0 = MathF.Min(edgeA, edgeB);
+            var x1 = MathF.Max(edgeA, edgeB);
+            var cuts = allHatches
+                .Where(h => h.Id?.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase) == true
+                            && (string.Equals(h.From, "HOLD", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(h.To, "HOLD", StringComparison.OrdinalIgnoreCase)))
+                .Select(h =>
+                {
+                    var center = LockToWorld((float)h.Y, 0f, (float)h.Z, loa);
+                    var clearW = h.ClearW > 0 ? (float)h.ClearW : 2f;
+                    var clearH = h.ClearH > 0 ? (float)h.ClearH : 2.2f;
+                    var sill = DeckFloorForOpening(h.Deck, floors, (float)h.Up, clearH);
+                    return (
+                        X0: center.X - clearW * 0.5f,
+                        X1: center.X + clearW * 0.5f,
+                        Y0: sill,
+                        Y1: sill + clearH,
+                        Z: center.Z);
+                })
+                .Where(c => c.X1 > x0 + 0.02f
+                            && c.X0 < x1 - 0.02f
+                            && MathF.Abs(c.Z - boundaryZ) <= 0.18f)
+                .Select(c => (
+                    X0: MathF.Max(x0, c.X0),
+                    X1: MathF.Min(x1, c.X1),
+                    Y0: MathF.Max(wallBase, c.Y0),
+                    Y1: MathF.Min(wallTop, c.Y1)))
+                .Where(c => c.X1 - c.X0 > 0.05f && c.Y1 - c.Y0 > 0.05f)
+                .OrderBy(c => c.X0)
+                .ThenBy(c => c.Y0)
+                .ToList();
+
+            if (cuts.Count == 0)
+            {
+                AddVolumeWall(
+                    "w-HOLD-fore-full",
+                    [x0, wallBase, boundaryZ],
+                    [x1, wallBase, boundaryZ],
+                    wallTop - wallBase,
+                    isCargoDoorBoundary: false);
+                return;
+            }
+
+            // Rectangular cell decomposition of the boundary minus the hatch
+            // rectangles.  Every remaining cell is still full-height pressure
+            // boundary material; only the scheduled clear rectangles are absent.
+            var xs = new List<float> { x0, x1 };
+            var ys = new List<float> { wallBase, wallTop };
+            foreach (var cut in cuts)
+            {
+                xs.Add(cut.X0);
+                xs.Add(cut.X1);
+                ys.Add(cut.Y0);
+                ys.Add(cut.Y1);
+            }
+
+            xs = xs.Distinct().OrderBy(v => v).ToList();
+            ys = ys.Distinct().OrderBy(v => v).ToList();
+            var segment = 0;
+            for (var xi = 0; xi < xs.Count - 1; xi++)
+            {
+                var xa = xs[xi];
+                var xb = xs[xi + 1];
+                if (xb - xa < 0.05f)
+                    continue;
+                for (var yi = 0; yi < ys.Count - 1; yi++)
+                {
+                    var ya = ys[yi];
+                    var yb = ys[yi + 1];
+                    if (yb - ya < 0.05f)
+                        continue;
+                    var cx = (xa + xb) * 0.5f;
+                    var cy = (ya + yb) * 0.5f;
+                    if (cuts.Any(c => cx > c.X0 + 0.01f && cx < c.X1 - 0.01f
+                                      && cy > c.Y0 + 0.01f && cy < c.Y1 - 0.01f))
+                        continue;
+
+                    AddVolumeWall(
+                        $"w-HOLD-fore-{segment++:00}",
+                        [xa, ya, boundaryZ],
+                        [xb, ya, boundaryZ],
+                        yb - ya,
+                        isCargoDoorBoundary: false);
+                }
+            }
+        }
+
+        var xMin = pts.Min(p => p[0]);
+        var xMax = pts.Max(p => p[0]);
+        var doorHalf = MathF.Min(MathF.Max(0f, doorW * 0.5f), MathF.Max(0f, (xMax - xMin) * 0.5f - 0.1f));
+        var doorTop = MathF.Min(floorY + height, doorSill + MathF.Max(0f, doorH));
+        var top = floorY + height;
+        if (doorHalf > 0.05f)
+        {
+            if (-doorHalf > xMin + 0.05f)
+            {
+                AddVolumeWall(
+                    "w-HOLD-aft-port",
+                    [xMin, floorY, aftWallZ],
+                    [-doorHalf, floorY, aftWallZ],
+                    MathF.Max(0.2f, doorTop - floorY),
+                    isCargoDoorBoundary: true);
+            }
+
+            if (doorHalf < xMax - 0.05f)
+            {
+                AddVolumeWall(
+                    "w-HOLD-aft-stbd",
+                    [doorHalf, floorY, aftWallZ],
+                    [xMax, floorY, aftWallZ],
+                    MathF.Max(0.2f, doorTop - floorY),
+                    isCargoDoorBoundary: true);
+            }
+
+            if (top > doorTop + 0.2f)
+            {
+                AddVolumeWall(
+                    "w-HOLD-aft-head",
+                    [-doorHalf, doorTop, aftWallZ],
+                    [doorHalf, doorTop, aftWallZ],
+                    top - doorTop,
+                    isCargoDoorBoundary: true);
+            }
+        }
+
+        void AddVolumeWall(string name, float[] a, float[] b, float wallHeight, bool isCargoDoorBoundary)
+        {
+            var dx = b[0] - a[0];
+            var dz = b[2] - a[2];
+            var len = MathF.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-4f || wallHeight < 0.2f)
+                return;
+
             var nx = (area >= 0f ? -dz : dz) / len;
             var nz = (area >= 0f ? dx : -dx) / len;
-            float[] a = [a0[0] + nx * halfT, floorY, a0[2] + nz * halfT];
-            float[] b = [b0[0] + nx * halfT, floorY, b0[2] + nz * halfT];
+            var aa = new[] { a[0] + nx * halfT, a[1], a[2] + nz * halfT };
+            var bb = new[] { b[0] + nx * halfT, b[1], b[2] + nz * halfT };
             entities.Add(new CadEntity
             {
                 Kind = "wall",
-                Name = $"w-{space.Name}-{i}",
+                Name = name,
                 LayerId = LayerWall,
                 Deck = deck,
-                A = a,
-                B = b,
+                A = aa,
+                B = bb,
                 Thickness = WallThickness,
-                Height = height,
+                Height = wallHeight,
+                Properties = new Dictionary<string, JsonElement>
+                {
+                    ["boundaryVolume"] = JsonSerializer.SerializeToElement("HOLD"),
+                    ["boundaryRole"] = JsonSerializer.SerializeToElement("full-height-volume-wall"),
+                    ["volumeScope"] = JsonSerializer.SerializeToElement("vertical"),
+                    ["cargoDoorBoundary"] = JsonSerializer.SerializeToElement(isCargoDoorBoundary),
+                },
                 Sides = new CadWallSides
                 {
                     A = new CadWallSide { ShapeId = ShapeLining },
@@ -1153,6 +1867,154 @@ internal static class CalypsoLockGenerator
                 },
             });
         }
+    }
+
+    /// <summary>
+    /// Close the small authoring seams left between adjacent room footprints.
+    ///
+    /// The lock deliberately gives clear room dimensions, with a nominal module gap
+    /// reserved for the partition.  Each room still owns its own lining ring, so the
+    /// two rings can leave a narrow slit if they are emitted independently.  A real
+    /// pressure compartment cannot rely on that slit being "small": add one shared
+    /// partition across every near-adjacent non-passage pair.  Passage spaces are
+    /// excluded by design; their connectivity is authored by the hatch/opening graph.
+    /// </summary>
+    private static void AddCompartmentBoundaryClosures(List<CadEntity> entities)
+    {
+        const float maxSeamGap = 0.25f;
+        const float minimumOverlap = 0.5f;
+        var spaces = entities
+            .Where(e => string.Equals(e.Kind, "space", StringComparison.OrdinalIgnoreCase)
+                        && !IsPassagewaySpace(e.Name)
+                        && !string.Equals(e.Name, "HOLD", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(e.Name, "ENG", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        for (var i = 0; i < spaces.Count; i++)
+        {
+            if (!TrySpaceBounds(spaces[i], out var aMin, out var aMax))
+                continue;
+
+            for (var j = i + 1; j < spaces.Count; j++)
+            {
+                var a = spaces[i];
+                var b = spaces[j];
+                if (a.Deck != b.Deck || !TrySpaceBounds(b, out var bMin, out var bMax))
+                    continue;
+
+                var zOverlap = MathF.Min(aMax.Z, bMax.Z) - MathF.Max(aMin.Z, bMin.Z);
+                var xOverlap = MathF.Min(aMax.X, bMax.X) - MathF.Max(aMin.X, bMin.X);
+
+                if (zOverlap >= minimumOverlap)
+                {
+                    if (aMax.X <= bMin.X)
+                        AddSharedBoundaryWall(entities, a, b, BoundaryAxis.X, bMin.X - aMax.X,
+                            (aMax.X + bMin.X) * 0.5f,
+                            MathF.Max(aMin.Z, bMin.Z), MathF.Min(aMax.Z, bMax.Z));
+                    else if (bMax.X <= aMin.X)
+                        AddSharedBoundaryWall(entities, b, a, BoundaryAxis.X, aMin.X - bMax.X,
+                            (bMax.X + aMin.X) * 0.5f,
+                            MathF.Max(aMin.Z, bMin.Z), MathF.Min(aMax.Z, bMax.Z));
+                }
+
+                if (xOverlap >= minimumOverlap)
+                {
+                    if (aMax.Z <= bMin.Z)
+                        AddSharedBoundaryWall(entities, a, b, BoundaryAxis.Z, bMin.Z - aMax.Z,
+                            (aMax.Z + bMin.Z) * 0.5f,
+                            MathF.Max(aMin.X, bMin.X), MathF.Min(aMax.X, bMax.X));
+                    else if (bMax.Z <= aMin.Z)
+                        AddSharedBoundaryWall(entities, b, a, BoundaryAxis.Z, aMin.Z - bMax.Z,
+                            (bMax.Z + aMin.Z) * 0.5f,
+                            MathF.Max(aMin.X, bMin.X), MathF.Min(aMax.X, bMax.X));
+                }
+            }
+        }
+
+        static bool TrySpaceBounds(CadEntity space, out Vector3 min, out Vector3 max)
+        {
+            if (space.Points is not { Count: >= 3 } points)
+            {
+                min = default;
+                max = default;
+                return false;
+            }
+
+            min = new Vector3(float.PositiveInfinity);
+            max = new Vector3(float.NegativeInfinity);
+            foreach (var point in points)
+            {
+                if (point.Length < 3)
+                    continue;
+                var p = new Vector3(point[0], point[1], point[2]);
+                min = Vector3.Min(min, p);
+                max = Vector3.Max(max, p);
+            }
+
+            return float.IsFinite(min.X) && float.IsFinite(max.X);
+        }
+
+        static void AddSharedBoundaryWall(
+            List<CadEntity> entities,
+            CadEntity from,
+            CadEntity to,
+            BoundaryAxis axis,
+            float gap,
+            float seam,
+            float span0,
+            float span1)
+        {
+            if (gap < -0.01f || gap > maxSeamGap || span1 - span0 < minimumOverlap)
+                return;
+
+            var floor = MathF.Max(SpaceFloor(from), SpaceFloor(to));
+            var head = MathF.Min(floor + MathF.Max(0.5f, from.Height), floor + MathF.Max(0.5f, to.Height));
+            var height = head - floor;
+            if (height < 0.5f)
+                return;
+
+            var first = string.CompareOrdinal(from.Name, to.Name) <= 0 ? from.Name : to.Name;
+            var second = string.CompareOrdinal(from.Name, to.Name) <= 0 ? to.Name : from.Name;
+            var name = $"shared-compartment-wall-d{from.Deck}-{first}-{second}-{axis}";
+            if (entities.Any(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)))
+                return;
+
+            var a = axis == BoundaryAxis.X
+                ? new Vector3(seam, floor, span0)
+                : new Vector3(span0, floor, seam);
+            var b = axis == BoundaryAxis.X
+                ? new Vector3(seam, floor, span1)
+                : new Vector3(span1, floor, seam);
+            var thickness = MathF.Max(WallThickness, gap + 0.02f);
+            var wall = new CadEntity
+            {
+                Kind = "wall",
+                Name = name,
+                LayerId = LayerWall,
+                Deck = from.Deck,
+                A = CadVec.ToArray(a),
+                B = CadVec.ToArray(b),
+                Thickness = thickness,
+                Height = height,
+                Sides = new CadWallSides
+                {
+                    A = new CadWallSide { ShapeId = ShapeLining },
+                    B = new CadWallSide { ShapeId = ShapeHullInt },
+                },
+            };
+            wall.Properties ??= new Dictionary<string, JsonElement>();
+            wall.Properties["boundaryRole"] = JsonSerializer.SerializeToElement("shared-compartment-closure");
+            wall.Properties["compartmentA"] = JsonSerializer.SerializeToElement(from.Name ?? "");
+            wall.Properties["compartmentB"] = JsonSerializer.SerializeToElement(to.Name ?? "");
+            wall.Properties["seamGapBeforeM"] = JsonSerializer.SerializeToElement(gap);
+            entities.Add(wall);
+        }
+
+        static float SpaceFloor(CadEntity space) =>
+            space.Points is { Count: > 0 } points
+                ? points.Min(p => p.Length > 1 ? p[1] : float.NaN)
+                : 0f;
+
     }
 
     /// <summary>True when the hatch leaf faces fore/aft (lock ±Z); host wall runs athwart in CAD (+X).</summary>
@@ -1239,21 +2101,32 @@ internal static class CalypsoLockGenerator
     }
 
     /// <summary>Snaps personnel/cargo hatches onto real partition walls so OpeningDerivation cuts walkable gaps.</summary>
-    private static void IntegrateInteriorHatches(List<CadEntity> entities, float loa)
+    private static void IntegrateInteriorHatches(
+        List<CadEntity> entities,
+        float loa,
+        IReadOnlyList<float> deckUps)
     {
         _ = loa;
         var hostsToRemove = new HashSet<Guid>();
         foreach (var opening in entities.Where(e => string.Equals(e.Kind, "opening", StringComparison.OrdinalIgnoreCase)).ToList())
         {
-            if (opening.Name?.StartsWith("D3-", StringComparison.OrdinalIgnoreCase) == true)
+            var connects = ShipCad.GetOpeningConnects(opening);
+            var isOuterAirlock = opening.Name?.StartsWith("D3-", StringComparison.OrdinalIgnoreCase) == true
+                                 && connects.Any(c => c.StartsWith("AIRLOCK_B_", StringComparison.OrdinalIgnoreCase));
+            if (opening.Name?.StartsWith("D3-", StringComparison.OrdinalIgnoreCase) == true
+                && !isOuterAirlock)
                 continue;
-            // PASS-* / HOLD-* are BH cutouts — dedicated hosts, never snap onto cabin walls.
-            if (opening.Name?.StartsWith("PASS-", StringComparison.OrdinalIgnoreCase) == true
+            // PASS-* / HOLD-* are normally BH cutouts — dedicated hosts, never snap onto
+            // cabin walls.  The bridge aft door is the deliberate exception: it must also
+            // cut the BRIDGE room boundary that coincides with the BOW-COLLISION BH.
+            var isBridgeAccess = opening.Name?.StartsWith("PASS-BRIDGE-", StringComparison.OrdinalIgnoreCase) == true
+                                 && connects.Any(c => string.Equals(c, "BRIDGE", StringComparison.OrdinalIgnoreCase));
+            if ((opening.Name?.StartsWith("PASS-", StringComparison.OrdinalIgnoreCase) == true && !isBridgeAccess)
                 || opening.Name?.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase) == true)
                 continue;
-            var connects = ShipCad.GetOpeningConnects(opening);
             if (connects.Count < 2
-                || connects.Any(c => string.Equals(c, "SPACE", StringComparison.OrdinalIgnoreCase)))
+                || (connects.Any(c => string.Equals(c, "SPACE", StringComparison.OrdinalIgnoreCase))
+                    && !isOuterAirlock))
                 continue;
 
             var center = OpeningFootprintCenter(opening);
@@ -1290,6 +2163,7 @@ internal static class CalypsoLockGenerator
             // CORR has no partition walls — ENG/HOLD doors snap farther onto chamber faces.
             var maxSnap = opening.Name?.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase) == true
                           || opening.Name?.StartsWith("ENG-", StringComparison.OrdinalIgnoreCase) == true
+                          || isBridgeAccess
                 ? 4.5f
                 : 2.75f;
             if (bestWall is null || bestDist > maxSnap)
@@ -1304,7 +2178,7 @@ internal static class CalypsoLockGenerator
                 continue;
             dir /= len;
             var half = Math.Min(len * 0.48f, Math.Max(0.35f, along * 0.5f));
-            var sill = MathF.Min(bestA.Y, bestB.Y);
+            var sill = DeckFloorForOpening(opening.Deck, deckUps, OpeningFootprintCenter(opening).Y, opening.Height);
             var pA = new Vector3(mid.X, sill, mid.Z) - dir * half;
             var pB = new Vector3(mid.X, sill, mid.Z) + dir * half;
             var perp = Vector3.Normalize(Vector3.Cross(dir, Vector3.UnitY)) * (WallThickness * 0.55f);
@@ -1316,6 +2190,8 @@ internal static class CalypsoLockGenerator
                 CadVec.ToArray(pA + perp),
             ];
             opening.HostWallId = bestWall.Id;
+            opening.Properties ??= new Dictionary<string, JsonElement>();
+            opening.Properties["deckSillUp"] = JsonSerializer.SerializeToElement(sill);
 
             var orphan = entities.FirstOrDefault(e =>
                 string.Equals(e.Name, $"hatch-host-{opening.Name}", StringComparison.OrdinalIgnoreCase));
@@ -1326,27 +2202,44 @@ internal static class CalypsoLockGenerator
         if (hostsToRemove.Count > 0)
             entities.RemoveAll(e => hostsToRemove.Contains(e.Id));
 
-        EnsurePassageOpeningHosts(entities, loa);
+        EnsurePassageOpeningHosts(entities, loa, deckUps);
     }
 
     /// <summary>
     /// Contiguous-passage BH openings must keep a live <see cref="CadEntity.HostWallId"/> after
     /// <see cref="OpeningDerivation"/> splits end-cap walls (esp. CORR_S).
     /// </summary>
-    private static void EnsurePassageOpeningHosts(List<CadEntity> entities, float loa)
+    private static void EnsurePassageOpeningHosts(
+        List<CadEntity> entities,
+        float loa,
+        IReadOnlyList<float> deckUps)
     {
         _ = loa;
         foreach (var opening in entities.Where(e =>
                      string.Equals(e.Kind, "opening", StringComparison.OrdinalIgnoreCase)
                      && IsStructuralPunchOpening(e.Name)).ToList())
         {
+            var connects = ShipCad.GetOpeningConnects(opening);
+            var isBridgeAccess = opening.Name?.StartsWith("PASS-BRIDGE-", StringComparison.OrdinalIgnoreCase) == true
+                                 && connects.Any(c => string.Equals(c, "BRIDGE", StringComparison.OrdinalIgnoreCase));
             var hostOk = opening.HostWallId is { } hid
                          && entities.Any(e => e.Id == hid
-                                              && e.Name?.StartsWith("hatch-host-", StringComparison.OrdinalIgnoreCase) == true);
+                                              && (e.Name?.StartsWith("hatch-host-", StringComparison.OrdinalIgnoreCase) == true
+                                                  || e.Name?.StartsWith("w-AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true
+                                                  || (isBridgeAccess
+                                                      && e.Name?.StartsWith("w-BRIDGE-", StringComparison.OrdinalIgnoreCase) == true)));
             if (hostOk)
                 continue;
 
-            var center = OpeningFootprintCenter(opening);
+            // HOLD access hatches are already represented as apertures in the
+            // generated full-height fore boundary.  Reusing a live HOLD wall
+            // as the semantic host keeps the topology valid without adding a
+            // second solid hatch-host slab that fills the aperture.
+            if (opening.Name?.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase) == true
+                && TryAssignPreSplitHoldHost(entities, opening))
+                continue;
+
+            var center = OpeningCenterAtDeckSill(opening, deckUps);
             var clearW = OpeningClearWidthHint(opening);
             var clearH = opening.Height > 0.5f ? opening.Height : 2.15f;
             // Prefer lock footprint orientation already on the opening; default athwart for PASS.
@@ -1358,7 +2251,56 @@ internal static class CalypsoLockGenerator
             entities.Add(host);
             opening.HostWallId = host.Id;
             opening.Footprint = BuildHatchFootprint(center, clearW, clearH, normal);
+            opening.Properties ??= new Dictionary<string, JsonElement>();
+            opening.Properties["deckSillUp"] = JsonSerializer.SerializeToElement(center.Y - clearH * 0.5f);
         }
+    }
+
+    private static bool TryAssignPreSplitHoldHost(List<CadEntity> entities, CadEntity opening)
+    {
+        var candidates = entities.Where(e =>
+            e.Kind == "wall"
+            && e.Properties is not null
+            && e.Properties.TryGetValue("boundaryVolume", out var volume)
+            && volume.ValueKind == JsonValueKind.String
+            && string.Equals(volume.GetString(), "HOLD", StringComparison.OrdinalIgnoreCase)
+            && e.Properties.TryGetValue("cargoDoorBoundary", out var cargo)
+            && cargo.ValueKind == JsonValueKind.False)
+            .ToList();
+        var host = candidates
+            .Where(e => e.Name?.StartsWith("w-HOLD-fore-", StringComparison.OrdinalIgnoreCase) == true)
+            .OrderBy(e => HoldHostDistance(e, opening))
+            .FirstOrDefault()
+            ?? candidates.OrderBy(e => HoldHostDistance(e, opening)).FirstOrDefault();
+        if (host is null)
+            return false;
+
+        opening.HostWallId = host.Id;
+        opening.Properties ??= new Dictionary<string, JsonElement>();
+        opening.Properties["preSplitBoundary"] = JsonSerializer.SerializeToElement(true);
+        return true;
+    }
+
+    private static float HoldHostDistance(CadEntity wall, CadEntity opening)
+    {
+        if (wall.A is not { Length: >= 3 } a
+            || wall.B is not { Length: >= 3 } b
+            || opening.Footprint is not { Count: >= 3 } footprint)
+            return float.MaxValue;
+
+        var centerX = footprint.Average(p => p[0]);
+        var centerY = footprint.Average(p => p[1]);
+        var centerZ = footprint.Average(p => p[2]);
+        var x0 = MathF.Min(a[0], b[0]);
+        var x1 = MathF.Max(a[0], b[0]);
+        var z0 = MathF.Min(a[2], b[2]);
+        var z1 = MathF.Max(a[2], b[2]);
+        var dx = centerX < x0 ? x0 - centerX : centerX > x1 ? centerX - x1 : 0f;
+        var dz = centerZ < z0 ? z0 - centerZ : centerZ > z1 ? centerZ - z1 : 0f;
+        var y0 = MathF.Min(a[1], b[1]);
+        var y1 = y0 + MathF.Max(0.5f, wall.Height);
+        var dy = centerY < y0 ? y0 - centerY : centerY > y1 ? centerY - y1 : 0f;
+        return dx + dz + dy * 0.25f;
     }
 
     private static bool IsStructuralPunchOpening(string? name) =>
@@ -1369,7 +2311,10 @@ internal static class CalypsoLockGenerator
             || name.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Any opening whose host was split away gets a dedicated hatch-host (no orphans).</summary>
-    private static void EnsureLiveOpeningHosts(List<CadEntity> entities, float loa)
+    private static void EnsureLiveOpeningHosts(
+        List<CadEntity> entities,
+        float loa,
+        IReadOnlyList<float> deckUps)
     {
         _ = loa;
         foreach (var opening in entities.Where(e =>
@@ -1380,14 +2325,42 @@ internal static class CalypsoLockGenerator
             var hostOk = opening.HostWallId is { } hid && entities.Any(e => e.Id == hid);
             if (hostOk)
                 continue;
-            var center = OpeningFootprintCenter(opening);
+            var center = OpeningCenterAtDeckSill(opening, deckUps);
             var clearW = OpeningClearWidthHint(opening);
             var clearH = opening.Height > 0.5f ? opening.Height : 2.1f;
             var normal = "+Zaft";
             var host = MakeHatchWall(opening.Name, opening.Deck, center, clearW, clearH, normal);
             entities.Add(host);
             opening.HostWallId = host.Id;
+            opening.Properties ??= new Dictionary<string, JsonElement>();
+            opening.Properties["deckSillUp"] = JsonSerializer.SerializeToElement(center.Y - clearH * 0.5f);
         }
+    }
+
+    private static Vector3 OpeningCenterAtDeckSill(CadEntity opening, IReadOnlyList<float> deckUps)
+    {
+        var plan = OpeningFootprintCenter(opening);
+        var sill = DeckFloorForOpening(
+            opening.Deck,
+            deckUps,
+            plan.Y,
+            opening.Height > 0.5f ? opening.Height : 2.1f);
+        return new Vector3(plan.X, sill + MathF.Max(0.5f, opening.Height) * 0.5f, plan.Z);
+    }
+
+    private static float DeckFloorForOpening(
+        int deck,
+        IReadOnlyList<float> deckUps,
+        float fallback,
+        float clearH)
+    {
+        var index = deck + 1;
+        if (index >= 0 && index < deckUps.Count && float.IsFinite(deckUps[index]))
+            return deckUps[index];
+
+        // Fallback for a future non-deck hatch: preserve an existing sill if it was
+        // already authored, otherwise interpret the legacy reference as a centreline.
+        return fallback - MathF.Max(0.5f, clearH) * 0.5f;
     }
 
     /// <summary>True when a tall single-space wall (ENG/HOLD) covers the opening's deck elevation.</summary>
@@ -1420,7 +2393,11 @@ internal static class CalypsoLockGenerator
         return 2.0f;
     }
 
-    private static void AddPassagewayHatchFrames(List<CadEntity> entities, CalypsoLockDocument lockDoc, float loa)
+    private static void AddPassagewayHatchFrames(
+        List<CadEntity> entities,
+        CalypsoLockDocument lockDoc,
+        float loa,
+        IReadOnlyList<float> deckUps)
     {
         foreach (var hatch in lockDoc.Hatches ?? [])
         {
@@ -1436,36 +2413,41 @@ internal static class CalypsoLockGenerator
                 continue;
             var clearW = hatch.ClearW > 0 ? (float)hatch.ClearW : 0.9f;
             var clearH = hatch.ClearH > 0 ? (float)hatch.ClearH : 2.1f;
-            var c = LockToWorld((float)hatch.Y, (float)hatch.Up, (float)hatch.Z, loa);
-            // Lock Up is portal mid-height; sill/head from clearH.
-            var sill = c.Y - clearH * 0.5f;
+            // TryAddBar/AddFrameBar consume the lock datum (athwart Y, up, and
+            // stem station Z) and perform the lock→world transform exactly once.
+            // Passing the already-transformed c here mirrored every frame in Z,
+            // which is why cabin hatch frames appeared detached from their doors.
+            var y = (float)hatch.Y;
+            var zFromStem = (float)hatch.Z;
+            var sill = DeckFloorForOpening(hatch.Deck, deckUps, (float)hatch.Up, clearH);
+            var up = sill + clearH * 0.5f;
             var frameH = MathF.Max(1.6f, MathF.Min(clearH, 2.25f));
             var jamb = 0.07f;
             var sillHu = 0.05f;
             var lintelHu = 0.06f;
             var meta = new StructuralSolidMeta(
-                StructuralRoles.ThrustStructure, $"hatch-{hatch.Id}", StationZ: c.Z, DeckUp: sill);
+                StructuralRoles.ThrustStructure, $"hatch-{hatch.Id}", StationZ: zFromStem, DeckUp: sill);
             if (HatchNormalFacesForeAft(hatch.Normal))
             {
                 TryAddBar(entities, loa, $"outfit-hatch-jamb-{hatch.Id}-port",
-                    c.X - clearW * 0.5f - jamb, sill + frameH * 0.5f, c.Z, jamb, frameH * 0.5f, jamb, meta: meta);
+                    y - clearW * 0.5f - jamb, up, zFromStem, jamb, frameH * 0.5f, jamb, meta: meta);
                 TryAddBar(entities, loa, $"outfit-hatch-jamb-{hatch.Id}-stbd",
-                    c.X + clearW * 0.5f + jamb, sill + frameH * 0.5f, c.Z, jamb, frameH * 0.5f, jamb, meta: meta);
+                    y + clearW * 0.5f + jamb, up, zFromStem, jamb, frameH * 0.5f, jamb, meta: meta);
                 TryAddBar(entities, loa, $"outfit-hatch-sill-{hatch.Id}",
-                    c.X, sill + sillHu, c.Z, clearW * 0.5f + jamb, sillHu, jamb, meta: meta);
+                    y, sill + sillHu, zFromStem, clearW * 0.5f + jamb, sillHu, jamb, meta: meta);
                 TryAddBar(entities, loa, $"outfit-hatch-lintel-{hatch.Id}",
-                    c.X, sill + frameH - lintelHu, c.Z, clearW * 0.5f + jamb, lintelHu, jamb, meta: meta);
+                    y, sill + frameH - lintelHu, zFromStem, clearW * 0.5f + jamb, lintelHu, jamb, meta: meta);
             }
             else
             {
                 TryAddBar(entities, loa, $"outfit-hatch-jamb-{hatch.Id}-fore",
-                    c.X, sill + frameH * 0.5f, c.Z - clearW * 0.5f - jamb, jamb, frameH * 0.5f, jamb, meta: meta);
+                    y, up, zFromStem + clearW * 0.5f + jamb, jamb, frameH * 0.5f, jamb, meta: meta);
                 TryAddBar(entities, loa, $"outfit-hatch-jamb-{hatch.Id}-aft",
-                    c.X, sill + frameH * 0.5f, c.Z + clearW * 0.5f + jamb, jamb, frameH * 0.5f, jamb, meta: meta);
+                    y, up, zFromStem - clearW * 0.5f - jamb, jamb, frameH * 0.5f, jamb, meta: meta);
                 TryAddBar(entities, loa, $"outfit-hatch-sill-{hatch.Id}",
-                    c.X, sill + sillHu, c.Z, jamb, sillHu, clearW * 0.5f + jamb, meta: meta);
+                    y, sill + sillHu, zFromStem, jamb, sillHu, clearW * 0.5f + jamb, meta: meta);
                 TryAddBar(entities, loa, $"outfit-hatch-lintel-{hatch.Id}",
-                    c.X, sill + frameH - lintelHu, c.Z, jamb, lintelHu, clearW * 0.5f + jamb, meta: meta);
+                    y, sill + frameH - lintelHu, zFromStem, jamb, lintelHu, clearW * 0.5f + jamb, meta: meta);
             }
         }
     }
@@ -1495,6 +2477,10 @@ internal static class CalypsoLockGenerator
 
     private static float OpeningClearWidthAlongWall(CadEntity opening, Vector3 wallA, Vector3 wallB)
     {
+        var scheduledWidth = ShipCad.GetClearWidth(opening, 0f);
+        if (scheduledWidth > 0.3f)
+            return scheduledWidth;
+
         if (opening.Footprint is not { Count: >= 3 } fp)
             return 1f;
         var dir = wallB - wallA;
@@ -1574,6 +2560,12 @@ internal static class CalypsoLockGenerator
                 mfgOah = eOah.GetSingle();
         }
 
+        var manufacturerPad = 0.5f;
+        if (root.TryGetProperty("envelope", out env)
+            && env.TryGetProperty("PAD", out var ePad)
+            && ePad.ValueKind == JsonValueKind.Number)
+            manufacturerPad = ePad.GetSingle();
+
         var sx = mfgBeam > 1e-3f ? lockBeam / mfgBeam : 1f;
         var sy = mfgOah > 1e-3f ? lockOah / mfgOah : 1f;
         var sz = mfgLoa > 1e-3f ? lockLoa / mfgLoa : 1f;
@@ -1589,9 +2581,9 @@ internal static class CalypsoLockGenerator
             var mz = p.GetProperty("z").GetSingle();
             // Manufacturer (X aft→stem/forward, Y port→stbd, Z keel→crown with PAD)
             // → Cad (+X stbd from CL, +Y up from keel, +Z bow from midship)
-            var x = (my - ManufacturerPad - mfgBeam * 0.5f) * sx;
-            var y = (mz - ManufacturerPad) * sy;
-            var z = ((mx - ManufacturerPad) - mfgLoa * 0.5f) * sz;
+            var x = (my - manufacturerPad - mfgBeam * 0.5f) * sx;
+            var y = (mz - manufacturerPad) * sy;
+            var z = ((mx - manufacturerPad) - mfgLoa * 0.5f) * sz;
             byId[id] = new Vector3(x, y, z);
         }
 
@@ -2061,9 +3053,8 @@ internal static class CalypsoLockGenerator
 
     private static List<Vector2> OctagonVerts(float halfBeam, float halfHeight, float oah)
     {
-        const float chamfer = 2.5f;
-        var cx = MathF.Min(chamfer * (halfBeam * 2f / 20f), halfBeam * 0.45f);
-        var cy = MathF.Min(chamfer * (halfHeight * 2f / 12f), halfHeight * 0.45f);
+        var cx = MathF.Min(ActiveChamfer * (halfBeam * 2f / 20f), halfBeam * 0.45f);
+        var cy = MathF.Min(ActiveChamfer * (halfHeight * 2f / 12f), halfHeight * 0.45f);
         var mid = oah * 0.5f;
         return
         [
@@ -2153,21 +3144,21 @@ internal static class CalypsoLockGenerator
 
     private static void UseLoftStations(CalypsoLockDocument lockDoc)
     {
-        var oah = lockDoc.Envelope?.Oah is > 1 ? (float)lockDoc.Envelope.Oah : 12f;
+        var envelope = lockDoc.Envelope
+                       ?? throw new InvalidOperationException("Lock missing envelope");
+        var oah = RequirePositive(envelope.Oah, "envelope.OAH");
         ActiveOahMid = oah * 0.5f;
+        ActiveChamfer = envelope.Chamfer > 0d ? (float)envelope.Chamfer :
+                        throw new InvalidOperationException("Lock missing envelope.CHAMFER");
 
         var stations = lockDoc.HullLoft?.Stations;
         if (stations is not { Count: >= 2 })
-        {
-            ActiveStations = ForeStations;
-        }
-        else
-        {
-            ActiveStations = stations
-                .OrderBy(s => s.ZFromStem)
-                .Select(s => ((float)s.ZFromStem, (float)(s.HalfBeam * 2.0), (float)(s.HalfHeight * 2.0)))
-                .ToArray();
-        }
+            throw new InvalidOperationException("Lock missing hullLoft.stations; no fallback hull is permitted");
+
+        ActiveStations = stations
+            .OrderBy(s => s.ZFromStem)
+            .Select(s => ((float)s.ZFromStem, (float)(s.HalfBeam * 2.0), (float)(s.HalfHeight * 2.0)))
+            .ToArray();
 
         // Semantic hull authority — generators should prefer Geometry.HullGeometry over these statics.
         Geometry.HullGeometry.SetActive(new Geometry.HullGeometry(ActiveStations, ActiveOahMid));
@@ -2183,13 +3174,19 @@ internal static class CalypsoLockGenerator
             : CalypsoDrafting.DefaultFrameBayM;
         var tPlate = lockDoc.Decks?.TPlate is > 0.02 ? (float)lockDoc.Decks.TPlate : 0.1f;
         var deckUps = DeckStructureElevations(lockDoc);
+        var circ = lockDoc.Circulation;
+        var corrInner = circ?.CorrInner is > 0 ? (float)circ.CorrInner : 5f;
+        var corrOuter = circ?.CorrOuter is > 0 ? (float)circ.CorrOuter : 7f;
+        var corrW = circ?.CorrW is > 0 ? (float)circ.CorrW : 2f;
 
         var holdComp = lockDoc.Compartments?.FirstOrDefault(c =>
             string.Equals(c.Id, "HOLD", StringComparison.OrdinalIgnoreCase));
+        if (holdComp is null)
+            throw new InvalidOperationException("Lock missing HOLD compartment");
         var holdFore = lockDoc.Hold?.CatwalkFore is > 0
             ? (float)lockDoc.Hold.CatwalkFore
-            : holdComp is not null ? (float)holdComp.Z0 : 49.25f;
-        var holdAft = holdComp is not null ? (float)holdComp.Z1 : loa;
+            : (float)holdComp.Z0;
+        var holdAft = (float)holdComp.Z1;
 
         // Station-driven schedule: BH anchors first, ring frames fill spans (max pitch = bay).
         var bhFaces = CalypsoBulkheads.BuildSchedule(loa, BulkheadStationMap(lockDoc));
@@ -2215,6 +3212,9 @@ internal static class CalypsoLockGenerator
             HoldFore = holdFore,
             HoldAft = holdAft,
             HoldDoorBand = 1.5f,
+            CorrInner = corrInner,
+            CorrOuter = corrOuter,
+            CorrW = corrW,
             ZStart = frameBay,
             ZEnd = loa - TShell - 0.2f,
             SandwichDecks =
@@ -2235,10 +3235,12 @@ internal static class CalypsoLockGenerator
         FrameContourEmitLog.Reset();
         var topo = BuildStructuralTopology(lockDoc, loa);
         var bhStationMap = BulkheadStationMap(lockDoc);
-        var doorW = lockDoc.Hold?.DoorW is > 0 ? (float)lockDoc.Hold.DoorW : 14f;
-        var doorH = lockDoc.Hold?.DoorH is > 0 ? (float)lockDoc.Hold.DoorH : 8.5f;
-        var sill = lockDoc.Hold?.Sill is > 0 ? (float)lockDoc.Hold.Sill : 0.25f;
-        var apron = lockDoc.Hold?.ApronD is > 0 ? (float)lockDoc.Hold.ApronD : 12.25f;
+        var hold = lockDoc.Hold
+                   ?? throw new InvalidOperationException("Lock missing hold access definition");
+        var doorW = RequirePositive(hold.DoorW, "hold.DOOR_W");
+        var doorH = RequirePositive(hold.DoorH, "hold.DOOR_H");
+        var sill = RequirePositive(hold.Sill, "hold.SILL");
+        var apron = RequirePositive(hold.ApronD, "hold.APRON_D");
 
         // Layout before frame internals — walls may fabricate later from the same definitions.
         var compartmentLayout = BuildCompartmentLayout(lockDoc, topo, bhStationMap);
@@ -2269,9 +3271,9 @@ internal static class CalypsoLockGenerator
     {
         var circ = lockDoc.Circulation;
         var corrInner = circ?.CorrInner is > 0 ? (float)circ.CorrInner : 5f;
-        var corrOuter = circ?.CorrOuter is > 0 ? (float)circ.CorrOuter : 8f;
-        var corrW = circ?.CorrW is > 0 ? (float)circ.CorrW : 3f;
-        var accessW = circ?.AccessW is > 0 ? (float)circ.AccessW : 3f;
+        var corrOuter = circ?.CorrOuter is > 0 ? (float)circ.CorrOuter : 7f;
+        var corrW = circ?.CorrW is > 0 ? (float)circ.CorrW : 2f;
+        var accessW = circ?.AccessW is > 0 ? (float)circ.AccessW : 2f;
         var roomH = lockDoc.Decks?.RoomH is > 1 ? (float)lockDoc.Decks.RoomH : 3.2f;
         var tPlate = topo.TPlate;
 
@@ -2359,14 +3361,16 @@ internal static class CalypsoLockGenerator
             }
         }
 
-        // ACCESS on CL forward of CROSS when present in circulation extents.
-        const float PassageZ0 = 13f;
-        const float CrossZ0 = 19f;
-        if (!passages.Any(p => p.Id.StartsWith("ACCESS", StringComparison.OrdinalIgnoreCase)))
+        // ACCESS on CL forward of CROSS when present in the lock but not expanded above.
+        var accessComp = lockDoc.Compartments?.FirstOrDefault(c =>
+            string.Equals(c.Id, "ACCESS", StringComparison.OrdinalIgnoreCase));
+        if (accessComp is not null
+            && !passages.Any(p => p.Id.StartsWith("ACCESS", StringComparison.OrdinalIgnoreCase)))
         {
             var half = accessW * 0.5f;
             passages.Add(new Layout.PassageEnvelope(
-                "ACCESS", -half, half, PassageZ0, CrossZ0, topo.DeckUps.Count > 1 ? topo.DeckUps[1] : 4.4f,
+                "ACCESS", -half, half, (float)accessComp.Z0, (float)accessComp.Z1,
+                topo.DeckUps.Count > 1 ? topo.DeckUps[1] : (float)accessComp.Up0,
                 accessW, MathF.Min(roomH - 0.2f, 2.1f)));
         }
 
@@ -2389,9 +3393,10 @@ internal static class CalypsoLockGenerator
 
     private static List<float> DeckStructureElevations(CalypsoLockDocument lockDoc)
     {
-        var m1 = lockDoc.Decks?.M1 is > 0 ? (float)lockDoc.Decks.M1 : 0.5f;
-        var d0 = lockDoc.Decks?.D0 is > 0 ? (float)lockDoc.Decks.D0 : 4.4f;
-        var d1 = lockDoc.Decks?.D1 is > 0 ? (float)lockDoc.Decks.D1 : 8f;
+        var decks = lockDoc.Decks ?? throw new InvalidOperationException("Lock missing decks definition");
+        var m1 = RequirePositive(decks.M1, "decks.m1");
+        var d0 = RequirePositive(decks.D0, "decks.d0");
+        var d1 = RequirePositive(decks.D1, "decks.d1");
         return [m1, d0, d1];
     }
 
@@ -2436,23 +3441,31 @@ internal static class CalypsoLockGenerator
     {
         var gaps = new List<(float Y0, float Y1)>();
         var circ = lockDoc.Circulation;
-        // DK-001 note 4: spine corridors 3 m clear — stack ±5 → ±8.
+        // DK-001 note 4: spine corridors 2 m clear — stack ±5 → ±7.
         var corrInner = circ?.CorrInner is > 0 ? (float)circ.CorrInner : 5f;
-        var corrOuter = circ?.CorrOuter is > 0 ? (float)circ.CorrOuter : 8f;
-        var accessHalf = circ?.AccessW is > 0 ? (float)circ.AccessW * 0.5f : 1.5f;
+        var corrOuter = circ?.CorrOuter is > 0 ? (float)circ.CorrOuter : 7f;
+        var accessHalf = circ?.AccessW is > 0 ? (float)circ.AccessW * 0.5f : 1.0f;
 
         // One contiguous passageway (DK-001): ACCESS → CROSS → CORR_P/S.
         // Punch only the tracks that exist at that station — never swiss-cheese CROSS-FORE
         // with CORR holes or CROSS-AFT with a CL hole into ENG.
-        const float PassageZ0 = 13f;
-        const float CrossZ0 = 19f;
-        const float CorrZ0 = 23f;
-        const float CorrZ1 = 49.25f;
-        var crossMid = (CrossZ0 + CorrZ0) * 0.5f;
+        var access = RequiredCompartment(lockDoc, "ACCESS");
+        var crossing = RequiredCompartment(lockDoc, "CROSSING");
+        var corridor = lockDoc.Compartments?.Where(c => c.Id is not null
+                                                        && c.Id.StartsWith("CORR_", StringComparison.OrdinalIgnoreCase))
+            .ToList() ?? [];
+        if (corridor.Count == 0)
+            throw new InvalidOperationException("Lock missing CORR_P/CORR_S compartments");
+        var passageZ0 = MathF.Min((float)access.Z0, (float)crossing.Z0);
+        var crossZ0 = (float)crossing.Z0;
+        var crossZ1 = (float)crossing.Z1;
+        var corrZ0 = corridor.Min(c => (float)c.Z0);
+        var corrZ1 = corridor.Max(c => (float)c.Z1);
+        var crossMid = (crossZ0 + crossZ1) * 0.5f;
 
-        if (zStem >= PassageZ0 - margin && zStem <= CorrZ1 + margin)
+        if (zStem >= passageZ0 - margin && zStem <= corrZ1 + margin)
         {
-            if (zStem < CrossZ0 - 0.15f)
+            if (zStem < crossZ0 - 0.15f)
             {
                 // ACCESS on CL — spine-symmetric portal track.
                 gaps.Add((-accessHalf - margin, accessHalf + margin));
@@ -2462,7 +3475,7 @@ internal static class CalypsoLockGenerator
                 // CROSS-FORE face + forward CROSS: ACCESS CL only.
                 gaps.Add((-accessHalf - margin, accessHalf + margin));
             }
-            else if (zStem < CorrZ0 - 0.15f)
+            else if (zStem < corrZ0 - 0.15f)
             {
                 // Aft CROSS bay (open frames): CL + both CORR tracks for the crossing floor.
                 gaps.Add((-corrOuter - margin, -corrInner + margin));
@@ -2481,7 +3494,8 @@ internal static class CalypsoLockGenerator
         var hold = lockDoc.Hold;
         if (hold is not null)
         {
-            var hz1 = hold.C40Aft > 0 ? (float)hold.C40Aft : 69f;
+            var holdComp = RequiredCompartment(lockDoc, "HOLD");
+            var hz1 = (float)holdComp.Z1;
             if (zStem >= hz1 - 1.5f)
             {
                 var doorHalf = (hold.DoorW is > 0 ? (float)hold.DoorW : 14f) * 0.5f;
@@ -2517,10 +3531,13 @@ internal static class CalypsoLockGenerator
         foreach (var hatch in lockDoc.Hatches ?? [])
         {
             var id = hatch.Id ?? "";
-            // Athwart CORR/ACCESS/HOLD tracks already come from CollectAthwartPassageGaps.
-            // Extra BH punches = airlock intermediate D2 only (y outboard of CORR). Never
-            // re-punch PASS/HOLD on the same Y — that swiss-cheeses the plate.
-            if (!id.StartsWith("D2-", StringComparison.OrdinalIgnoreCase))
+            // Athwart CORR/ACCESS tracks come from CollectAthwartPassageGaps.  Hatch
+            // openings that pierce a transverse web/BH are separate portals: they must
+            // also cut any frame, bulkhead, chord, or deck beam that lands on the station.
+            if (!id.StartsWith("D1-", StringComparison.OrdinalIgnoreCase)
+                && !id.StartsWith("D2-", StringComparison.OrdinalIgnoreCase)
+                && !id.StartsWith("D3-", StringComparison.OrdinalIgnoreCase)
+                && !id.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase))
                 continue;
             if (!HatchNormalFacesForeAft(hatch.Normal))
                 continue;
@@ -2531,19 +3548,13 @@ internal static class CalypsoLockGenerator
             var cw = hatch.ClearW > 0 ? (float)hatch.ClearW : 1f;
             var ch = hatch.ClearH > 0 ? (float)hatch.ClearH : 2.1f;
             var cy = (float)hatch.Y;
-            float midUp;
-            if (hatch.Up > 0.05)
-                midUp = (float)hatch.Up;
+            var deckIdx = Math.Clamp(hatch.Deck + 1, 0, Math.Max(0, deckUps.Count - 1));
+            var floor = deckUps[deckIdx];
+            var midUp = floor + ch * 0.5f;
+            if (deckIdx + 1 < deckUps.Count)
+                midUp = MathF.Min(midUp, deckUps[deckIdx + 1] - 0.2f - ch * 0.5f);
             else
-            {
-                var deckIdx = Math.Clamp(hatch.Deck + 1, 0, Math.Max(0, deckUps.Count - 1));
-                var floor = deckUps[deckIdx];
-                midUp = floor + ch * 0.5f + 0.05f;
-                if (deckIdx + 1 < deckUps.Count)
-                    midUp = MathF.Min(midUp, deckUps[deckIdx + 1] - 0.2f - ch * 0.5f);
-                else
-                    midUp = MathF.Min(midUp, floor + roomH - 0.2f - ch * 0.5f);
-            }
+                midUp = MathF.Min(midUp, floor + roomH - 0.2f - ch * 0.5f);
 
             var sill = midUp - ch * 0.5f;
             var head = midUp + ch * 0.5f;
@@ -2552,6 +3563,25 @@ internal static class CalypsoLockGenerator
                 cy + cw * 0.55f + margin,
                 sill,
                 head));
+        }
+
+        // The stern cargo door is a lock-defined opening even though it is not a
+        // personnel-hatch record.  Treat it as a portal at the aft frame so the
+        // annular frame remains at the perimeter while chords/beams stop at the door.
+        var hold = lockDoc.Hold;
+        var holdComp = lockDoc.Compartments?.FirstOrDefault(c =>
+            string.Equals(c.Id, "HOLD", StringComparison.OrdinalIgnoreCase));
+        if (hold is not null && holdComp is not null
+            && MathF.Abs((float)holdComp.Z1 - zStem) <= 0.45f)
+        {
+            var doorW = hold.DoorW > 0 ? (float)hold.DoorW : 14f;
+            var doorH = hold.DoorH > 0 ? (float)hold.DoorH : 8.5f;
+            var sill = hold.Sill > 0 ? (float)hold.Sill : 0.25f;
+            portals.Add(new FrameWebPlateBuilder.WebPlatePortal(
+                -doorW * 0.5f - margin,
+                doorW * 0.5f + margin,
+                sill,
+                sill + doorH));
         }
 
         return portals;
@@ -2837,11 +3867,43 @@ internal static class CalypsoLockGenerator
             var hy = MathF.Max(0.05f, (float)item.Sx * 0.5f);
             var hu = MathF.Max(0.05f, (float)item.Sy * 0.5f);
             var hz = MathF.Max(0.05f, (float)item.Sz * 0.5f);
+
+            // The GA outfit record is a semantic "leaf" marker, not a
+            // mid-chamber furniture item.  D1 is the inboard A-chamber
+            // boundary, so derive its actual world placement from the
+            // opening footprint and rotate the leaf to the hatch plane.
+            // Leaving the legacy sx/sy/sz orientation here put the leaf in
+            // the middle of AIRLOCK_A and made the chamber look blocked.
+            if (string.Equals(item.Role, "leaf", StringComparison.OrdinalIgnoreCase)
+                && item.Compartment.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase))
+            {
+                var side = item.Compartment.EndsWith("_stbd", StringComparison.OrdinalIgnoreCase) ? "S" : "P";
+                var d1 = entities.FirstOrDefault(e =>
+                    e.Kind == "opening"
+                    && string.Equals(e.Name, $"D1-{side}", StringComparison.OrdinalIgnoreCase));
+                if (d1?.Footprint is { Count: >= 3 } footprint)
+                {
+                    var minX = footprint.Min(p => p[0]);
+                    var maxX = footprint.Max(p => p[0]);
+                    var minZ = footprint.Min(p => p[2]);
+                    var maxZ = footprint.Max(p => p[2]);
+                    // The live opening owns the actual closed door leaf.  Keep
+                    // this installation marker at the D1 head, outside the
+                    // clear rectangle, so the outfit record cannot become a
+                    // second solid door intersecting the hatch volume.
+                    y = (minX + maxX) * 0.5f;
+                    var markerZ = maxZ + 0.18f;
+                    zStem = loa * 0.5f - markerZ;
+                    hy = 0.04f;
+                    hu = 0.12f;
+                    hz = 0.08f;
+                }
+            }
             PlaceInSpace(entities, loa, space, $"outfit-{item.Compartment}-{item.Role}", y, up, zStem, hy, hu, hz, [0.42f, 0.46f, 0.5f], "outfit");
         }
     }
 
-    /// <summary>DK0 bridge: captain aft-center facing bow, dual pilot consoles forward, side consoles, eight watch seats.</summary>
+    /// <summary>DK0 bridge fitout from the lock's Rev I spatial reference.</summary>
     private static void AddBridgeOutfit(
         List<CadEntity> entities,
         float loa,
@@ -2853,40 +3915,157 @@ internal static class CalypsoLockGenerator
         float minStem,
         float maxStem,
         float spanY,
-        float spanZ)
+        float spanZ,
+        LockBridgeFitout bridge)
     {
         var midY = (minY + maxY) * 0.5f;
-        var forwardZ = minStem + spanZ * 0.14f;
-        var captainZ = minStem + spanZ * 0.68f;
-        var seatRowA = minStem + spanZ * 0.48f;
-        var seatRowB = minStem + spanZ * 0.82f;
-        float[] console = [0.42f, 0.46f, 0.52f];
-        float[] seat = [0.55f, 0.38f, 0.28f]; // warm taupe — readable against gray bulkheads
-        float[] glow = [0.45f, 0.72f, 0.82f];
+        var midStem = (minStem + maxStem) * 0.5f;
+        var forwardToStem = (float localForward) => midStem - localForward;
+        var console = new[] { 0.42f, 0.46f, 0.52f };
+        var seat = new[] { 0.55f, 0.38f, 0.28f }; // warm taupe — readable against gray bulkheads
+        var glow = new[] { 0.45f, 0.72f, 0.82f };
+        var display = new[] { 0.18f, 0.42f, 0.56f };
+        var utility = new[] { 0.62f, 0.64f, 0.62f };
 
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-captain-chair", midY, floor + 0.48f, captainZ, 0.34f, 0.42f, 0.34f, seat, "outfit");
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-pilot-port", minY + spanY * 0.22f, floor + 0.72f, forwardZ, 0.55f, 0.48f, 0.38f, console, "outfit");
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-pilot-stbd", maxY - spanY * 0.22f, floor + 0.72f, forwardZ, 0.55f, 0.48f, 0.38f, console, "outfit");
-        if (!HasNamed(entities, "outfit-BRIDGE-console"))
-            PlaceInSpace(entities, loa, space, "outfit-BRIDGE-console", midY, floor + 0.82f, forwardZ + spanZ * 0.04f, 1.15f, 0.52f, 0.42f, console, "outfit");
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-console-glow", midY, floor + 1.02f, forwardZ + spanZ * 0.04f, 0.9f, 0.06f, 0.35f, glow, "outfit");
-
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-side-console-port", minY + 0.35f, floor + 0.88f, captainZ, 0.22f, 0.38f, 0.55f, console, "outfit");
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-side-console-stbd", maxY - 0.35f, floor + 0.88f, captainZ, 0.22f, 0.38f, 0.55f, console, "outfit");
-
-        var seatY = MathF.Min(0.42f, spanY * 0.18f);
-        for (var i = 0; i < 4; i++)
+        // Reference video wall: ten flat columns × two rows, following the source quadratic chord.
+        var wall = bridge.VideoWall ?? throw new InvalidOperationException("Lock bridgeFitout.videoWall is missing");
+        var wallRows = wall.Rows > 0 ? wall.Rows : throw new InvalidOperationException("Lock bridgeFitout.videoWall.rows must be positive");
+        var wallColumns = wall.Columns > 0 ? wall.Columns : throw new InvalidOperationException("Lock bridgeFitout.videoWall.columns must be positive");
+        var wallHeight = RequirePositive(wall.ZHigh - wall.ZLow, "bridgeFitout.videoWall.height");
+        for (var column = 0; column < wallColumns; column++)
         {
-            var z = seatRowA + (seatRowB - seatRowA) * (i / 3f);
-            PlaceInSpace(entities, loa, space, $"outfit-BRIDGE-seat-port-{i + 1}", minY + seatY, floor + 0.46f, z, 0.24f, 0.36f, 0.24f, seat, "outfit");
-            PlaceInSpace(entities, loa, space, $"outfit-BRIDGE-seat-stbd-{i + 1}", maxY - seatY, floor + 0.46f, z, 0.24f, 0.36f, 0.24f, seat, "outfit");
+            var t0 = column / (float)wallColumns;
+            var t1 = (column + 1) / (float)wallColumns;
+            var x0 = (float)(wall.X0 + (wall.X1 - wall.X0) * t0);
+            var x1 = (float)(wall.X0 + (wall.X1 - wall.X0) * t1);
+            var y0 = (float)(wall.ForwardBase + wall.ForwardBulge * t0 * (1f - t0));
+            var y1 = (float)(wall.ForwardBase + wall.ForwardBulge * t1 * (1f - t1));
+            var xMid = (x0 + x1) * 0.5f;
+            var yMid = (y0 + y1) * 0.5f;
+            var chordWidth = MathF.Max(0.05f, MathF.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) - (float)wall.Seam);
+            for (var row = 0; row < wallRows; row++)
+            {
+                var panelH = wallHeight / wallRows - 0.006f;
+                PlaceInSpace(
+                    entities, loa, space, $"outfit-BRIDGE-video-panel-{column + 1:00}-{row + 1:00}",
+                    midY + xMid,
+                    floor + (float)wall.ZLow + (row + 0.5f) * wallHeight / wallRows,
+                    forwardToStem(yMid),
+                    chordWidth * 0.5f,
+                    panelH * 0.5f,
+                    0.0225f,
+                    display,
+                    "outfit");
+            }
         }
 
-        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-overhead", midY, ceil - 0.12f, (minStem + maxStem) * 0.5f, MathF.Min(0.8f, spanY * 0.3f), 0.04f, MathF.Min(0.5f, spanZ * 0.25f), [0.4f, 0.42f, 0.46f], "outfit");
+        // Four generic station modules: two 1.2 m stations on each continuous 2.4 m side bank.
+        var banks = bridge.StationBanks ?? throw new InvalidOperationException("Lock bridgeFitout.stationBanks is missing");
+        var stationForward = banks.PivotForward?.ToArray() ?? throw new InvalidOperationException("Lock bridgeFitout.stationBanks.pivotForward is missing");
+        var stationCount = banks.CountPerSide > 0 ? banks.CountPerSide : throw new InvalidOperationException("Lock bridgeFitout.stationBanks.countPerSide must be positive");
+        for (var side = -1; side <= 1; side += 2)
+        {
+            var sideName = side < 0 ? "port" : "stbd";
+            var bankX = midY + side * (float)(bridge.ClearWidth * 0.5 - banks.Width * 0.5);
+            for (var i = 0; i < stationCount; i++)
+            {
+                var localForward = i < stationForward.Length
+                    ? (float)stationForward[i]
+                    : (float)stationForward[^1] + (i - stationForward.Length + 1) * (float)banks.StationDepth;
+                var stem = forwardToStem(localForward);
+                var tag = $"outfit-BRIDGE-bank-{sideName}-{i + 1}";
+                PlaceInSpace(entities, loa, space, tag, bankX, floor + 0.695f, stem, (float)banks.StationDepth * 0.5f, 0.055f, (float)banks.Depth * 0.5f, console, "outfit");
+                PlaceInSpace(entities, loa, space, $"{tag}-display", bankX + side * 0.08f, floor + 1.20f, stem, 0.11f, 0.25f, 0.42f, display, "outfit");
+                PlaceInSpace(entities, loa, space, $"{tag}-seat", midY + side * (float)banks.PivotX, floor + 0.40f, stem, 0.34f, 0.04f, 0.36f, seat, "outfit");
+                PlaceInSpace(entities, loa, space, $"{tag}-back", midY + side * (float)banks.PivotX, floor + 0.80f, stem + side * 0.08f, 0.28f, 0.36f, 0.045f, seat, "outfit");
+            }
+        }
+
+        var pilot = bridge.PilotConsole ?? throw new InvalidOperationException("Lock bridgeFitout.pilotConsole is missing");
+        var pilotStem = forwardToStem((float)pilot.Forward);
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-console", midY, floor + (float)pilot.Top - 0.08f, pilotStem,
+            (float)pilot.Width * 0.5f, 0.08f, (float)pilot.Depth * 0.5f, console, "outfit");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-console-glow", midY, floor + (float)pilot.Top + 0.01f, pilotStem,
+            MathF.Max(0.35f, (float)pilot.Width * 0.36f), 0.025f, 0.04f, glow, "outfit");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-pilot-port", minY + spanY * 0.22f, floor + 0.72f, pilotStem, 0.55f, 0.48f, 0.38f, console, "outfit");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-pilot-stbd", maxY - spanY * 0.22f, floor + 0.72f, pilotStem, 0.55f, 0.48f, 0.38f, console, "outfit");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-pilot-seat", midY, floor + (float)pilot.SeatZ, forwardToStem((float)pilot.SeatForward), 0.425f, 0.04f, 0.455f, seat, "outfit");
+
+        var dais = bridge.CommandDais ?? throw new InvalidOperationException("Lock bridgeFitout.commandDais is missing");
+        var daisStem = forwardToStem((float)dais.Forward);
+        var daisHeight = RequirePositive(dais.Height, "bridgeFitout.commandDais.height");
+        var daisBaseHeight = daisHeight * 0.67f;
+        AddBridgeCylinder(entities, loa, "outfit-BRIDGE-command-dais", midY, floor + daisBaseHeight * 0.5f, daisStem,
+            RequirePositive(dais.OuterDiameter, "bridgeFitout.commandDais.outerDiameter") * 0.5f, daisBaseHeight, [0.48f, 0.55f, 0.68f]);
+        var daisTopHeight = daisHeight - daisBaseHeight;
+        if (daisTopHeight > 0.001f)
+        {
+            AddBridgeCylinder(entities, loa, "outfit-BRIDGE-command-dais-top", midY, floor + daisBaseHeight + daisTopHeight * 0.5f, daisStem,
+                RequirePositive(dais.TopDiameter, "bridgeFitout.commandDais.topDiameter") * 0.5f, daisTopHeight, [0.55f, 0.62f, 0.78f]);
+        }
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-captain-chair", midY, floor + (float)dais.SeatHeight, forwardToStem((float)dais.SeatForward), 0.45f, 0.04f, 0.40f, seat, "outfit");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-command-back", midY, floor + (float)dais.SeatHeight + 0.42f, forwardToStem((float)dais.SeatForward) + 0.42f, 0.33f, 0.40f, 0.045f, seat, "outfit");
+
+        var owner = bridge.OwnerLock ?? throw new InvalidOperationException("Lock bridgeFitout.ownerLock is missing");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-owner-lock-cover", midY, floor + 0.006f, forwardToStem((float)owner.Forward),
+            (float)owner.Width * 0.5f, 0.003f, (float)owner.Depth * 0.5f, [0.67f, 0.46f, 0.25f], "outfit");
+
+        var jump = bridge.JumpSeats ?? throw new InvalidOperationException("Lock bridgeFitout.jumpSeats is missing");
+        foreach (var (localForward, i) in (jump.Forward ?? []).Select((value, index) => ((float)value, index + 1)))
+        {
+            foreach (var side in new[] { -1, 1 })
+            {
+                var sideName = side < 0 ? "port" : "stbd";
+                PlaceInSpace(entities, loa, space, $"outfit-BRIDGE-jumpseat-{sideName}-{i}", midY + side * (float)jump.Athwart, floor + 0.45f, forwardToStem(localForward), 0.095f, 0.425f, 0.26f, seat, "outfit");
+            }
+        }
+
+        var lockers = bridge.Lockers ?? throw new InvalidOperationException("Lock bridgeFitout.lockers is missing");
+        foreach (var (width, i) in (lockers.Widths ?? []).Select((value, index) => ((float)value, index + 1)))
+        {
+            var x = midY + (i <= 2 ? -1 : 1) * (i <= 2 ? 2.0f + (i - 1) * 0.75f : 1.35f + (i - 3) * 0.79f);
+            PlaceInSpace(entities, loa, space, $"outfit-BRIDGE-locker-{i}", x, floor + (float)lockers.Height * 0.5f, forwardToStem((float)lockers.Forward), width * 0.5f, (float)lockers.Height * 0.5f, 0.25f, utility, "outfit");
+        }
+
+        var wc = bridge.Wc ?? throw new InvalidOperationException("Lock bridgeFitout.wc is missing");
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-wc-enclosure", midY + (float)wc.Athwart, floor + (float)wc.Height * 0.5f, forwardToStem((float)wc.Forward), (float)wc.Width * 0.5f, (float)wc.Height * 0.5f, (float)wc.Depth * 0.5f, utility, "outfit");
+
+        PlaceInSpace(entities, loa, space, "outfit-BRIDGE-overhead", midY, ceil - 0.12f, midStem, MathF.Min(0.8f, spanY * 0.3f), 0.04f, MathF.Min(0.5f, spanZ * 0.25f), [0.4f, 0.42f, 0.46f], "outfit");
+    }
+
+    private static void AddBridgeCylinder(
+        List<CadEntity> entities,
+        float loa,
+        string name,
+        float y,
+        float up,
+        float zStem,
+        float radius,
+        float height,
+        float[] color)
+    {
+        var center = LockToWorld(y, up, zStem, loa);
+        entities.Add(new CadEntity
+        {
+            Kind = "cylinder",
+            Name = name,
+            LayerId = LayerHab,
+            ShapeId = ShapeHab,
+            Center = [center.X, center.Y, center.Z],
+            Radius = radius,
+            Height = height,
+            Color = color,
+            Properties = new Dictionary<string, JsonElement>
+            {
+                ["interiorOnly"] = JsonSerializer.SerializeToElement(true),
+                ["exterior"] = JsonSerializer.SerializeToElement(false),
+                ["role"] = JsonSerializer.SerializeToElement("outfit"),
+            },
+        });
     }
 
     /// <summary>Furnishings the lock lists once per role, repeated across the cabin band and service spaces.</summary>
-    private static void AddInteriorDetail(List<CadEntity> entities, float loa)
+    private static void AddInteriorDetail(List<CadEntity> entities, CalypsoLockDocument lockDoc, float loa)
     {
         foreach (var space in entities.Where(e => string.Equals(e.Kind, "space", StringComparison.OrdinalIgnoreCase)).ToList())
         {
@@ -2902,13 +4081,21 @@ internal static class CalypsoLockGenerator
             if (name.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase))
             {
-                var berthZ = MathF.Min(0.95f, spanZ * 0.32f);
-                var berthY = MathF.Min(0.32f, spanY * 0.28f);
-                if (!HasNamed(entities, $"{prefix}-berth"))
-                    PlaceInSpace(entities, loa, space, $"{prefix}-berth", minY + berthY + 0.08f, floor + 0.42f, midZ, berthY, 0.16f, berthZ, [0.82f, 0.8f, 0.74f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-berth-upper", minY + berthY + 0.08f, floor + 1.15f, midZ, berthY, 0.14f, berthZ, [0.78f, 0.76f, 0.7f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-locker", maxY - 0.28f, floor + 0.85f, maxStem - 0.35f, 0.16f, 0.7f, 0.2f, [0.32f, 0.36f, 0.4f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-worktop", maxY - 0.34f, floor + 0.72f, minStem + 0.45f, 0.22f, 0.04f, 0.28f, [0.45f, 0.4f, 0.34f], "outfit");
+                AddCabinLivingFitout(
+                    entities,
+                    loa,
+                    space,
+                    minY,
+                    maxY,
+                    floor,
+                    ceil,
+                    minStem,
+                    maxStem,
+                    spanY,
+                    spanZ,
+                    name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase)
+                        ? (lockDoc.LivingFitout?.PassengerCabin ?? new LockCabinFitout())
+                        : (lockDoc.LivingFitout?.CrewCabin ?? new LockCabinFitout()));
             }
             else if (name.StartsWith("STAIRS", StringComparison.OrdinalIgnoreCase))
             {
@@ -2953,13 +4140,18 @@ internal static class CalypsoLockGenerator
                     MathF.Max(0.2f, spanY * 0.38f), 0.06f, MathF.Max(0.25f, spanZ * 0.38f),
                     [0.55f, 0.5f, 0.4f], "outfit");
                 if (!HasNamed(entities, $"{prefix}-leaf"))
-                    PlaceInSpace(entities, loa, space, $"{prefix}-leaf", midY, floor + 1.1f, maxStem - 0.12f,
+                    // B is the outer chamber. Keep its inspection leaf just
+                    // inboard of the D3 seal plane so the leaf is hardware,
+                    // not a solid intersecting the clear opening volume.
+                    PlaceInSpace(entities, loa, space, $"{prefix}-leaf", midY, floor + 1.1f,
+                        maxStem - (name.StartsWith("AIRLOCK_B_", StringComparison.OrdinalIgnoreCase) ? 0.23f : 0.12f),
                         MathF.Min(0.45f, spanY * 0.35f), 0.9f, 0.04f,
                         [0.62f, 0.64f, 0.68f], "outfit");
             }
             else if (string.Equals(name, "BRIDGE", StringComparison.OrdinalIgnoreCase) && space.Deck == 0)
             {
-                AddBridgeOutfit(entities, loa, space, floor, ceil, minY, maxY, minStem, maxStem, spanY, spanZ);
+                AddBridgeOutfit(entities, loa, space, floor, ceil, minY, maxY, minStem, maxStem, spanY, spanZ,
+                    lockDoc.BridgeFitout ?? throw new InvalidOperationException("Lock missing bridgeFitout definition"));
             }
             else if (string.Equals(name, "ENG", StringComparison.OrdinalIgnoreCase))
             {
@@ -2969,18 +4161,18 @@ internal static class CalypsoLockGenerator
             }
             else if (string.Equals(name, "GALLEY", StringComparison.OrdinalIgnoreCase))
             {
-                PlaceInSpace(entities, loa, space, $"{prefix}-counter", minY + 0.4f, floor + 0.9f, midZ, 0.28f, 0.04f, MathF.Min(1.4f, spanZ * 0.35f), [0.72f, 0.73f, 0.74f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-hood", minY + 0.4f, ceil - 0.2f, midZ, 0.32f, 0.08f, MathF.Min(1.1f, spanZ * 0.3f), [0.45f, 0.47f, 0.5f], "outfit");
+                AddGalleyLivingFitout(entities, loa, space, minY, maxY, floor, ceil, minStem, maxStem, spanY, spanZ,
+                    lockDoc.LivingFitout?.Galley ?? new LockGalleyFitout());
             }
             else if (string.Equals(name, "INFIRMARY", StringComparison.OrdinalIgnoreCase))
             {
-                PlaceInSpace(entities, loa, space, $"{prefix}-cot", midY, floor + 0.5f, midZ, MathF.Min(0.4f, spanY * 0.3f), 0.12f, MathF.Min(0.95f, spanZ * 0.3f), [0.86f, 0.88f, 0.9f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-cabinet", maxY - 0.3f, floor + 0.9f, midZ, 0.18f, 0.7f, 0.35f, [0.4f, 0.46f, 0.48f], "outfit");
+                AddInfirmaryLivingFitout(entities, loa, space, minY, maxY, floor, ceil, minStem, maxStem, spanY, spanZ,
+                    lockDoc.LivingFitout?.Infirmary ?? new LockInfirmaryFitout());
             }
             else if (string.Equals(name, "LOUNGE", StringComparison.OrdinalIgnoreCase))
             {
-                if (!HasNamed(entities, "outfit-LOUNGE-bar"))
-                    PlaceInSpace(entities, loa, space, $"{prefix}-table", midY, floor + 0.72f, midZ, MathF.Min(0.7f, spanY * 0.25f), 0.04f, MathF.Min(1.2f, spanZ * 0.25f), [0.42f, 0.36f, 0.3f], "outfit");
+                AddLoungeLivingFitout(entities, loa, space, minY, maxY, floor, ceil, minStem, maxStem, spanY, spanZ,
+                    lockDoc.LivingFitout?.Lounge ?? new LockLoungeFitout());
             }
             else if (string.Equals(name, "HOLD", StringComparison.OrdinalIgnoreCase))
             {
@@ -2996,6 +4188,273 @@ internal static class CalypsoLockGenerator
                 }
             }
         }
+    }
+
+    private static void AddCabinLivingFitout(
+        List<CadEntity> entities,
+        float loa,
+        CadEntity space,
+        float minY,
+        float maxY,
+        float floor,
+        float ceil,
+        float minStem,
+        float maxStem,
+        float spanY,
+        float spanZ,
+        LockCabinFitout spec)
+    {
+        var name = space.Name ?? "CABIN";
+        var prefix = $"outfit-{name}";
+        var berthCount = Math.Clamp(spec.Berths, 1, 2);
+        var berthWidth = Math.Clamp(RequirePositive(spec.BerthWidth, $"livingFitout.{name}.berthWidth"), 0.45f, spanY * 0.42f);
+        var berthLength = Math.Clamp(RequirePositive(spec.BerthLength, $"livingFitout.{name}.berthLength"), 1.6f, spanZ * 0.38f);
+        var berthDeckUp = Math.Clamp(RequirePositive(spec.BerthDeckUp, $"livingFitout.{name}.berthDeckUp"), 0.25f, MathF.Max(0.35f, ceil - floor - 0.65f));
+        var doorClear = Math.Clamp(RequirePositive(spec.DoorClear, $"livingFitout.{name}.doorClear"), 0.85f, spanZ * 0.3f);
+        var berthY = minY + berthWidth * 0.5f + 0.14f;
+        var berthZ = maxStem - berthLength * 0.5f - 0.24f;
+        var padColor = name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase)
+            ? new[] { 0.68f, 0.74f, 0.82f }
+            : new[] { 0.82f, 0.80f, 0.74f };
+
+        for (var i = 0; i < berthCount; i++)
+        {
+            var up = floor + berthDeckUp + i * 0.78f;
+            var suffix = i == 0 ? "berth" : $"berth-{i + 1}";
+            PlaceLivingFixture(entities, loa, space, $"{prefix}-{suffix}",
+                berthY, up, berthZ, berthWidth * 0.5f, 0.075f, berthLength * 0.5f,
+                [0.32f, 0.34f, 0.38f], "sleeping berth", "habitation", 0.60f);
+            PlaceLivingFixture(entities, loa, space, $"{prefix}-{suffix}-pad",
+                berthY, up + 0.11f, berthZ, MathF.Max(0.18f, berthWidth * 0.5f - 0.035f), 0.045f,
+                MathF.Max(0.65f, berthLength * 0.5f - 0.05f), padColor, "mattress and restraint pad", "habitation", 0.60f);
+            PlaceLivingFixture(entities, loa, space, $"{prefix}-{suffix}-headboard",
+                berthY, up + 0.36f, berthZ + berthLength * 0.5f - 0.06f,
+                berthWidth * 0.5f, 0.30f, 0.045f, [0.38f, 0.40f, 0.44f], "berth headboard", "habitation", 0.60f);
+            PlaceLivingFixture(entities, loa, space, $"{prefix}-{suffix}-restraint",
+                berthY + berthWidth * 0.5f - 0.04f, up + 0.18f, berthZ,
+                0.025f, 0.06f, berthLength * 0.42f, [0.54f, 0.42f, 0.28f], "microgravity restraint rail", "habitation", 0.60f);
+        }
+
+        var lockerWidth = Math.Clamp(RequirePositive(spec.LockerWidth, $"livingFitout.{name}.lockerWidth"), 0.30f, spanY * 0.35f);
+        var lockerDepth = Math.Clamp(RequirePositive(spec.LockerDepth, $"livingFitout.{name}.lockerDepth"), 0.24f, spanZ * 0.2f);
+        var lockerY = maxY - lockerWidth * 0.5f - 0.10f;
+        var lockerZ = minStem + doorClear + 0.45f;
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-locker",
+            lockerY, floor + 0.98f, lockerZ, lockerWidth * 0.5f, 0.92f, lockerDepth * 0.5f,
+            [0.28f, 0.32f, 0.37f], "personal effects locker", "habitation", 0.60f);
+
+        var deskWidth = Math.Clamp(RequirePositive(spec.DeskWidth, $"livingFitout.{name}.deskWidth"), 0.40f, spanY * 0.40f);
+        var deskDepth = Math.Clamp(RequirePositive(spec.DeskDepth, $"livingFitout.{name}.deskDepth"), 0.28f, spanZ * 0.2f);
+        var deskY = maxY - deskWidth * 0.5f - 0.10f;
+        var deskZ = MathF.Min(maxStem - deskDepth * 0.5f - 0.35f, minStem + doorClear + 1.55f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-worktop",
+            deskY, floor + 0.78f, deskZ, deskWidth * 0.5f, 0.045f, deskDepth * 0.5f,
+            [0.45f, 0.40f, 0.34f], "fold-down personal workstation", "habitation", 0.60f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-worktop-seat",
+            maxY - deskWidth - 0.28f, floor + 0.38f, deskZ, 0.20f, 0.16f, MathF.Min(0.20f, deskDepth * 0.5f),
+            [0.40f, 0.42f, 0.46f], "fold-down work seat", "habitation", 0.60f);
+
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-utility-panel",
+            maxY - 0.09f, floor + 1.58f, minStem + MathF.Min(0.55f, doorClear * 0.55f),
+            0.055f, 0.22f, 0.18f, [0.24f, 0.48f, 0.54f], "crew services panel", "ECLSS and power", 0.60f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-overhead-light",
+            (minY + maxY) * 0.5f, ceil - 0.08f, minStem + doorClear + 0.60f,
+            MathF.Min(0.20f, spanY * 0.12f), 0.025f, 0.28f, [0.70f, 0.78f, 0.82f], "sleeping-cell light", "habitation", 0.60f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-supply-diffuser",
+            maxY - 0.14f, ceil - 0.14f, minStem + doorClear + 0.42f,
+            0.10f, 0.045f, 0.20f, [0.46f, 0.58f, 0.62f], "conditioned-air diffuser", "ECLSS", 0.60f);
+    }
+
+    private static void AddGalleyLivingFitout(
+        List<CadEntity> entities,
+        float loa,
+        CadEntity space,
+        float minY,
+        float maxY,
+        float floor,
+        float ceil,
+        float minStem,
+        float maxStem,
+        float spanY,
+        float spanZ,
+        LockGalleyFitout spec)
+    {
+        var prefix = "outfit-GALLEY";
+        var counterDepth = Math.Clamp(RequirePositive(spec.CounterDepth, "livingFitout.galley.counterDepth"), 0.45f, spanY * 0.28f);
+        var counterHeight = Math.Clamp(RequirePositive(spec.CounterHeight, "livingFitout.galley.counterHeight"), 0.75f, MathF.Max(0.9f, ceil - floor - 0.7f));
+        var applianceDepth = Math.Clamp(RequirePositive(spec.ApplianceDepth, "livingFitout.galley.applianceDepth"), 0.40f, spanY * 0.25f);
+        var lineY = minY + counterDepth * 0.5f + 0.18f;
+        var lineHalfZ = MathF.Min(3.7f, spanZ * 0.34f);
+        var lineZ = (minStem + maxStem) * 0.5f;
+        var counterUp = floor + counterHeight * 0.5f;
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-counter",
+            lineY, counterUp, lineZ, counterDepth * 0.5f, counterHeight * 0.5f, lineHalfZ,
+            [0.62f, 0.65f, 0.68f], "galley work line", "food service", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-counter-top",
+            lineY, floor + counterHeight + 0.025f, lineZ, counterDepth * 0.5f, 0.025f, lineHalfZ,
+            [0.78f, 0.80f, 0.82f], "food-preparation surface", "food service", 1.10f);
+
+        var applianceY = lineY;
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-sink",
+            applianceY, floor + counterHeight + 0.08f, minStem + spanZ * 0.26f,
+            applianceDepth * 0.5f, 0.06f, 0.42f, [0.72f, 0.77f, 0.80f], "potable-water sink", "water and waste", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-cooktop",
+            applianceY, floor + counterHeight + 0.075f, minStem + spanZ * 0.52f,
+            applianceDepth * 0.5f, 0.055f, 0.48f, [0.28f, 0.30f, 0.32f], "induction cooktop", "food service", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-cold-store",
+            applianceY, floor + 0.88f, minStem + spanZ * 0.78f,
+            applianceDepth * 0.5f, 0.82f, 0.48f, [0.44f, 0.55f, 0.62f], "refrigerated food store", "food service", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-pantry",
+            applianceY, floor + 1.25f, minStem + spanZ * 0.10f,
+            applianceDepth * 0.5f, 1.20f, 0.38f, [0.50f, 0.40f, 0.28f], "dry-goods pantry", "food service", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-waste-sorter",
+            applianceY, floor + 0.48f, minStem + spanZ * 0.90f,
+            applianceDepth * 0.5f, 0.42f, 0.30f, [0.36f, 0.40f, 0.42f], "galley waste and grey-water sorter", "water and waste", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-hood",
+            lineY, ceil - 0.20f, lineZ, MathF.Min(0.34f, applianceDepth * 0.5f), 0.08f, lineHalfZ,
+            [0.38f, 0.42f, 0.46f], "galley vapour and particulate hood", "ECLSS", 1.10f);
+
+        var tableWidth = Math.Clamp(RequirePositive(spec.TableWidth, "livingFitout.galley.tableWidth"), 0.70f, spanY * 0.30f);
+        var tableDepth = Math.Clamp(RequirePositive(spec.TableDepth, "livingFitout.galley.tableDepth"), 0.45f, spanZ * 0.22f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-fold-table",
+            maxY - tableWidth * 0.5f - 0.30f, floor + 0.76f, minStem + MathF.Min(1.65f, spanZ * 0.18f),
+            tableWidth * 0.5f, 0.045f, tableDepth * 0.5f, [0.42f, 0.36f, 0.30f],
+            "fold-down meal table", "habitation", 1.10f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-service-panel",
+            maxY - 0.13f, floor + 1.55f, minStem + spanZ * 0.52f,
+            0.07f, 0.24f, 0.28f, [0.26f, 0.48f, 0.54f], "galley service isolation panel", "ECLSS and power", 1.10f);
+    }
+
+    private static void AddLoungeLivingFitout(
+        List<CadEntity> entities,
+        float loa,
+        CadEntity space,
+        float minY,
+        float maxY,
+        float floor,
+        float ceil,
+        float minStem,
+        float maxStem,
+        float spanY,
+        float spanZ,
+        LockLoungeFitout spec)
+    {
+        var prefix = "outfit-LOUNGE";
+        var tableWidth = FitLivingDimension(spec.TableWidth, "livingFitout.lounge.tableWidth", spanY * 0.35f);
+        var tableDepth = FitLivingDimension(spec.TableDepth, "livingFitout.lounge.tableDepth", spanZ * 0.22f);
+        var tableZ = minStem + spanZ * 0.54f;
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-dining-table",
+            (minY + maxY) * 0.5f, floor + 0.78f, tableZ, tableWidth * 0.5f, 0.045f, tableDepth * 0.5f,
+            [0.42f, 0.36f, 0.30f], "restraint dining table", "habitation", 0.85f);
+
+        var seatDepth = FitLivingDimension(spec.SeatDepth, "livingFitout.lounge.seatDepth", spanY * 0.24f);
+        var seatHeight = FitLivingDimension(spec.SeatHeight, "livingFitout.lounge.seatHeight", 0.70f);
+        var seatHalfZ = MathF.Min(1.25f, spanZ * 0.16f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-sofa-port",
+            minY + seatDepth * 0.5f + 0.22f, floor + seatHeight * 0.5f, tableZ,
+            seatDepth * 0.5f, seatHeight * 0.5f, seatHalfZ, [0.34f, 0.40f, 0.46f],
+            "port restraint sofa", "habitation", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-sofa-stbd",
+            maxY - seatDepth * 0.5f - 0.22f, floor + seatHeight * 0.5f, tableZ,
+            seatDepth * 0.5f, seatHeight * 0.5f, seatHalfZ, [0.34f, 0.40f, 0.46f],
+            "starboard restraint sofa", "habitation", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-media-console",
+            (minY + maxY) * 0.5f, floor + 0.62f, minStem + 0.72f,
+            MathF.Min(1.1f, spanY * 0.25f), 0.58f, MathF.Min(0.28f, spanZ * 0.08f),
+            [0.28f, 0.34f, 0.40f], "shared communications and recreation console", "habitation and comms", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-storage",
+            (minY + maxY) * 0.5f, floor + 0.78f, maxStem - 0.72f,
+            MathF.Min(1.1f, spanY * 0.25f), 0.72f, MathF.Min(0.28f, spanZ * 0.08f),
+            [0.42f, 0.36f, 0.30f], "shared stores and tableware cabinet", "habitation", 0.85f);
+        foreach (var side in new[] { ("port", minY + 0.16f), ("stbd", maxY - 0.16f) })
+        {
+            PlaceLivingFixture(entities, loa, space, $"{prefix}-handhold-{side.Item1}",
+                side.Item2, floor + 1.36f, tableZ, 0.045f, 0.045f, MathF.Min(0.65f, spanZ * 0.12f),
+                [0.58f, 0.60f, 0.64f], "microgravity handhold", "habitation", 0.85f);
+        }
+    }
+
+    private static void AddInfirmaryLivingFitout(
+        List<CadEntity> entities,
+        float loa,
+        CadEntity space,
+        float minY,
+        float maxY,
+        float floor,
+        float ceil,
+        float minStem,
+        float maxStem,
+        float spanY,
+        float spanZ,
+        LockInfirmaryFitout spec)
+    {
+        var prefix = "outfit-INFIRMARY";
+        var bedWidth = Math.Clamp(RequirePositive(spec.BedWidth, "livingFitout.infirmary.bedWidth"), 0.65f, spanY * 0.32f);
+        var bedLength = Math.Clamp(RequirePositive(spec.BedLength, "livingFitout.infirmary.bedLength"), 1.75f, spanZ * 0.32f);
+        var bedHeight = Math.Clamp(RequirePositive(spec.BedHeight, "livingFitout.infirmary.bedHeight"), 0.40f, 0.80f);
+        var bedY = maxY - bedWidth * 0.5f - 0.72f;
+        var bedZ = minStem + spanZ * 0.56f;
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-exam-bed",
+            bedY, floor + bedHeight, bedZ, bedWidth * 0.5f, 0.10f, bedLength * 0.5f,
+            [0.72f, 0.78f, 0.82f], "restrained medical exam bed", "medical", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-exam-pad",
+            bedY, floor + bedHeight + 0.13f, bedZ, MathF.Max(0.25f, bedWidth * 0.5f - 0.04f), 0.055f,
+            MathF.Max(0.75f, bedLength * 0.5f - 0.06f), [0.88f, 0.90f, 0.92f], "medical restraint pad", "medical", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-restraint-port",
+            bedY - bedWidth * 0.5f + 0.04f, floor + bedHeight + 0.30f, bedZ,
+            0.035f, 0.22f, bedLength * 0.42f, [0.46f, 0.50f, 0.54f], "patient restraint rail", "medical", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-restraint-stbd",
+            bedY + bedWidth * 0.5f - 0.04f, floor + bedHeight + 0.30f, bedZ,
+            0.035f, 0.22f, bedLength * 0.42f, [0.46f, 0.50f, 0.54f], "patient restraint rail", "medical", 0.85f);
+
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-medication-cabinet",
+            maxY - 0.30f, floor + 1.02f, minStem + 1.15f,
+            0.24f, 0.96f, 0.36f, [0.34f, 0.46f, 0.52f], "medication and consumables cabinet", "medical", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-diagnostic-rack",
+            maxY - 0.30f, floor + 1.05f, maxStem - 1.00f,
+            0.24f, 0.98f, 0.38f, [0.28f, 0.44f, 0.54f], "diagnostic and monitoring rack", "medical and power", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-hand-wash",
+            maxY - 0.32f, floor + 0.92f, maxStem - 0.28f,
+            0.24f, 0.05f, 0.36f, [0.72f, 0.77f, 0.80f], "medical hand-wash basin", "water and waste", 0.85f);
+        PlaceLivingFixture(entities, loa, space, $"{prefix}-overhead-service",
+            bedY, ceil - 0.16f, bedZ, MathF.Min(0.42f, bedWidth * 0.45f), 0.06f, MathF.Min(0.68f, bedLength * 0.35f),
+            [0.40f, 0.52f, 0.58f], "medical oxygen, power, and data service panel", "medical and ECLSS", 0.85f);
+    }
+
+    private static void PlaceLivingFixture(
+        List<CadEntity> entities,
+        float loa,
+        CadEntity space,
+        string name,
+        float y,
+        float up,
+        float zStem,
+        float halfY,
+        float halfUp,
+        float halfZ,
+        float[] color,
+        string function,
+        string serviceZone,
+        float requiredClearance)
+    {
+        var before = entities.Count;
+        PlaceInSpace(entities, loa, space, name, y, up, zStem, halfY, halfUp, halfZ, color, "outfit");
+        if (entities.Count <= before)
+            return;
+
+        var entity = entities[^1];
+        entity.Properties ??= new Dictionary<string, JsonElement>();
+        entity.Properties["functional"] = JsonSerializer.SerializeToElement(true);
+        entity.Properties["livingFunction"] = JsonSerializer.SerializeToElement(function);
+        entity.Properties["serviceZone"] = JsonSerializer.SerializeToElement(serviceZone);
+        entity.Properties["minimumAccessClearanceM"] = JsonSerializer.SerializeToElement(requiredClearance);
+        entity.Properties["maintainable"] = JsonSerializer.SerializeToElement(true);
+    }
+
+    private static float FitLivingDimension(double value, string name, float maximum)
+    {
+        var requested = RequirePositive(value, name);
+        return MathF.Min(requested, MathF.Max(0.06f, maximum));
     }
 
     private static CadEntity? FindSpace(List<CadEntity> entities, string name) =>
@@ -3080,7 +4539,14 @@ internal static class CalypsoLockGenerator
         if (!BoxFits(y, up, zStem, hy, hu, hz))
             return;
         var center = LockToWorld(y, up, zStem, loa);
-        entities.Add(MakeSolid(name, LayerHab, ShapeHab, center, new Vector3(hy, hu, hz), color, role));
+        var solid = MakeSolid(name, LayerHab, ShapeHab, center, new Vector3(hy, hu, hz), color, role);
+        // Outfit placement is owned by the space that supplied the datum.  Do
+        // not leave the historical default (D0) on DK-1/DK+1 furnishings: a
+        // deck filter, exporter, or downstream CAD consumer must be able to
+        // answer where the object belongs without re-deriving it from its X/Z
+        // coordinates.
+        solid.Deck = space.Deck;
+        entities.Add(solid);
     }
 
     internal static bool BoxFitsPublic(float y, float up, float zFromStem, float hy, float hu, float hz) =>
@@ -3189,6 +4655,182 @@ internal static class CalypsoLockGenerator
         }
     }
 
+    /// <summary>
+    /// Emit the lock-defined internal equipment as installation solids. These are deliberately
+    /// simple maintainable boxes, but every box has a subsystem, boundary, and fabrication id so
+    /// the arrangement is more than untracked furniture.
+    /// </summary>
+    private static void AddFunctionalInternalSystems(
+        List<CadEntity> entities,
+        CalypsoLockDocument lockDoc,
+        IReadOnlyDictionary<string, CadEntity> spaces,
+        float loa)
+    {
+        var systems = lockDoc.Systems
+                      ?? throw new InvalidOperationException("Lock missing functional systems");
+        var propulsion = systems.Propulsion
+                         ?? throw new InvalidOperationException("Lock missing propulsion systems");
+
+        var fuel = FindSpace(spaces, "FUEL", -1);
+        if (fuel is not null)
+        {
+            PlaceSystemRelative(entities, loa, fuel, "sys-tank-lch4", "propulsion", "propellant-lch4",
+                0.28f, 0.50f, 0.30f, new Vector3(1.12f, 0.92f, 1.72f), [0.46f, 0.32f, 0.28f], LayerUtil, ShapeUtil,
+                "P-SYS-TANK-LCH4");
+            PlaceSystemRelative(entities, loa, fuel, "sys-tank-lox", "propulsion", "propellant-lox",
+                0.72f, 0.50f, 0.30f, new Vector3(1.12f, 0.92f, 1.72f), [0.32f, 0.42f, 0.54f], LayerUtil, ShapeUtil,
+                "P-SYS-TANK-LOX");
+            PlaceSystemRelative(entities, loa, fuel, "sys-tank-rcs", "propulsion", "propellant-rcs",
+                0.50f, 0.50f, 0.76f, new Vector3(0.72f, 0.72f, 0.88f), [0.40f, 0.40f, 0.44f], LayerUtil, ShapeUtil,
+                "P-SYS-TANK-RCS");
+            PlaceSystemRelative(entities, loa, fuel, "sys-fuel-service-panel", "propulsion", "propellant-service",
+                0.50f, 0.20f, 0.92f, new Vector3(0.68f, 0.22f, 0.58f), [0.56f, 0.42f, 0.24f], LayerUtil, ShapeUtil,
+                "P-SYS-FUEL-SERVICE-PANEL");
+        }
+
+        var eng = FindSpace(spaces, "ENG", 0);
+        if (eng is not null)
+        {
+            PlaceSystemRelative(entities, loa, eng, "sys-reactor", "power", "reactor",
+                0.50f, 0.58f, 0.50f, new Vector3(1.18f, 1.25f, 1.30f), [0.62f, 0.43f, 0.28f], LayerEng, ShapeEng,
+                "P-SYS-REACTOR");
+            PlaceSystemRelative(entities, loa, eng, "sys-engine-mount-port", "propulsion", "main-engine-mount-port",
+                0.20f, 0.50f, 0.22f, new Vector3(0.34f, 0.52f, 1.18f), [0.32f, 0.34f, 0.38f], LayerEng, ShapeEng,
+                "P-SYS-ENGINE-MOUNT-P");
+            PlaceSystemRelative(entities, loa, eng, "sys-engine-mount-stbd", "propulsion", "main-engine-mount-stbd",
+                0.80f, 0.50f, 0.22f, new Vector3(0.34f, 0.52f, 1.18f), [0.32f, 0.34f, 0.38f], LayerEng, ShapeEng,
+                "P-SYS-ENGINE-MOUNT-S");
+            PlaceSystemRelative(entities, loa, eng, "sys-power-bus-port", "power", "bus-port",
+                0.22f, 0.52f, 0.18f, new Vector3(0.42f, 0.62f, 1.0f), [0.30f, 0.38f, 0.48f], LayerEng, ShapeEng,
+                "P-SYS-POWER-BUS-P");
+            PlaceSystemRelative(entities, loa, eng, "sys-power-bus-stbd", "power", "bus-stbd",
+                0.78f, 0.52f, 0.18f, new Vector3(0.42f, 0.62f, 1.0f), [0.30f, 0.38f, 0.48f], LayerEng, ShapeEng,
+                "P-SYS-POWER-BUS-S");
+            PlaceSystemRelative(entities, loa, eng, "sys-battery-port", "power", "battery-port",
+                0.25f, 0.22f, 0.78f, new Vector3(0.62f, 0.52f, 0.72f), [0.27f, 0.33f, 0.42f], LayerEng, ShapeEng,
+                "P-SYS-BATTERY-P");
+            PlaceSystemRelative(entities, loa, eng, "sys-battery-stbd", "power", "battery-stbd",
+                0.75f, 0.22f, 0.78f, new Vector3(0.62f, 0.52f, 0.72f), [0.27f, 0.33f, 0.42f], LayerEng, ShapeEng,
+                "P-SYS-BATTERY-S");
+            PlaceSystemRelative(entities, loa, eng, "sys-eclss-air", "life-support", "air-revitalization",
+                0.23f, 0.78f, 0.56f, new Vector3(0.52f, 0.48f, 0.72f), [0.40f, 0.54f, 0.58f], LayerEng, ShapeEng,
+                "P-SYS-ECLSS-AIR");
+            PlaceSystemRelative(entities, loa, eng, "sys-eclss-water", "life-support", "water-processing",
+                0.50f, 0.78f, 0.56f, new Vector3(0.52f, 0.48f, 0.72f), [0.32f, 0.50f, 0.58f], LayerEng, ShapeEng,
+                "P-SYS-ECLSS-WATER");
+            PlaceSystemRelative(entities, loa, eng, "sys-eclss-waste", "life-support", "waste-processing",
+                0.77f, 0.78f, 0.56f, new Vector3(0.52f, 0.48f, 0.72f), [0.44f, 0.40f, 0.46f], LayerEng, ShapeEng,
+                "P-SYS-ECLSS-WASTE");
+            PlaceSystemRelative(entities, loa, eng, "sys-avionics-flight", "avionics", "flight-computers",
+                0.23f, 0.82f, 0.84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
+                "P-SYS-AVIONICS-FLIGHT");
+            PlaceSystemRelative(entities, loa, eng, "sys-avionics-nav", "avionics", "navigation",
+                0.50f, 0.82f, 0.84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
+                "P-SYS-AVIONICS-NAV");
+            PlaceSystemRelative(entities, loa, eng, "sys-avionics-comm", "avionics", "communications",
+                0.77f, 0.82f, 0.84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
+                "P-SYS-AVIONICS-COMM");
+            PlaceSystemRelative(entities, loa, eng, "sys-thermal-manifold", "thermal", "primary-manifold",
+                0.50f, 0.24f, 0.50f, new Vector3(0.72f, 0.28f, 1.45f), [0.50f, 0.28f, 0.24f], LayerEng, ShapeEng,
+                "P-SYS-THERMAL-MANIFOLD");
+        }
+
+        var utility = FindSpace(spaces, "UTILITY_M1", -1);
+        if (utility is not null)
+        {
+            PlaceSystemRelative(entities, loa, utility, "sys-utility-power-port", "power", "distribution-port",
+                0.22f, 0.56f, 0.24f, new Vector3(0.38f, 0.50f, 1.15f), [0.28f, 0.36f, 0.48f], LayerUtil, ShapeUtil,
+                "P-SYS-UTILITY-POWER-P");
+            PlaceSystemRelative(entities, loa, utility, "sys-utility-power-stbd", "power", "distribution-stbd",
+                0.78f, 0.56f, 0.24f, new Vector3(0.38f, 0.50f, 1.15f), [0.28f, 0.36f, 0.48f], LayerUtil, ShapeUtil,
+                "P-SYS-UTILITY-POWER-S");
+            PlaceSystemRelative(entities, loa, utility, "sys-thermal-loop-port", "thermal", "loop-port",
+                0.25f, 0.20f, 0.72f, new Vector3(0.48f, 0.34f, 1.10f), [0.26f, 0.42f, 0.48f], LayerUtil, ShapeUtil,
+                "P-SYS-THERMAL-LOOP-P");
+            PlaceSystemRelative(entities, loa, utility, "sys-thermal-loop-stbd", "thermal", "loop-stbd",
+                0.75f, 0.20f, 0.72f, new Vector3(0.48f, 0.34f, 1.10f), [0.26f, 0.42f, 0.48f], LayerUtil, ShapeUtil,
+                "P-SYS-THERMAL-LOOP-S");
+            PlaceSystemRelative(entities, loa, utility, "sys-fire-isolation-port", "safety", "fire-isolation-port",
+                0.22f, 0.82f, 0.72f, new Vector3(0.40f, 0.35f, 0.80f), [0.58f, 0.24f, 0.20f], LayerUtil, ShapeUtil,
+                "P-SYS-FIRE-ISOLATION-P");
+            PlaceSystemRelative(entities, loa, utility, "sys-fire-isolation-stbd", "safety", "fire-isolation-stbd",
+                0.78f, 0.82f, 0.72f, new Vector3(0.40f, 0.35f, 0.80f), [0.58f, 0.24f, 0.20f], LayerUtil, ShapeUtil,
+                "P-SYS-FIRE-ISOLATION-S");
+        }
+
+        var store = FindSpace(spaces, "STORE_P1", 1);
+        if (store is not null)
+        {
+            PlaceSystemRelative(entities, loa, store, "sys-workshop", "maintenance", "workshop",
+                0.25f, 0.28f, 0.28f, new Vector3(0.82f, 0.62f, 1.20f), [0.38f, 0.40f, 0.44f], LayerUtil, ShapeUtil,
+                "P-SYS-WORKSHOP");
+            PlaceSystemRelative(entities, loa, store, "sys-spares", "maintenance", "spares",
+                0.72f, 0.50f, 0.55f, new Vector3(0.78f, 1.0f, 0.82f), [0.48f, 0.40f, 0.28f], LayerUtil, ShapeUtil,
+                "P-SYS-SPARES");
+        }
+
+        var bridge = FindSpace(spaces, "BRIDGE", 0);
+        if (bridge is not null)
+        {
+            PlaceSystemRelative(entities, loa, bridge, "sys-bridge-avionics", "avionics", "bridge-interface",
+                0.50f, 0.28f, 0.45f, new Vector3(0.72f, 0.34f, 0.72f), [0.24f, 0.42f, 0.52f], LayerBridge, ShapeBridge,
+                "P-SYS-BRIDGE-AVIONICS");
+        }
+
+        var airlockPort = FindSpace(spaces, "AIRLOCK_A_port", 0);
+        var airlockStbd = FindSpace(spaces, "AIRLOCK_A_stbd", 0);
+        if (airlockPort is not null)
+            PlaceSystemRelative(entities, loa, airlockPort, "sys-eva-locker-port", "maintenance", "eva-locker-port",
+                0.50f, 0.50f, 0.50f, new Vector3(0.28f, 0.76f, 0.34f), [0.54f, 0.46f, 0.28f], LayerUtil, ShapeUtil,
+                "P-SYS-EVA-LOCKER-P");
+        if (airlockStbd is not null)
+            PlaceSystemRelative(entities, loa, airlockStbd, "sys-eva-locker-stbd", "maintenance", "eva-locker-stbd",
+                0.50f, 0.50f, 0.50f, new Vector3(0.28f, 0.76f, 0.34f), [0.54f, 0.46f, 0.28f], LayerUtil, ShapeUtil,
+                "P-SYS-EVA-LOCKER-S");
+
+        // Keep the placement tied to the lock records even if a future system grows a new
+        // propulsion field; fail early when a required subsystem has no geometry source.
+        _ = propulsion;
+    }
+
+    private static CadEntity? FindSpace(IReadOnlyDictionary<string, CadEntity> spaces, string id, int deck)
+    {
+        if (spaces.TryGetValue(SpaceKey(id, deck), out var exact))
+            return exact;
+        return spaces.Values.FirstOrDefault(s => string.Equals(s.Name, id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static void PlaceSystemRelative(
+        List<CadEntity> entities,
+        float loa,
+        CadEntity space,
+        string name,
+        string system,
+        string subsystem,
+        float yFraction,
+        float upFraction,
+        float zFraction,
+        Vector3 half,
+        float[] color,
+        Guid layer,
+        Guid shape,
+        string fabPartId)
+    {
+        if (!TrySpaceAabb(space, loa, out var minY, out var maxY, out var floor, out var ceil, out var minStem, out var maxStem))
+            return;
+        var y = minY + (maxY - minY) * Math.Clamp(yFraction, 0f, 1f);
+        var up = floor + (ceil - floor) * Math.Clamp(upFraction, 0f, 1f);
+        var zStem = minStem + (maxStem - minStem) * Math.Clamp(zFraction, 0f, 1f);
+        var first = entities.Count;
+        PlaceInSpace(entities, loa, space, name, y, up, zStem, half.X, half.Y, half.Z, color, "system");
+        if (entities.Count <= first)
+            return;
+        var entity = entities[first];
+        entity.LayerId = layer;
+        entity.ShapeId = shape;
+        StampSystem(entity, system, subsystem, exterior: false, "internal pressure-zone installation", fabPartId);
+    }
+
     private static CadEntity MakeSolid(
         string name,
         Guid layer,
@@ -3253,10 +4895,7 @@ internal static class CalypsoLockGenerator
         return entity;
     }
 
-    /// <summary>
-    /// Intentionally empty: manufacturer OML is the only outer hull.
-    /// Lock exterior.nacelles / airlockBlisters are silhouette hints for drawings — not CAD solids.
-    /// </summary>
+    /// <summary>Emit lock-defined functional exterior hardware outside the manufacturer OML.</summary>
     private static void AddExteriorFromLock(
         List<CadEntity> entities,
         CalypsoLockDocument lockDoc,
@@ -3264,29 +4903,226 @@ internal static class CalypsoLockGenerator
         float beam,
         float oah)
     {
-        _ = entities;
-        _ = lockDoc;
-        _ = loa;
         _ = beam;
         _ = oah;
+        var systems = lockDoc.Systems
+                      ?? throw new InvalidOperationException("Lock missing functional systems");
+        var propulsion = systems.Propulsion
+                         ?? throw new InvalidOperationException("Lock missing propulsion systems");
+        var main = propulsion.Main
+                   ?? throw new InvalidOperationException("Lock missing main propulsion definition");
+        var mounts = lockDoc.Exterior?.Nacelles
+                     ?? throw new InvalidOperationException("Lock missing main-engine mount references");
+        if (mounts.Count < main.Count)
+            throw new InvalidOperationException($"Lock has {mounts.Count} engine mounts but requires {main.Count}");
+
+        for (var i = 0; i < main.Count; i++)
+        {
+            var mount = mounts[i];
+            var side = mount.Id?.Contains("port", StringComparison.OrdinalIgnoreCase) == true ? "port" : "stbd";
+            var entity = MakeSystemBox(
+                $"sys-main-engine-{side}",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)mount.Y, (float)mount.Up, (float)mount.ZFromStem, loa),
+                new Vector3((float)mount.Radius, (float)mount.Radius, (float)mount.Length * 0.5f),
+                [0.22f, 0.27f, 0.32f],
+                "propulsion",
+                "main-engine",
+                exterior: true,
+                "external thrust module",
+                $"P-SYS-MAIN-ENGINE-{side.ToUpperInvariant()}");
+            entity.Properties!["thrustKN"] = JsonSerializer.SerializeToElement(main.ThrustEachKN);
+            entity.Properties["thrustAxisCad"] = JsonSerializer.SerializeToElement(main.ThrustAxis ?? [0d, 0d, -1d]);
+            entity.Properties["mountReference"] = JsonSerializer.SerializeToElement(main.MountReference ?? "exterior.nacelles");
+            entity.Properties["loadPath"] = JsonSerializer.SerializeToElement("engine mount → thrust spine → hull frames");
+            entities.Add(entity);
+        }
+
+        var servicePort = propulsion.ServicePort;
+        if (servicePort is not null)
+        {
+            var entity = MakeSystemBox(
+                $"sys-{servicePort.Id ?? "propellant-service-port"}",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)servicePort.Y, (float)servicePort.Up, (float)servicePort.ZFromStem, loa),
+                new Vector3((float)servicePort.HalfY, (float)servicePort.HalfUp, (float)servicePort.HalfZ),
+                [0.50f, 0.34f, 0.24f],
+                "propulsion",
+                "propellant-service",
+                exterior: true,
+                "external propellant transfer boundary",
+                "P-SYS-PROPELLANT-SERVICE");
+            entity.Properties!["feedsCompartment"] = JsonSerializer.SerializeToElement(servicePort.FeedsCompartment ?? "FUEL");
+            entity.Properties["remoteIsolation"] = JsonSerializer.SerializeToElement(true);
+            entity.Properties["boundaryInterfaceId"] = JsonSerializer.SerializeToElement("PROP-SERVICE-PORT");
+            entity.Properties["loadPath"] = JsonSerializer.SerializeToElement("service port → propellant trunk → tank isolation valves");
+            entities.Add(entity);
+        }
+
+        foreach (var mount in propulsion.Rcs?.Mounts ?? [])
+        {
+            var id = mount.Id ?? "rcs";
+            var entity = MakeSystemBox(
+                $"sys-rcs-{id}",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)mount.Y, (float)mount.Up, (float)mount.ZFromStem, loa),
+                new Vector3((float)mount.HalfY, (float)mount.HalfUp, (float)mount.HalfZ),
+                [0.28f, 0.35f, 0.40f],
+                "propulsion",
+                "rcs-cluster",
+                exterior: true,
+                "external attitude-control module",
+                $"P-SYS-RCS-{SanitizePartId(id)}");
+            entity.Properties!["thrustKN"] = JsonSerializer.SerializeToElement(propulsion.Rcs?.ThrustEachKN ?? 0d);
+            entity.Properties["clusterSide"] = JsonSerializer.SerializeToElement(mount.Side ?? "unknown");
+            entity.Properties["loadPath"] = JsonSerializer.SerializeToElement("RCS hardpoint → hull skin/frame ring");
+            entities.Add(entity);
+        }
+
+        foreach (var panel in systems.Thermal?.PanelMounts ?? [])
+        {
+            var id = panel.Id ?? "radiator";
+            var entity = MakeSystemBox(
+                $"sys-{id}",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)panel.Y, (float)panel.Up, (float)panel.ZFromStem, loa),
+                new Vector3((float)panel.HalfY, (float)panel.HalfUp, (float)panel.HalfZ),
+                [0.22f, 0.44f, 0.50f],
+                "thermal",
+                "radiator-panel",
+                exterior: true,
+                "external thermal panel",
+                $"P-SYS-{SanitizePartId(id)}");
+            entity.Properties!["rejectKW"] = JsonSerializer.SerializeToElement(systems.Thermal?.RejectKW ?? 0d);
+            entity.Properties["loop"] = JsonSerializer.SerializeToElement(systems.Thermal?.Loop ?? "thermal loop");
+            entity.Properties["boundaryInterfaceId"] = JsonSerializer.SerializeToElement(id.ToUpperInvariant());
+            entity.Properties["loadPath"] = JsonSerializer.SerializeToElement("radiator hinge → utility trunk → thermal loop");
+            entities.Add(entity);
+        }
+
+        var collar = systems.Docking?.Collar;
+        if (collar is not null)
+        {
+            var entity = MakeSystemBox(
+                "sys-docking-collar-forward",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)collar.Y, (float)collar.Up, (float)collar.ZFromStem, loa),
+                new Vector3((float)collar.HalfY, (float)collar.HalfUp, (float)collar.HalfZ),
+                [0.46f, 0.50f, 0.56f],
+                "docking",
+                "forward-pressure-collar",
+                exterior: true,
+                "external pressure interface",
+                "P-SYS-DOCKING-COLLAR-FWD");
+            entity.Properties!["clearDiameterM"] = JsonSerializer.SerializeToElement(systems.Docking?.CollarClearDiameter ?? 0d);
+            entity.Properties["portCount"] = JsonSerializer.SerializeToElement(systems.Docking?.ForwardPorts ?? 0);
+            entity.Properties["pressureClass"] = JsonSerializer.SerializeToElement("vacuum-pressure-sealed");
+            entity.Properties["boundaryInterfaceId"] = JsonSerializer.SerializeToElement("DOCK-FWD");
+            entity.Properties["loadPath"] = JsonSerializer.SerializeToElement("docking collar → bow ring → longitudinal thrust structure");
+            entities.Add(entity);
+        }
+
+        foreach (var mast in systems.Communications?.Masts ?? [])
+        {
+            var id = mast.Id ?? "comm-mast";
+            entities.Add(MakeSystemBox(
+                $"sys-{id}",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)mast.Y, (float)mast.Up, (float)mast.ZFromStem, loa),
+                new Vector3((float)mast.HalfY, (float)mast.HalfUp, (float)mast.HalfZ),
+                [0.48f, 0.58f, 0.66f],
+                "communications",
+                "antenna-mast",
+                exterior: true,
+                "external communications mast",
+                $"P-SYS-{SanitizePartId(id)}"));
+        }
+
+        var sensor = systems.Navigation?.Sensor;
+        if (sensor is not null)
+        {
+            entities.Add(MakeSystemBox(
+                $"sys-{sensor.Id ?? "nav-bow-sensor"}",
+                LayerStruct,
+                ShapeHullExt,
+                LockToWorld((float)sensor.Y, (float)sensor.Up, (float)sensor.ZFromStem, loa),
+                new Vector3((float)sensor.HalfY, (float)sensor.HalfUp, (float)sensor.HalfZ),
+                [0.54f, 0.62f, 0.70f],
+                "navigation",
+                "bow-sensor",
+                exterior: true,
+                "external navigation sensor",
+                $"P-SYS-{SanitizePartId(sensor.Id ?? "NAV-BOW-SENSOR")}"));
+        }
     }
 
-    /// <summary>C40 stacks in the hold — 5×3 = 15 containers on the DK−1 plate (not a second hull).</summary>
+    private static CadEntity MakeSystemBox(
+        string name,
+        Guid layer,
+        Guid shape,
+        Vector3 center,
+        Vector3 half,
+        float[] color,
+        string system,
+        string subsystem,
+        bool exterior,
+        string boundary,
+        string fabPartId)
+    {
+        var entity = MakeSolid(name, layer, shape, center, half, color, "system", fabPartId);
+        StampSystem(entity, system, subsystem, exterior, boundary, fabPartId);
+        return entity;
+    }
+
+    private static void StampSystem(
+        CadEntity entity,
+        string system,
+        string subsystem,
+        bool exterior,
+        string boundary,
+        string? fabPartId)
+    {
+        entity.Properties ??= new Dictionary<string, JsonElement>();
+        entity.Properties["role"] = JsonSerializer.SerializeToElement("system");
+        entity.Properties["system"] = JsonSerializer.SerializeToElement(system);
+        entity.Properties["subsystem"] = JsonSerializer.SerializeToElement(subsystem);
+        entity.Properties["functional"] = JsonSerializer.SerializeToElement(true);
+        entity.Properties["installationBoundary"] = JsonSerializer.SerializeToElement(boundary);
+        entity.Properties["interiorOnly"] = JsonSerializer.SerializeToElement(!exterior);
+        entity.Properties["exterior"] = JsonSerializer.SerializeToElement(exterior);
+        if (!string.IsNullOrWhiteSpace(fabPartId))
+            entity.Properties[ShipPropertyKeys.FabPartId] = JsonSerializer.SerializeToElement(fabPartId);
+    }
+
+    private static string SanitizePartId(string value) =>
+        value.Replace('/', '-').Replace(' ', '-').Replace('.', '-').ToUpperInvariant();
+
+    /// <summary>C40 stacks in the lock-defined hold layout (not a second hull).</summary>
     private static void AddInteriorCargoDetails(List<CadEntity> entities, CalypsoLockDocument lockDoc, float loa)
     {
-        var hold = lockDoc.Hold;
-        var c40 = lockDoc.Exterior?.C40;
-        var c40L = c40?.L is > 0 ? (float)c40.L : 12.192f;
-        var c40W = c40?.W is > 0 ? (float)c40.W : 2.438f;
-        var c40H = c40?.H is > 0 ? (float)c40.H : 2.591f;
-        var cell = c40?.Cell is > 0 ? (float)c40.Cell : 0.2f;
-        var cols = c40?.Cols is > 0 ? c40.Cols : 5;
-        var tiers = c40?.Tiers is > 0 ? c40.Tiers : 3;
-        var floor = lockDoc.Decks?.M1 is > 0 ? (float)lockDoc.Decks.M1 : 0.5f;
+        var hold = lockDoc.Hold
+                   ?? throw new InvalidOperationException("Lock missing hold access definition");
+        var c40 = lockDoc.Exterior?.C40
+                  ?? throw new InvalidOperationException("Lock missing exterior.c40 cargo layout");
+        var c40L = RequirePositive(c40.L, "exterior.c40.L");
+        var c40W = RequirePositive(c40.W, "exterior.c40.W");
+        var c40H = RequirePositive(c40.H, "exterior.c40.H");
+        var cell = RequirePositive(c40.Cell, "exterior.c40.cell");
+        var cols = c40.Cols > 0 ? c40.Cols : throw new InvalidOperationException("Lock exterior.c40.cols must be positive");
+        var tiers = c40.Tiers > 0 ? c40.Tiers : throw new InvalidOperationException("Lock exterior.c40.tiers must be positive");
+        var floor = DeckStructureElevations(lockDoc)[0];
         var gridW = cols * c40W + (cols - 1) * cell;
         var c40Fore = c40?.Fore is > 0
             ? (float)c40.Fore
-            : hold?.C40Fore is > 0 ? (float)hold.C40Fore : loa - 1f - c40L;
+            : hold.C40Fore is > 0
+                ? (float)hold.C40Fore
+                : throw new InvalidOperationException("Lock missing C40 fore station");
         var zMid = LockToWorld(0, 0, c40Fore + c40L * 0.5f, loa).Z;
         var left = -gridW * 0.5f;
         for (var col = 0; col < cols; col++)
@@ -3323,6 +5159,7 @@ internal static class CalypsoLockGenerator
 
     private sealed class CalypsoLockDocument
     {
+        public string? Rev { get; set; }
         public LockEnvelope? Envelope { get; set; }
         public LockDecks? Decks { get; set; }
         public LockHold? Hold { get; set; }
@@ -3334,8 +5171,259 @@ internal static class CalypsoLockGenerator
         public LockExterior? Exterior { get; set; }
         public LockFrames? Frames { get; set; }
         public LockStructureScantlings? Structure { get; set; }
+        public LockDesignBasis? DesignBasis { get; set; }
+        public LockSystems? Systems { get; set; }
+        public LockBoundaryIntegrity? BoundaryIntegrity { get; set; }
+        public LockOperations? Operations { get; set; }
+        public LockBridgeFitout? BridgeFitout { get; set; }
+        public LockLivingFitout? LivingFitout { get; set; }
         public List<LockOutfitItem>? Outfit { get; set; }
         public LockCirculation? Circulation { get; set; }
+    }
+
+    private sealed class LockDesignBasis
+    {
+        public string? Maturity { get; set; }
+        public string? VehicleRole { get; set; }
+        public string? OperatingEnvironment { get; set; }
+        public int NominalCrew { get; set; }
+        public int MaxPersons { get; set; }
+        public int MissionDays { get; set; }
+        public double CabinPressureKPa { get; set; }
+        public double DesignDeltaPressureKPa { get; set; }
+        public double DesignMaxAccelG { get; set; }
+        public double ContinuousPowerKW { get; set; }
+        public double PeakPowerKW { get; set; }
+        public double HeatRejectionKW { get; set; }
+        public double DryMassT { get; set; }
+        public double PropellantMassT { get; set; }
+        public double CargoMassT { get; set; }
+        public double DesignLifeYears { get; set; }
+        public List<LockDesignLoadCase>? LoadCases { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class LockDesignLoadCase
+    {
+        public string? Id { get; set; }
+        public string? Description { get; set; }
+        public double DeltaPressureKPa { get; set; }
+        public double AxialAccelG { get; set; }
+        public double ThermalRejectKW { get; set; }
+    }
+
+    private sealed class LockSystems
+    {
+        public LockPropulsion? Propulsion { get; set; }
+        public LockPower? Power { get; set; }
+        public LockThermal? Thermal { get; set; }
+        public LockLifeSupport? LifeSupport { get; set; }
+        public LockAvionics? Avionics { get; set; }
+        public LockDocking? Docking { get; set; }
+        public LockCommunications? Communications { get; set; }
+        public LockNavigation? Navigation { get; set; }
+        public LockMaintenance? Maintenance { get; set; }
+        public LockSafety? Safety { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class LockBoundaryIntegrity
+    {
+        public List<LockBoundaryClosure>? RatedClosures { get; set; }
+        public List<LockBoundaryPenetration>? Penetrations { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class LockBoundaryClosure
+    {
+        public string? Id { get; set; }
+        public string? Type { get; set; }
+        public string? From { get; set; }
+        public string? To { get; set; }
+        public double ClearDiameterM { get; set; }
+        public string? PressureClass { get; set; }
+        public string? NormalState { get; set; }
+        public string? Isolation { get; set; }
+    }
+
+    private sealed class LockBoundaryPenetration
+    {
+        public string? Id { get; set; }
+        public string? From { get; set; }
+        public string? To { get; set; }
+        public string? System { get; set; }
+        public string? Subsystem { get; set; }
+        public string? BoundaryClass { get; set; }
+        public string? Isolation { get; set; }
+    }
+
+    private sealed class LockPropulsion
+    {
+        public LockMainPropulsion? Main { get; set; }
+        public LockRcs? Rcs { get; set; }
+        public LockPropellant? Propellant { get; set; }
+        public LockSystemMount? ServicePort { get; set; }
+    }
+
+    private sealed class LockOperations
+    {
+        public List<string>? FlightModes { get; set; }
+        public List<LockMissionProfile>? MissionProfiles { get; set; }
+        public int TurnaroundDays { get; set; }
+        public LockCargoHandling? CargoHandling { get; set; }
+        public LockPropellantHandling? PropellantHandling { get; set; }
+        public LockMaintenanceOperations? Maintenance { get; set; }
+        public List<string>? AbortModes { get; set; }
+        public string? WatchStanding { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class LockMissionProfile
+    {
+        public string? Id { get; set; }
+        public int MaxDays { get; set; }
+        public int Crew { get; set; }
+        public double CargoMassT { get; set; }
+        public double PropellantMassT { get; set; }
+    }
+
+    private sealed class LockCargoHandling
+    {
+        public string? HoldArrangement { get; set; }
+        public string? TransferBoundary { get; set; }
+        public string? Gantry { get; set; }
+    }
+
+    private sealed class LockPropellantHandling
+    {
+        public string? TransferBoundary { get; set; }
+        public string? CrewAccess { get; set; }
+        public string? DrainPurge { get; set; }
+    }
+
+    private sealed class LockMaintenanceOperations
+    {
+        public int PlannedIntervalDays { get; set; }
+        public string? TurnaroundWork { get; set; }
+    }
+
+    private sealed class LockMainPropulsion
+    {
+        public string? Type { get; set; }
+        public int Count { get; set; }
+        public double ThrustEachKN { get; set; }
+        public string? MountReference { get; set; }
+        public List<double>? ThrustAxis { get; set; }
+        public double Radius { get; set; }
+        public double Length { get; set; }
+    }
+
+    private sealed class LockRcs
+    {
+        public string? Type { get; set; }
+        public int ClusterCount { get; set; }
+        public double ThrustEachKN { get; set; }
+        public List<LockSystemMount>? Mounts { get; set; }
+    }
+
+    private sealed class LockPropellant
+    {
+        public string? Fuel { get; set; }
+        public string? Oxidizer { get; set; }
+        public double FuelMassT { get; set; }
+        public double OxidizerMassT { get; set; }
+        public double ServicePressureKPa { get; set; }
+        public int TankCount { get; set; }
+    }
+
+    private sealed class LockPower
+    {
+        public string? Primary { get; set; }
+        public int ReactorCount { get; set; }
+        public double ContinuousKW { get; set; }
+        public double PeakKW { get; set; }
+        public double BusVoltageV { get; set; }
+        public double BatteryReserveHours { get; set; }
+        public int BatteryCount { get; set; }
+        public string? Distribution { get; set; }
+    }
+
+    private sealed class LockThermal
+    {
+        public string? Loop { get; set; }
+        public int RadiatorPanels { get; set; }
+        public double RejectKW { get; set; }
+        public List<LockSystemMount>? PanelMounts { get; set; }
+    }
+
+    private sealed class LockLifeSupport
+    {
+        public int Crew { get; set; }
+        public int MaxPersons { get; set; }
+        public int Days { get; set; }
+        public string? AtmosphereClass { get; set; }
+        public double PressureKPa { get; set; }
+        public double OxygenFraction { get; set; }
+        public double Co2LimitKPa { get; set; }
+        public double WaterRecoveryFraction { get; set; }
+        public string? Redundancy { get; set; }
+    }
+
+    private sealed class LockAvionics
+    {
+        public int FlightComputers { get; set; }
+        public int NavigationSensors { get; set; }
+        public int CommPaths { get; set; }
+        public int BridgeStations { get; set; }
+        public string? SafeMode { get; set; }
+    }
+
+    private sealed class LockDocking
+    {
+        public int ForwardPorts { get; set; }
+        public string? CargoTransfer { get; set; }
+        public int EvaAirlocks { get; set; }
+        public double CollarClearDiameter { get; set; }
+        public LockSystemMount? Collar { get; set; }
+    }
+
+    private sealed class LockCommunications
+    {
+        public List<LockSystemMount>? Masts { get; set; }
+    }
+
+    private sealed class LockNavigation
+    {
+        public LockSystemMount? Sensor { get; set; }
+    }
+
+    private sealed class LockMaintenance
+    {
+        public string? WorkshopCompartment { get; set; }
+        public string? SparesCompartment { get; set; }
+        public List<string>? EvaLockerSpaces { get; set; }
+        public string? Isolation { get; set; }
+    }
+
+    private sealed class LockSafety
+    {
+        public List<string>? PressureZones { get; set; }
+        public List<string>? FireZones { get; set; }
+        public string? EmergencyEgress { get; set; }
+        public string? Relief { get; set; }
+    }
+
+    private sealed class LockSystemMount
+    {
+        public string? Id { get; set; }
+        public string? Side { get; set; }
+        public double Y { get; set; }
+        public double Up { get; set; }
+        public double ZFromStem { get; set; }
+        public double HalfY { get; set; }
+        public double HalfUp { get; set; }
+        public double HalfZ { get; set; }
+        public string? FeedsCompartment { get; set; }
     }
 
     private sealed class LockStructureScantlings
@@ -3360,6 +5448,17 @@ internal static class CalypsoLockGenerator
 
         [JsonPropertyName("ACCESS_W")]
         public double AccessW { get; set; }
+
+        public string? Note { get; set; }
+        public LockShirtsleeves? Shirtsleeves { get; set; }
+    }
+
+    private sealed class LockShirtsleeves
+    {
+        public double PressureKPa { get; set; }
+        public Dictionary<string, List<string>>? Routes { get; set; }
+        public List<string>? ExcludedBoundarySpaces { get; set; }
+        public string? Note { get; set; }
     }
 
     private sealed class LockFrames
@@ -3383,6 +5482,161 @@ internal static class CalypsoLockGenerator
         public double Sx { get; set; }
         public double Sy { get; set; }
         public double Sz { get; set; }
+    }
+
+    /// <summary>
+    /// Lock-owned habitability arrangement.  These are clearances and functional
+    /// dimensions, not decorative props: changing the lock layout should rebuild
+    /// the same pattern against the new space datums.
+    /// </summary>
+    private sealed class LockLivingFitout
+    {
+        public LockCabinFitout CrewCabin { get; set; } = new();
+        public LockCabinFitout PassengerCabin { get; set; } = new();
+        public LockGalleyFitout Galley { get; set; } = new();
+        public LockLoungeFitout Lounge { get; set; } = new();
+        public LockInfirmaryFitout Infirmary { get; set; } = new();
+    }
+
+    private sealed class LockCabinFitout
+    {
+        public int Berths { get; set; } = 1;
+        public double BerthWidth { get; set; } = 0.78;
+        public double BerthLength { get; set; } = 2.05;
+        public double BerthDeckUp { get; set; } = 0.55;
+        public double LockerWidth { get; set; } = 0.42;
+        public double LockerDepth { get; set; } = 0.44;
+        public double DeskWidth { get; set; } = 0.60;
+        public double DeskDepth { get; set; } = 0.42;
+        public double DoorClear { get; set; } = 1.10;
+    }
+
+    private sealed class LockGalleyFitout
+    {
+        public double CounterDepth { get; set; } = 0.64;
+        public double CounterHeight { get; set; } = 0.92;
+        public double ApplianceDepth { get; set; } = 0.56;
+        public double AisleClear { get; set; } = 1.10;
+        public double TableWidth { get; set; } = 1.20;
+        public double TableDepth { get; set; } = 0.70;
+    }
+
+    private sealed class LockLoungeFitout
+    {
+        public double TableWidth { get; set; } = 1.40;
+        public double TableDepth { get; set; } = 0.80;
+        public double SeatDepth { get; set; } = 0.72;
+        public double SeatHeight { get; set; } = 0.45;
+    }
+
+    private sealed class LockInfirmaryFitout
+    {
+        public double BedWidth { get; set; } = 0.90;
+        public double BedLength { get; set; } = 2.10;
+        public double BedHeight { get; set; } = 0.55;
+        public double AisleClear { get; set; } = 0.85;
+    }
+
+    private sealed class LockBridgeFitout
+    {
+        public string? Source { get; set; }
+        public string? Note { get; set; }
+        public double ClearWidth { get; set; }
+        public double ClearLength { get; set; }
+        public double ClearHeight { get; set; }
+        public LockBridgeVideoWall? VideoWall { get; set; }
+        public LockBridgeStationBanks? StationBanks { get; set; }
+        public LockBridgePilotConsole? PilotConsole { get; set; }
+        public LockBridgeCommandDais? CommandDais { get; set; }
+        public LockBridgeOwnerLock? OwnerLock { get; set; }
+        public LockBridgeJumpSeats? JumpSeats { get; set; }
+        public LockBridgeLockers? Lockers { get; set; }
+        public LockBridgeWc? Wc { get; set; }
+        public LockBridgeAftHatch? AftHatch { get; set; }
+    }
+
+    private sealed class LockBridgeVideoWall
+    {
+        public double ZLow { get; set; }
+        public double ZHigh { get; set; }
+        public int Columns { get; set; }
+        public int Rows { get; set; }
+        public double Seam { get; set; }
+        public double X0 { get; set; }
+        public double X1 { get; set; }
+        public double ForwardBase { get; set; }
+        public double ForwardBulge { get; set; }
+    }
+
+    private sealed class LockBridgeStationBanks
+    {
+        public int CountPerSide { get; set; }
+        public double Width { get; set; }
+        public double Depth { get; set; }
+        public double StationDepth { get; set; }
+        public double PivotX { get; set; }
+        public List<double>? PivotForward { get; set; }
+        public double Travel { get; set; }
+        public double ChairYawDeg { get; set; }
+        public double DisplayYawDeg { get; set; }
+    }
+
+    private sealed class LockBridgePilotConsole
+    {
+        public double Width { get; set; }
+        public double Depth { get; set; }
+        public double Top { get; set; }
+        public double Forward { get; set; }
+        public double SeatForward { get; set; }
+        public double SeatZ { get; set; }
+        public double SeatTravel { get; set; }
+        public double ReclineDeg { get; set; }
+    }
+
+    private sealed class LockBridgeCommandDais
+    {
+        public double Forward { get; set; }
+        public double OuterDiameter { get; set; }
+        public double TopDiameter { get; set; }
+        public double Height { get; set; }
+        public double SeatForward { get; set; }
+        public double SeatHeight { get; set; }
+        public double SeatReclineDeg { get; set; }
+    }
+
+    private sealed class LockBridgeOwnerLock
+    {
+        public double Forward { get; set; }
+        public double Width { get; set; }
+        public double Depth { get; set; }
+    }
+
+    private sealed class LockBridgeJumpSeats
+    {
+        public double Athwart { get; set; }
+        public List<double>? Forward { get; set; }
+    }
+
+    private sealed class LockBridgeLockers
+    {
+        public double Forward { get; set; }
+        public double Height { get; set; }
+        public List<double>? Widths { get; set; }
+    }
+
+    private sealed class LockBridgeWc
+    {
+        public double Athwart { get; set; }
+        public double Forward { get; set; }
+        public double Width { get; set; }
+        public double Depth { get; set; }
+        public double Height { get; set; }
+    }
+
+    private sealed class LockBridgeAftHatch
+    {
+        public double ClearWidth { get; set; }
+        public double ClearHeight { get; set; }
     }
 
     private sealed class LockHullLoft
@@ -3448,6 +5702,7 @@ internal static class CalypsoLockGenerator
     private sealed class LockC40
     {
         public double Fore { get; set; }
+        public int Depth { get; set; }
         public int Cols { get; set; }
         public int Tiers { get; set; }
         public double L { get; set; }
@@ -3484,6 +5739,8 @@ internal static class CalypsoLockGenerator
         public double Beam { get; set; }
         [JsonPropertyName("OAH")]
         public double Oah { get; set; }
+        [JsonPropertyName("CHAMFER")]
+        public double Chamfer { get; set; }
     }
 
     private sealed class LockDecks

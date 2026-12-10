@@ -29,17 +29,71 @@
     "MATERIAL": "AISI 316L"
   },
   "circulation": {
-    "CORR_W": 3,
+    "CORR_W": 2,
     "CORR_INNER": 5,
-    "CORR_OUTER": 8,
-    "ACCESS_W": 3,
+    "CORR_OUTER": 7,
+    "ACCESS_W": 2,
     "SHAFT_W": 3.4,
-    "AIR_INNER": 8.4,
-    "AIR_OUTER": 10,
+    "AIR_INNER": 7.4,
+    "AIR_OUTER": 9,
     "AIR_W": 1.6,
     "L_CROSS": 4,
     "L_AIR_JOG": 2.5,
-    "note": "ACCESS \u002B CROSSING \u002B CORR_P/S = one contiguous passageway; BH faces get hatches/cutouts. Airlocks DK0 outboard of CROSS, parallel CORR, three hatches to SPACE further stern."
+    "note": "ACCESS \u002B CROSSING \u002B CORR_P/S = one contiguous passageway; BH faces get hatches/cutouts. Airlocks DK0 outboard of CROSS, parallel CORR, three hatches to SPACE further stern.",
+    "shirtsleeves": {
+      "pressureKPa": 101.3,
+      "routes": {
+        "deckM1": [
+          "ACCESS",
+          "CROSSING",
+          "CORR_P",
+          "CORR_S",
+          "ENG",
+          "UTILITY_M1",
+          "HOLD"
+        ],
+        "deck0": [
+          "BRIDGE",
+          "ACCESS",
+          "CROSSING",
+          "CORR_P",
+          "CORR_S",
+          "CREW_1",
+          "CREW_2",
+          "CREW_3",
+          "CREW_4",
+          "CREW_5",
+          "INFIRMARY",
+          "GALLEY",
+          "ENG",
+          "HOLD"
+        ],
+        "deckP1": [
+          "ACCESS",
+          "CROSSING",
+          "CORR_P",
+          "CORR_S",
+          "PAX_1",
+          "PAX_2",
+          "PAX_3",
+          "PAX_4",
+          "PAX_5",
+          "LOUNGE",
+          "STORE_P1",
+          "ENG",
+          "HOLD"
+        ]
+      },
+      "excludedBoundarySpaces": [
+        "FUEL",
+        "AIRLOCK_A_port",
+        "AIRLOCK_A_stbd",
+        "AIRLOCK_B_port",
+        "AIRLOCK_B_stbd",
+        "SPACE"
+      ],
+      "note": "Every route is an openable internal path at normal pressure. Technical and cargo doors remain closable boundaries; excluded spaces are not casual shirtsleeves rooms."
+    }
   },
   "hold": {
     "CATWALK_D": 6,
@@ -366,8 +420,8 @@
       "y0": -4,
       "y1": 4,
       "up0": 8,
-      "up1": 11.2,
-      "note": "over bridge; clipped to hull",
+      "up1": 10.4,
+      "note": "over bridge; 2.4 m clear ceiling in the bow taper",
       "planRing": [
         [
           3.722,
@@ -661,146 +715,146 @@
       "deck": "all",
       "z0": 13,
       "z1": 19,
-      "y0": -1.5,
-      "y1": 1.5,
+      "y0": -1,
+      "y1": 1,
       "up0": 0.5,
       "up1": 11.2,
       "note": "fore CL access \u2014 contiguous with CROSSING at z=Z_CROSS_FORE; clear W = CORR_W",
       "planRing": [
         [
-          1.5,
+          1,
           13
         ],
         [
-          1.5,
+          1,
           13.375
         ],
         [
-          1.5,
+          1,
           13.75
         ],
         [
-          1.5,
+          1,
           14.125
         ],
         [
-          1.5,
+          1,
           14.5
         ],
         [
-          1.5,
+          1,
           14.875
         ],
         [
-          1.5,
+          1,
           15.25
         ],
         [
-          1.5,
+          1,
           15.625
         ],
         [
-          1.5,
+          1,
           16
         ],
         [
-          1.5,
+          1,
           16.375
         ],
         [
-          1.5,
+          1,
           16.75
         ],
         [
-          1.5,
+          1,
           17.125
         ],
         [
-          1.5,
+          1,
           17.5
         ],
         [
-          1.5,
+          1,
           17.875
         ],
         [
-          1.5,
+          1,
           18.25
         ],
         [
-          1.5,
+          1,
           18.625
         ],
         [
-          1.5,
+          1,
           19
         ],
         [
-          -1.5,
+          -1,
           19
         ],
         [
-          -1.5,
+          -1,
           18.625
         ],
         [
-          -1.5,
+          -1,
           18.25
         ],
         [
-          -1.5,
+          -1,
           17.875
         ],
         [
-          -1.5,
+          -1,
           17.5
         ],
         [
-          -1.5,
+          -1,
           17.125
         ],
         [
-          -1.5,
+          -1,
           16.75
         ],
         [
-          -1.5,
+          -1,
           16.375
         ],
         [
-          -1.5,
+          -1,
           16
         ],
         [
-          -1.5,
+          -1,
           15.625
         ],
         [
-          -1.5,
+          -1,
           15.25
         ],
         [
-          -1.5,
+          -1,
           14.875
         ],
         [
-          -1.5,
+          -1,
           14.5
         ],
         [
-          -1.5,
+          -1,
           14.125
         ],
         [
-          -1.5,
+          -1,
           13.75
         ],
         [
-          -1.5,
+          -1,
           13.375
         ],
         [
-          -1.5,
+          -1,
           13
         ]
       ]
@@ -959,146 +1013,146 @@
       "deck": "all",
       "z0": 19,
       "z1": 23,
-      "y0": -8,
-      "y1": 8,
+      "y0": -7,
+      "y1": 7,
       "up0": 4.4,
       "up1": 7.6,
       "note": "athwart CROSS band \u2014 contiguous with ACCESS fore and CORR_P/S aft; one passageway",
       "planRing": [
         [
-          8,
+          7,
           19
         ],
         [
-          8,
+          7,
           19.25
         ],
         [
-          8,
+          7,
           19.5
         ],
         [
-          8,
+          7,
           19.75
         ],
         [
-          8,
+          7,
           20
         ],
         [
-          8,
+          7,
           20.25
         ],
         [
-          8,
+          7,
           20.5
         ],
         [
-          8,
+          7,
           20.75
         ],
         [
-          8,
+          7,
           21
         ],
         [
-          8,
+          7,
           21.25
         ],
         [
-          8,
+          7,
           21.5
         ],
         [
-          8,
+          7,
           21.75
         ],
         [
-          8,
+          7,
           22
         ],
         [
-          8,
+          7,
           22.25
         ],
         [
-          8,
+          7,
           22.5
         ],
         [
-          8,
+          7,
           22.75
         ],
         [
-          8,
+          7,
           23
         ],
         [
-          -8,
+          -7,
           23
         ],
         [
-          -8,
+          -7,
           22.75
         ],
         [
-          -8,
+          -7,
           22.5
         ],
         [
-          -8,
+          -7,
           22.25
         ],
         [
-          -8,
+          -7,
           22
         ],
         [
-          -8,
+          -7,
           21.75
         ],
         [
-          -8,
+          -7,
           21.5
         ],
         [
-          -8,
+          -7,
           21.25
         ],
         [
-          -8,
+          -7,
           21
         ],
         [
-          -8,
+          -7,
           20.75
         ],
         [
-          -8,
+          -7,
           20.5
         ],
         [
-          -8,
+          -7,
           20.25
         ],
         [
-          -8,
+          -7,
           20
         ],
         [
-          -8,
+          -7,
           19.75
         ],
         [
-          -8,
+          -7,
           19.5
         ],
         [
-          -8,
+          -7,
           19.25
         ],
         [
-          -8,
+          -7,
           19
         ]
       ]
@@ -1108,11 +1162,11 @@
       "deck": "all",
       "z0": 23,
       "z1": 49.25,
-      "y0": -8,
+      "y0": -7,
       "y1": -5,
       "up0": 4.4,
       "up1": 7.6,
-      "note": "port spine corridor \u2014 contiguous with CROSSING; clear 3 m; same track \u22121/\u002B1",
+      "note": "port spine corridor \u2014 contiguous with CROSSING; clear 2 m; same track \u22121/\u002B1",
       "planRing": [
         [
           -5,
@@ -1183,71 +1237,71 @@
           49.25
         ],
         [
-          -8,
+          -7,
           49.25
         ],
         [
-          -8,
+          -7,
           47.6094
         ],
         [
-          -8,
+          -7,
           45.9688
         ],
         [
-          -8,
+          -7,
           44.3281
         ],
         [
-          -8,
+          -7,
           42.6875
         ],
         [
-          -8,
+          -7,
           41.0469
         ],
         [
-          -8,
+          -7,
           39.4062
         ],
         [
-          -8,
+          -7,
           37.7656
         ],
         [
-          -8,
+          -7,
           36.125
         ],
         [
-          -8,
+          -7,
           34.4844
         ],
         [
-          -8,
+          -7,
           32.8438
         ],
         [
-          -8,
+          -7,
           31.2031
         ],
         [
-          -8,
+          -7,
           29.5625
         ],
         [
-          -8,
+          -7,
           27.9219
         ],
         [
-          -8,
+          -7,
           26.2812
         ],
         [
-          -8,
+          -7,
           24.6406
         ],
         [
-          -8,
+          -7,
           23
         ]
       ]
@@ -1258,77 +1312,77 @@
       "z0": 23,
       "z1": 49.25,
       "y0": 5,
-      "y1": 8,
+      "y1": 7,
       "up0": 4.4,
       "up1": 7.6,
-      "note": "starboard spine corridor \u2014 contiguous with CROSSING; clear 3 m; same track \u22121/\u002B1",
+      "note": "starboard spine corridor \u2014 contiguous with CROSSING; clear 2 m; same track \u22121/\u002B1",
       "planRing": [
         [
-          8,
+          7,
           23
         ],
         [
-          8,
+          7,
           24.6406
         ],
         [
-          8,
+          7,
           26.2812
         ],
         [
-          8,
+          7,
           27.9219
         ],
         [
-          8,
+          7,
           29.5625
         ],
         [
-          8,
+          7,
           31.2031
         ],
         [
-          8,
+          7,
           32.8438
         ],
         [
-          8,
+          7,
           34.4844
         ],
         [
-          8,
+          7,
           36.125
         ],
         [
-          8,
+          7,
           37.7656
         ],
         [
-          8,
+          7,
           39.4062
         ],
         [
-          8,
+          7,
           41.0469
         ],
         [
-          8,
+          7,
           42.6875
         ],
         [
-          8,
+          7,
           44.3281
         ],
         [
-          8,
+          7,
           45.9688
         ],
         [
-          8,
+          7,
           47.6094
         ],
         [
-          8,
+          7,
           49.25
         ],
         [
@@ -2957,145 +3011,145 @@
       "id": "AIRLOCK_A_port",
       "z0": 19,
       "z1": 23,
-      "y0": -9.6,
-      "y1": -8,
+      "y0": -8.6,
+      "y1": -7,
       "up0": 4.4,
       "up1": 7.6000000000000005,
       "planRing": [
         [
-          -8,
+          -7,
           19
         ],
         [
-          -8,
+          -7,
           19.25
         ],
         [
-          -8,
+          -7,
           19.5
         ],
         [
-          -8,
+          -7,
           19.75
         ],
         [
-          -8,
+          -7,
           20
         ],
         [
-          -8,
+          -7,
           20.25
         ],
         [
-          -8,
+          -7,
           20.5
         ],
         [
-          -8,
+          -7,
           20.75
         ],
         [
-          -8,
+          -7,
           21
         ],
         [
-          -8,
+          -7,
           21.25
         ],
         [
-          -8,
+          -7,
           21.5
         ],
         [
-          -8,
+          -7,
           21.75
         ],
         [
-          -8,
+          -7,
           22
         ],
         [
-          -8,
+          -7,
           22.25
         ],
         [
-          -8,
+          -7,
           22.5
         ],
         [
-          -8,
+          -7,
           22.75
         ],
         [
-          -8,
+          -7,
           23
         ],
         [
-          -9.6,
+          -8.6,
           23
         ],
         [
-          -9.6,
+          -8.6,
           22.75
         ],
         [
-          -9.6,
+          -8.6,
           22.5
         ],
         [
-          -9.6,
+          -8.6,
           22.25
         ],
         [
-          -9.6,
+          -8.6,
           22
         ],
         [
-          -9.6,
+          -8.6,
           21.75
         ],
         [
-          -9.6,
+          -8.6,
           21.5
         ],
         [
-          -9.6,
+          -8.6,
           21.25
         ],
         [
-          -9.6,
+          -8.6,
           21
         ],
         [
-          -9.6,
+          -8.6,
           20.75
         ],
         [
-          -9.6,
+          -8.6,
           20.5
         ],
         [
-          -9.6,
+          -8.6,
           20.25
         ],
         [
-          -9.6,
+          -8.6,
           20
         ],
         [
-          -9.6,
+          -8.6,
           19.75
         ],
         [
-          -9.6,
+          -8.6,
           19.5
         ],
         [
-          -9.6,
+          -8.6,
           19.25
         ],
         [
-          -9.6,
+          -8.6,
           19
         ]
       ],
@@ -3105,145 +3159,145 @@
       "id": "AIRLOCK_B_port",
       "z0": 23,
       "z1": 26.5,
-      "y0": -9.6,
-      "y1": -8,
+      "y0": -8.6,
+      "y1": -7,
       "up0": 4.4,
       "up1": 7.6000000000000005,
       "planRing": [
         [
-          -8,
+          -7,
           23
         ],
         [
-          -8,
+          -7,
           23.2188
         ],
         [
-          -8,
+          -7,
           23.4375
         ],
         [
-          -8,
+          -7,
           23.6562
         ],
         [
-          -8,
+          -7,
           23.875
         ],
         [
-          -8,
+          -7,
           24.0938
         ],
         [
-          -8,
+          -7,
           24.3125
         ],
         [
-          -8,
+          -7,
           24.5312
         ],
         [
-          -8,
+          -7,
           24.75
         ],
         [
-          -8,
+          -7,
           24.9688
         ],
         [
-          -8,
+          -7,
           25.1875
         ],
         [
-          -8,
+          -7,
           25.4062
         ],
         [
-          -8,
+          -7,
           25.625
         ],
         [
-          -8,
+          -7,
           25.8438
         ],
         [
-          -8,
+          -7,
           26.0625
         ],
         [
-          -8,
+          -7,
           26.2812
         ],
         [
-          -8,
+          -7,
           26.5
         ],
         [
-          -9.6,
+          -8.6,
           26.5
         ],
         [
-          -9.6,
+          -8.6,
           26.2812
         ],
         [
-          -9.6,
+          -8.6,
           26.0625
         ],
         [
-          -9.6,
+          -8.6,
           25.8438
         ],
         [
-          -9.6,
+          -8.6,
           25.625
         ],
         [
-          -9.6,
+          -8.6,
           25.4062
         ],
         [
-          -9.6,
+          -8.6,
           25.1875
         ],
         [
-          -9.6,
+          -8.6,
           24.9688
         ],
         [
-          -9.6,
+          -8.6,
           24.75
         ],
         [
-          -9.6,
+          -8.6,
           24.5312
         ],
         [
-          -9.6,
+          -8.6,
           24.3125
         ],
         [
-          -9.6,
+          -8.6,
           24.0938
         ],
         [
-          -9.6,
+          -8.6,
           23.875
         ],
         [
-          -9.6,
+          -8.6,
           23.6562
         ],
         [
-          -9.6,
+          -8.6,
           23.4375
         ],
         [
-          -9.6,
+          -8.6,
           23.2188
         ],
         [
-          -9.6,
+          -8.6,
           23
         ]
       ],
@@ -3253,145 +3307,145 @@
       "id": "AIRLOCK_A_stbd",
       "z0": 19,
       "z1": 23,
-      "y0": 8,
-      "y1": 9.6,
+      "y0": 7,
+      "y1": 8.6,
       "up0": 4.4,
       "up1": 7.6000000000000005,
       "planRing": [
         [
-          9.6,
+          8.6,
           19
         ],
         [
-          9.6,
+          8.6,
           19.25
         ],
         [
-          9.6,
+          8.6,
           19.5
         ],
         [
-          9.6,
+          8.6,
           19.75
         ],
         [
-          9.6,
+          8.6,
           20
         ],
         [
-          9.6,
+          8.6,
           20.25
         ],
         [
-          9.6,
+          8.6,
           20.5
         ],
         [
-          9.6,
+          8.6,
           20.75
         ],
         [
-          9.6,
+          8.6,
           21
         ],
         [
-          9.6,
+          8.6,
           21.25
         ],
         [
-          9.6,
+          8.6,
           21.5
         ],
         [
-          9.6,
+          8.6,
           21.75
         ],
         [
-          9.6,
+          8.6,
           22
         ],
         [
-          9.6,
+          8.6,
           22.25
         ],
         [
-          9.6,
+          8.6,
           22.5
         ],
         [
-          9.6,
+          8.6,
           22.75
         ],
         [
-          9.6,
+          8.6,
           23
         ],
         [
-          8,
+          7,
           23
         ],
         [
-          8,
+          7,
           22.75
         ],
         [
-          8,
+          7,
           22.5
         ],
         [
-          8,
+          7,
           22.25
         ],
         [
-          8,
+          7,
           22
         ],
         [
-          8,
+          7,
           21.75
         ],
         [
-          8,
+          7,
           21.5
         ],
         [
-          8,
+          7,
           21.25
         ],
         [
-          8,
+          7,
           21
         ],
         [
-          8,
+          7,
           20.75
         ],
         [
-          8,
+          7,
           20.5
         ],
         [
-          8,
+          7,
           20.25
         ],
         [
-          8,
+          7,
           20
         ],
         [
-          8,
+          7,
           19.75
         ],
         [
-          8,
+          7,
           19.5
         ],
         [
-          8,
+          7,
           19.25
         ],
         [
-          8,
+          7,
           19
         ]
       ],
@@ -3401,145 +3455,145 @@
       "id": "AIRLOCK_B_stbd",
       "z0": 23,
       "z1": 26.5,
-      "y0": 8,
-      "y1": 9.6,
+      "y0": 7,
+      "y1": 8.6,
       "up0": 4.4,
       "up1": 7.6000000000000005,
       "planRing": [
         [
-          9.6,
+          8.6,
           23
         ],
         [
-          9.6,
+          8.6,
           23.2188
         ],
         [
-          9.6,
+          8.6,
           23.4375
         ],
         [
-          9.6,
+          8.6,
           23.6562
         ],
         [
-          9.6,
+          8.6,
           23.875
         ],
         [
-          9.6,
+          8.6,
           24.0938
         ],
         [
-          9.6,
+          8.6,
           24.3125
         ],
         [
-          9.6,
+          8.6,
           24.5312
         ],
         [
-          9.6,
+          8.6,
           24.75
         ],
         [
-          9.6,
+          8.6,
           24.9688
         ],
         [
-          9.6,
+          8.6,
           25.1875
         ],
         [
-          9.6,
+          8.6,
           25.4062
         ],
         [
-          9.6,
+          8.6,
           25.625
         ],
         [
-          9.6,
+          8.6,
           25.8438
         ],
         [
-          9.6,
+          8.6,
           26.0625
         ],
         [
-          9.6,
+          8.6,
           26.2812
         ],
         [
-          9.6,
+          8.6,
           26.5
         ],
         [
-          8,
+          7,
           26.5
         ],
         [
-          8,
+          7,
           26.2812
         ],
         [
-          8,
+          7,
           26.0625
         ],
         [
-          8,
+          7,
           25.8438
         ],
         [
-          8,
+          7,
           25.625
         ],
         [
-          8,
+          7,
           25.4062
         ],
         [
-          8,
+          7,
           25.1875
         ],
         [
-          8,
+          7,
           24.9688
         ],
         [
-          8,
+          7,
           24.75
         ],
         [
-          8,
+          7,
           24.5312
         ],
         [
-          8,
+          7,
           24.3125
         ],
         [
-          8,
+          7,
           24.0938
         ],
         [
-          8,
+          7,
           23.875
         ],
         [
-          8,
+          7,
           23.6562
         ],
         [
-          8,
+          7,
           23.4375
         ],
         [
-          8,
+          7,
           23.2188
         ],
         [
-          8,
+          7,
           23
         ]
       ],
@@ -3552,7 +3606,7 @@
       "deck": 0,
       "clearW": 1,
       "clearH": 2.1,
-      "y": -8,
+      "y": -7,
       "z": 21,
       "up": 6,
       "normal": "-Y",
@@ -3565,7 +3619,7 @@
       "deck": 0,
       "clearW": 1,
       "clearH": 2.1,
-      "y": -8.8,
+      "y": -7.8,
       "z": 23,
       "up": 6,
       "normal": "\u002BZaft",
@@ -3578,7 +3632,7 @@
       "deck": 0,
       "clearW": 1,
       "clearH": 2.1,
-      "y": -8.8,
+      "y": -7.8,
       "z": 26.5,
       "up": 6,
       "normal": "\u002BZaft",
@@ -3591,7 +3645,7 @@
       "deck": 0,
       "clearW": 1,
       "clearH": 2.1,
-      "y": 8,
+      "y": 7,
       "z": 21,
       "up": 6,
       "normal": "\u002BY",
@@ -3604,7 +3658,7 @@
       "deck": 0,
       "clearW": 1,
       "clearH": 2.1,
-      "y": 8.8,
+      "y": 7.8,
       "z": 23,
       "up": 6,
       "normal": "\u002BZaft",
@@ -3617,13 +3671,26 @@
       "deck": 0,
       "clearW": 1,
       "clearH": 2.1,
-      "y": 8.8,
+      "y": 7.8,
       "z": 26.5,
       "up": 6,
       "normal": "\u002BZaft",
       "from": "AIRLOCK_B_stbd",
       "to": "SPACE",
       "faces": "outer vacuum stern"
+    },
+    {
+      "id": "PASS-BRIDGE-ACCESS-D0",
+      "deck": 0,
+      "clearW": 1.2,
+      "clearH": 2.1,
+      "y": 0,
+      "z": 13,
+      "up": 6,
+      "normal": "\u002BZaft",
+      "from": "BRIDGE",
+      "to": "ACCESS",
+      "faces": "aft into ACCESS"
     },
     {
       "id": "INF-P",
@@ -3704,6 +3771,58 @@
       "faces": "starboard"
     },
     {
+      "id": "ENG-P-DKP1",
+      "deck": 1,
+      "clearW": 2,
+      "clearH": 2.2,
+      "y": -5,
+      "z": 45.125,
+      "up": 9.1,
+      "normal": "-Y",
+      "from": "CORR_P",
+      "to": "ENG",
+      "faces": "port"
+    },
+    {
+      "id": "ENG-S-DKP1",
+      "deck": 1,
+      "clearW": 2,
+      "clearH": 2.2,
+      "y": 5,
+      "z": 45.125,
+      "up": 9.1,
+      "normal": "\u002BY",
+      "from": "CORR_S",
+      "to": "ENG",
+      "faces": "starboard"
+    },
+    {
+      "id": "UTILITY-P-DKM1",
+      "deck": -1,
+      "clearW": 1.2,
+      "clearH": 2.1,
+      "y": -4.925,
+      "z": 35.64,
+      "up": 1.55,
+      "normal": "-Y",
+      "from": "UTILITY_M1",
+      "to": "CORR_P",
+      "faces": "port maintenance access"
+    },
+    {
+      "id": "UTILITY-S-DKM1",
+      "deck": -1,
+      "clearW": 1.2,
+      "clearH": 2.1,
+      "y": 4.925,
+      "z": 35.64,
+      "up": 1.55,
+      "normal": "\u002BY",
+      "from": "UTILITY_M1",
+      "to": "CORR_S",
+      "faces": "starboard maintenance access"
+    },
+    {
       "id": "HOLD-P-DKM1",
       "deck": -1,
       "clearW": 2,
@@ -3780,6 +3899,45 @@
       "from": "CORR_S",
       "to": "HOLD",
       "faces": "aft into cargo"
+    },
+    {
+      "id": "LOUNGE-ACCESS-DP1",
+      "deck": 1,
+      "clearW": 1.2,
+      "clearH": 2.1,
+      "y": 0,
+      "z": 12.925,
+      "up": 9.05,
+      "normal": "\u002BZaft",
+      "from": "LOUNGE",
+      "to": "ACCESS",
+      "faces": "aft into ACCESS"
+    },
+    {
+      "id": "STORE-P-DKP1",
+      "deck": 1,
+      "clearW": 1.2,
+      "clearH": 2.1,
+      "y": -4.96,
+      "z": 35.64,
+      "up": 9.05,
+      "normal": "-Y",
+      "from": "STORE_P1",
+      "to": "CORR_P",
+      "faces": "port stores access"
+    },
+    {
+      "id": "STORE-S-DKP1",
+      "deck": 1,
+      "clearW": 1.2,
+      "clearH": 2.1,
+      "y": 4.96,
+      "z": 35.64,
+      "up": 9.05,
+      "normal": "\u002BY",
+      "from": "STORE_P1",
+      "to": "CORR_S",
+      "faces": "starboard stores access"
     },
     {
       "id": "CREW1-F",
@@ -3929,7 +4087,7 @@
       "deck": -1,
       "clearW": 2,
       "clearH": 2.15,
-      "y": -6.5,
+      "y": -6,
       "z": 23,
       "up": 2.1,
       "normal": "\u002BZaft",
@@ -3942,7 +4100,7 @@
       "deck": -1,
       "clearW": 2,
       "clearH": 2.15,
-      "y": 6.5,
+      "y": 6,
       "z": 23,
       "up": 2.1,
       "normal": "\u002BZaft",
@@ -3968,7 +4126,7 @@
       "deck": 0,
       "clearW": 2,
       "clearH": 2.15,
-      "y": -6.5,
+      "y": -6,
       "z": 23,
       "up": 6,
       "normal": "\u002BZaft",
@@ -3981,7 +4139,7 @@
       "deck": 0,
       "clearW": 2,
       "clearH": 2.15,
-      "y": 6.5,
+      "y": 6,
       "z": 23,
       "up": 6,
       "normal": "\u002BZaft",
@@ -4007,7 +4165,7 @@
       "deck": 1,
       "clearW": 2,
       "clearH": 2.15,
-      "y": -6.5,
+      "y": -6,
       "z": 23,
       "up": 9.6,
       "normal": "\u002BZaft",
@@ -4020,7 +4178,7 @@
       "deck": 1,
       "clearW": 2,
       "clearH": 2.15,
-      "y": 6.5,
+      "y": 6,
       "z": 23,
       "up": 9.6,
       "normal": "\u002BZaft",
@@ -4032,7 +4190,7 @@
   "corridorCenterlines": [
     {
       "id": "CORR_P_CL",
-      "y": -6.5,
+      "y": -6,
       "z0": 23,
       "z1": 49.25,
       "decks": [
@@ -4043,7 +4201,7 @@
     },
     {
       "id": "CORR_S_CL",
-      "y": 6.5,
+      "y": 6,
       "z0": 23,
       "z1": 49.25,
       "decks": [
@@ -4054,8 +4212,8 @@
     },
     {
       "id": "CROSS_CL",
-      "y0": -8,
-      "y1": 8,
+      "y0": -7,
+      "y1": 7,
       "z": 21,
       "decks": [
         -1,
@@ -4382,7 +4540,7 @@
     "airlockBlisters": [
       {
         "id": "ext-airlock-blister-port",
-        "y": -8.8,
+        "y": -7.8,
         "up": 6,
         "zFromStem": 26.5,
         "halfY": 0.8,
@@ -4391,7 +4549,7 @@
       },
       {
         "id": "ext-airlock-blister-stbd",
-        "y": 8.8,
+        "y": 7.8,
         "up": 6,
         "zFromStem": 26.5,
         "halfY": 0.8,
@@ -4401,6 +4559,7 @@
     ],
     "c40": {
       "fore": 55.808,
+      "depth": 1,
       "cols": 5,
       "tiers": 3,
       "L": 12.192,
@@ -4408,6 +4567,393 @@
       "H": 2.591,
       "cell": 0.2
     }
+  },
+  "designBasis": {
+    "maturity": "fictional functional baseline",
+    "vehicleRole": "crewed orbital tramp freighter",
+    "operatingEnvironment": "vacuum; microgravity; crewed pressure vessel",
+    "nominalCrew": 5,
+    "maxPersons": 10,
+    "missionDays": 30,
+    "cabinPressureKPa": 101.3,
+    "designDeltaPressureKPa": 101.3,
+    "designMaxAccelG": 0.25,
+    "continuousPowerKW": 250,
+    "peakPowerKW": 500,
+    "heatRejectionKW": 1200,
+    "dryMassT": 1450,
+    "propellantMassT": 360,
+    "cargoMassT": 120,
+    "designLifeYears": 15,
+    "loadCases": [
+      {
+        "id": "LC-PRESS",
+        "description": "full cabin differential across the primary pressure boundary",
+        "deltaPressureKPa": 101.3,
+        "axialAccelG": 0,
+        "thermalRejectKW": 0
+      },
+      {
+        "id": "LC-THRUST",
+        "description": "main-engine thrust carried through the aft thrust spine",
+        "deltaPressureKPa": 0,
+        "axialAccelG": 0.25,
+        "thermalRejectKW": 500
+      },
+      {
+        "id": "LC-DOCK",
+        "description": "forward docking collar reaction and pressure-seal case",
+        "deltaPressureKPa": 101.3,
+        "axialAccelG": 0.05,
+        "thermalRejectKW": 0
+      },
+      {
+        "id": "LC-HOT",
+        "description": "continuous power generation with radiator sizing margin",
+        "deltaPressureKPa": 0,
+        "axialAccelG": 0,
+        "thermalRejectKW": 1200
+      }
+    ],
+    "note": "Fictional design basis for internal consistency and rendering; not flight certification, class approval, or a licensed pressure-vessel calculation."
+  },
+  "systems": {
+    "propulsion": {
+      "main": {
+        "type": "LOX/LCH4 staged-combustion main engine",
+        "count": 2,
+        "thrustEachKN": 300,
+        "mountReference": "exterior.nacelles",
+        "thrustAxis": [
+          0,
+          0,
+          -1
+        ],
+        "radius": 1.35,
+        "length": 9
+      },
+      "rcs": {
+        "type": "nitrogen cold-gas attitude-control clusters",
+        "clusterCount": 4,
+        "thrustEachKN": 20,
+        "mounts": [
+          {
+            "id": "rcs-fore-port",
+            "side": "port",
+            "y": -10.8,
+            "up": 7.1,
+            "zFromStem": 32,
+            "halfY": 0.55,
+            "halfUp": 0.45,
+            "halfZ": 0.7
+          },
+          {
+            "id": "rcs-fore-stbd",
+            "side": "stbd",
+            "y": 10.8,
+            "up": 7.1,
+            "zFromStem": 32,
+            "halfY": 0.55,
+            "halfUp": 0.45,
+            "halfZ": 0.7
+          },
+          {
+            "id": "rcs-aft-port",
+            "side": "port",
+            "y": -10.8,
+            "up": 7.1,
+            "zFromStem": 53.5,
+            "halfY": 0.55,
+            "halfUp": 0.45,
+            "halfZ": 0.7
+          },
+          {
+            "id": "rcs-aft-stbd",
+            "side": "stbd",
+            "y": 10.8,
+            "up": 7.1,
+            "zFromStem": 53.5,
+            "halfY": 0.55,
+            "halfUp": 0.45,
+            "halfZ": 0.7
+          }
+        ]
+      },
+      "propellant": {
+        "fuel": "LCH4",
+        "oxidizer": "LOX",
+        "fuelMassT": 120,
+        "oxidizerMassT": 240,
+        "servicePressureKPa": 250,
+        "tankCount": 3
+      },
+      "servicePort": {
+        "id": "propellant-service-port",
+        "y": 9.5,
+        "up": 2.6,
+        "zFromStem": 7.5,
+        "halfY": 0.35,
+        "halfUp": 0.35,
+        "halfZ": 0.5,
+        "feedsCompartment": "FUEL"
+      }
+    },
+    "power": {
+      "primary": "closed-cycle fission reactor",
+      "reactorCount": 1,
+      "continuousKW": 250,
+      "peakKW": 500,
+      "busVoltageV": 1200,
+      "batteryReserveHours": 8,
+      "batteryCount": 2,
+      "distribution": "dual isolated DC buses with protected cross-tie"
+    },
+    "thermal": {
+      "loop": "dual pumped two-phase thermal loops",
+      "radiatorPanels": 2,
+      "rejectKW": 1200,
+      "panelMounts": [
+        {
+          "id": "radiator-port",
+          "y": -11.4,
+          "up": 8.3,
+          "zFromStem": 35.5,
+          "halfY": 0.08,
+          "halfUp": 1.6,
+          "halfZ": 4.2
+        },
+        {
+          "id": "radiator-stbd",
+          "y": 11.4,
+          "up": 8.3,
+          "zFromStem": 35.5,
+          "halfY": 0.08,
+          "halfUp": 1.6,
+          "halfZ": 4.2
+        }
+      ]
+    },
+    "lifeSupport": {
+      "crew": 5,
+      "maxPersons": 10,
+      "days": 30,
+      "atmosphereClass": "habitable",
+      "pressureKPa": 101.3,
+      "oxygenFraction": 0.21,
+      "co2LimitKPa": 0.5,
+      "waterRecoveryFraction": 0.85,
+      "redundancy": "N\u002B1 air revitalization and water-processing trains"
+    },
+    "avionics": {
+      "flightComputers": 3,
+      "navigationSensors": 2,
+      "commPaths": 2,
+      "bridgeStations": 4,
+      "safeMode": "independent flight computer, inertial navigation, and survival power"
+    },
+    "docking": {
+      "forwardPorts": 1,
+      "cargoTransfer": "aft cargo door",
+      "evaAirlocks": 2,
+      "collarClearDiameter": 2.0,
+      "collar": {
+        "id": "forward-docking-collar",
+        "y": 0,
+        "up": 6.2,
+        "zFromStem": 1.5,
+        "halfY": 2.1,
+        "halfUp": 1.8,
+        "halfZ": 0.3
+      }
+    },
+    "communications": {
+      "masts": [
+        {
+          "id": "comm-port",
+          "y": -3.2,
+          "up": 11.55,
+          "zFromStem": 7.5,
+          "halfY": 0.18,
+          "halfUp": 0.18,
+          "halfZ": 0.9
+        },
+        {
+          "id": "comm-stbd",
+          "y": 3.2,
+          "up": 11.55,
+          "zFromStem": 7.5,
+          "halfY": 0.18,
+          "halfUp": 0.18,
+          "halfZ": 0.9
+        }
+      ]
+    },
+    "navigation": {
+      "sensor": {
+        "id": "nav-bow-sensor",
+        "y": 0,
+        "up": 8.4,
+        "zFromStem": 2.4,
+        "halfY": 0.45,
+        "halfUp": 0.35,
+        "halfZ": 0.35
+      }
+    },
+    "maintenance": {
+      "workshopCompartment": "STORE_P1",
+      "sparesCompartment": "STORE_P1",
+      "evaLockerSpaces": [
+        "AIRLOCK_A_port",
+        "AIRLOCK_A_stbd"
+      ],
+      "isolation": "fuel, power, thermal, and pressure branches have local isolation valves and breakers"
+    },
+    "safety": {
+      "pressureZones": [
+        "habitable",
+        "technical",
+        "propellant-service",
+        "cargo-vacuum"
+      ],
+      "fireZones": [
+        "forward-hab",
+        "mid-hab",
+        "engineering",
+        "cargo"
+      ],
+      "emergencyEgress": "two independent EVA airlocks plus internal cross-ship hatches",
+      "relief": "dual pressure-relief trunks vented to space"
+    },
+    "note": "Subsystem records are authoritative fictional functional intent for this CAD baseline; geometry is deliberately simple installation geometry, not vendor hardware certification."
+  },
+  "boundaryIntegrity": {
+    "ratedClosures": [
+      {
+        "id": "DOCK-FWD",
+        "type": "docking-collar",
+        "from": "BRIDGE",
+        "to": "DOCKING-PARTNER",
+        "clearDiameterM": 2.0,
+        "pressureClass": "pressure-tight",
+        "normalState": "closed",
+        "isolation": "primary-collar-seal-plus-mated-vehicle-seal"
+      },
+      {
+        "id": "PROP-SERVICE-PORT",
+        "type": "propellant-service-coupler",
+        "from": "FUEL",
+        "to": "VACUUM",
+        "clearDiameterM": 0.7,
+        "pressureClass": "hazardous-fluid-isolated",
+        "normalState": "closed",
+        "isolation": "remote-double-block-and-bleed"
+      },
+      {
+        "id": "RADIATOR-PORT",
+        "type": "thermal-fluid-penetration",
+        "from": "UTILITY_M1",
+        "to": "VACUUM",
+        "clearDiameterM": 0.16,
+        "pressureClass": "pressure-hull-penetration",
+        "normalState": "open",
+        "isolation": "port-loop-isolation-valves"
+      },
+      {
+        "id": "RADIATOR-STBD",
+        "type": "thermal-fluid-penetration",
+        "from": "UTILITY_M1",
+        "to": "VACUUM",
+        "clearDiameterM": 0.16,
+        "pressureClass": "pressure-hull-penetration",
+        "normalState": "open",
+        "isolation": "starboard-loop-isolation-valves"
+      }
+    ],
+    "penetrations": [
+      {
+        "id": "PEN-FUEL-ENG",
+        "from": "FUEL",
+        "to": "ENG",
+        "system": "propulsion",
+        "subsystem": "propellant-trunk",
+        "boundaryClass": "hazardous-fluid",
+        "isolation": "remote-double-block-and-bleed"
+      },
+      {
+        "id": "PEN-ENG-UTILITY",
+        "from": "ENG",
+        "to": "UTILITY_M1",
+        "system": "power",
+        "subsystem": "dual-isolated-bus",
+        "boundaryClass": "fire-and-pressure",
+        "isolation": "dual-bus-isolation-and-protected-cross-tie"
+      },
+      {
+        "id": "PEN-UTILITY-RAD",
+        "from": "UTILITY_M1",
+        "to": "VACUUM",
+        "system": "thermal",
+        "subsystem": "dual-radiator-loops",
+        "boundaryClass": "pressure-hull-penetration",
+        "isolation": "independent-loop-isolation"
+      },
+      {
+        "id": "PEN-BRIDGE-DOCK",
+        "from": "BRIDGE",
+        "to": "DOCKING-PARTNER",
+        "system": "docking",
+        "subsystem": "forward-pressure-collar",
+        "boundaryClass": "pressure-hull-penetration",
+        "isolation": "collar-seal-and-mated-vehicle-seal"
+      }
+    ],
+    "note": "Every lock-defined service interface names its adjacent zone, closure state, pressure or hazard class, and isolation method; this is functional fiction, not pressure-vessel certification."
+  },
+  "operations": {
+    "flightModes": [
+      "docked",
+      "cruise",
+      "burn",
+      "safe"
+    ],
+    "missionProfiles": [
+      {
+        "id": "orbital-freighter",
+        "maxDays": 30,
+        "crew": 5,
+        "cargoMassT": 120,
+        "propellantMassT": 360
+      },
+      {
+        "id": "short-haul-ferry",
+        "maxDays": 10,
+        "crew": 10,
+        "cargoMassT": 60,
+        "propellantMassT": 180
+      }
+    ],
+    "turnaroundDays": 4,
+    "cargoHandling": {
+      "holdArrangement": "fixed one-deep five-abreast three-high C40 stack",
+      "transferBoundary": "aft cargo door and internal hatch pair",
+      "gantry": "lock-defined aft hold gantry"
+    },
+    "propellantHandling": {
+      "transferBoundary": "external propellant service port feeds FUEL service zone",
+      "crewAccess": "no routine crew entry required during transfer",
+      "drainPurge": "remote isolation, drain, and inert purge before maintenance"
+    },
+    "maintenance": {
+      "plannedIntervalDays": 180,
+      "turnaroundWork": "inspect pressure boundaries, service thermal loops, test safe-mode power, replenish consumables"
+    },
+    "abortModes": [
+      "safe-mode",
+      "free-drift",
+      "airlock-EVA"
+    ],
+    "watchStanding": "two-person bridge watch during burn; one-person engineering watch in cruise",
+    "note": "Operational fiction for scene continuity and CAD completeness; not an approved flight operations manual."
   },
   "stations": {
     "Z_BRIDGE_AFT": 13,
@@ -4443,6 +4989,136 @@
       "AFT"
     ]
   },
+  "bridgeFitout": {
+    "source": "calypso-bridge-rev-i.svg; calypso-bridge.step; calypso-bridge-plan.dxf; calypso-bridge.glb",
+    "note": "Reference spatial fitout only; not engineering certification. Local bridge axes: X starboard, Y forward, Z up. The existing Calypso compartment remains the hull/pressure authority.",
+    "clearWidth": 8.0,
+    "clearLength": 8.0,
+    "clearHeight": 2.7,
+    "videoWall": {
+      "zLow": 0.2,
+      "zHigh": 2.55,
+      "columns": 10,
+      "rows": 2,
+      "seam": 0.006,
+      "x0": -3.96,
+      "x1": 3.96,
+      "forwardBase": 3.18,
+      "forwardBulge": 2.56
+    },
+    "stationBanks": {
+      "countPerSide": 2,
+      "width": 2.4,
+      "depth": 0.8,
+      "stationDepth": 1.2,
+      "pivotX": 2.83,
+      "pivotForward": [
+        0.65,
+        1.85
+      ],
+      "travel": 0.3,
+      "chairYawDeg": 5.0,
+      "displayYawDeg": 10.0
+    },
+    "pilotConsole": {
+      "width": 1.6,
+      "depth": 0.85,
+      "top": 0.96,
+      "forward": 2.91,
+      "seatForward": 2.04,
+      "seatZ": 0.36,
+      "seatTravel": 0.4,
+      "reclineDeg": 25.0
+    },
+    "commandDais": {
+      "forward": -0.47,
+      "outerDiameter": 2.6,
+      "topDiameter": 1.8,
+      "height": 0.15,
+      "seatForward": -0.64,
+      "seatHeight": 0.52,
+      "seatReclineDeg": 10.0
+    },
+    "ownerLock": {
+      "forward": -2.15,
+      "width": 0.44,
+      "depth": 0.34
+    },
+    "jumpSeats": {
+      "athwart": 3.88,
+      "forward": [
+        -1.35,
+        -2.1
+      ]
+    },
+    "lockers": {
+      "forward": -3.75,
+      "height": 2.05,
+      "widths": [
+        0.72,
+        0.73,
+        0.79,
+        0.79,
+        0.79
+      ]
+    },
+    "wc": {
+      "athwart": -3.32,
+      "forward": -3.675,
+      "width": 0.8,
+      "depth": 0.65,
+      "height": 2.05
+    },
+    "aftHatch": {
+      "clearWidth": 1.2,
+      "clearHeight": 2.15
+    }
+  },
+  "livingFitout": {
+    "crewCabin": {
+      "berths": 1,
+      "berthWidth": 0.78,
+      "berthLength": 2.05,
+      "berthDeckUp": 0.55,
+      "lockerWidth": 0.42,
+      "lockerDepth": 0.44,
+      "deskWidth": 0.60,
+      "deskDepth": 0.42,
+      "doorClear": 1.10
+    },
+    "passengerCabin": {
+      "berths": 1,
+      "berthWidth": 0.72,
+      "berthLength": 2.05,
+      "berthDeckUp": 0.55,
+      "lockerWidth": 0.42,
+      "lockerDepth": 0.44,
+      "deskWidth": 0.60,
+      "deskDepth": 0.42,
+      "doorClear": 1.10
+    },
+    "galley": {
+      "counterDepth": 0.64,
+      "counterHeight": 0.92,
+      "applianceDepth": 0.56,
+      "aisleClear": 1.10,
+      "tableWidth": 1.20,
+      "tableDepth": 0.70
+    },
+    "lounge": {
+      "tableWidth": 1.40,
+      "tableDepth": 0.80,
+      "seatDepth": 0.72,
+      "seatHeight": 0.45
+    },
+    "infirmary": {
+      "bedWidth": 0.90,
+      "bedLength": 2.10,
+      "bedHeight": 0.55,
+      "aisleClear": 0.85
+    },
+    "note": "Habitability arrangement: one assigned berth per crew/passenger cabin for the 5 crew \u002B 5 person maximum, with fold-down work, personal storage, restraint points, galley service line, shared lounge seating, and a restrained medical bay. Sanitary pod and wet-wall schedule remain a separate compartment revision."
+  },
   "outfit": [
     {
       "compartment": "BRIDGE",
@@ -4453,16 +5129,6 @@
       "sx": 2.2,
       "sy": 0.7,
       "sz": 0.45
-    },
-    {
-      "compartment": "CREW_1",
-      "role": "berth",
-      "dx": 0,
-      "dy": 0.45,
-      "dz": 0,
-      "sx": 0.8,
-      "sy": 0.35,
-      "sz": 2.0
     },
     {
       "compartment": "GALLEY",
@@ -4533,16 +5199,6 @@
       "sx": 0.9,
       "sy": 1.8,
       "sz": 0.08
-    },
-    {
-      "compartment": "PAX_1",
-      "role": "berth",
-      "dx": 0,
-      "dy": 0.45,
-      "dz": 0,
-      "sx": 0.8,
-      "sy": 0.35,
-      "sz": 2.0
     }
   ],
   "note": "Rev H: contiguous ACCESS/CROSS/CORR passageway; airlocks outboard CROSS parallel CORR, D1/D2/D3 to stern vacuum."

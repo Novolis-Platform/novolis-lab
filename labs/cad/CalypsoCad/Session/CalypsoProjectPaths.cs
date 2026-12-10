@@ -18,6 +18,9 @@ internal static class CalypsoProjectPaths
     /// <summary>Two-bay structural proof diagnostics + validation report.</summary>
     public static string StructuralBayDirectory => Path.Combine(RendersDirectory, "structural-bay");
 
+    /// <summary>Lock-derived cargo dimension studies used for the next GA decision.</summary>
+    public static string DimensionStudyDirectory => Path.Combine(RendersDirectory, "dimension-study");
+
     /// <summary>Whole-ship deck footprint diagnostics + geometric validation report.</summary>
     public static string DeckGeometryDirectory => Path.Combine(RendersDirectory, "deck-geometry");
 
@@ -26,6 +29,9 @@ internal static class CalypsoProjectPaths
 
     /// <summary>Interchange meshes (OBJ / STL / FBX / GLB) from the ship CAD.</summary>
     public static string MeshesDirectory => Path.Combine(RendersDirectory, "meshes");
+
+    /// <summary>Reference-only compartment layouts, separate from walkthrough renders.</summary>
+    public static string MapsDirectory => Path.Combine(ProjectRoot, "docs", "maps");
 
     /// <summary>DNV/ISO-style numbered blueprint package (structure + volumes + BOM).</summary>
     public static string BlueprintsPackageDirectory => Path.Combine(ProjectRoot, "docs", "blueprints");

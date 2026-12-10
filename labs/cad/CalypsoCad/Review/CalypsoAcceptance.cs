@@ -21,8 +21,144 @@ internal static class CalypsoAcceptance
         var checks = new List<Check>();
         void Add(string name, bool ok, string detail = "") => checks.Add(new Check(name, ok, detail));
 
+        var authority = CalypsoLockGenerator.ReadAuthority();
         var loa = ShipDocumentMetrics.GetLoaMeters(doc);
-        Add("LOA 69", Math.Abs(loa - 69f) < 0.01f, $"got {loa}");
+        var beam = ShipDocumentMetrics.GetBeamMeters(doc);
+        var oah = ShipDocumentMetrics.GetHeightMeters(doc);
+        static bool HasString(CadEntity entity, string key, string expected)
+        {
+            return entity.Properties is not null
+                   && entity.Properties.TryGetValue(key, out var value)
+                   && value.ValueKind == System.Text.Json.JsonValueKind.String
+                   && string.Equals(value.GetString(), expected, StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool HasBool(CadEntity entity, string key, bool expected)
+        {
+            return entity.Properties is not null
+                   && entity.Properties.TryGetValue(key, out var value)
+                   && value.ValueKind == (expected
+                       ? System.Text.Json.JsonValueKind.True
+                       : System.Text.Json.JsonValueKind.False);
+        }
+
+        var functional = CalypsoLockGenerator.ReadFunctionalSystems();
+        var boundaryIntegrity = CalypsoLockGenerator.ReadBoundaryIntegrity();
+        Add("functional lock design basis", functional.Valid, functional.Detail);
+        Add("boundary integrity lock records", boundaryIntegrity.Valid, boundaryIntegrity.Detail);
+        Add(
+            "functional pressure/thrust basis",
+            functional.DesignDeltaPressureKPa >= functional.CabinPressureKPa
+            && functional.MainEngineCount >= 2
+            && functional.RcsClusterCount >= 4,
+            $"ΔP={functional.DesignDeltaPressureKPa:0.###} kPa engines={functional.MainEngineCount} RCS={functional.RcsClusterCount}");
+        Add(
+            "functional power/thermal margin",
+            functional.PeakPowerKW >= functional.ContinuousPowerKW
+            && functional.HeatRejectionKW >= functional.ContinuousPowerKW,
+            $"power={functional.ContinuousPowerKW:0.#}/{functional.PeakPowerKW:0.#} kW heat={functional.HeatRejectionKW:0.#} kW");
+
+        var functionalSystems = doc.Entities
+            .Where(e => HasString(e, "role", "system") && HasBool(e, "functional", true))
+            .ToList();
+        var mainEngines = functionalSystems
+            .Where(e => e.Name?.StartsWith("sys-main-engine-", StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+        var rcs = functionalSystems
+            .Where(e => e.Name?.StartsWith("sys-rcs-", StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+        var radiators = functionalSystems
+            .Where(e => e.Name?.StartsWith("sys-radiator-", StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+        var internalSystems = functionalSystems.Where(e => !HasBool(e, "exterior", true)).ToList();
+        Add("main-engine geometry", mainEngines.Count == functional.MainEngineCount
+            && mainEngines.All(e => HasString(e, "system", "propulsion")), $"engines={mainEngines.Count}");
+        Add("RCS cluster geometry", rcs.Count == functional.RcsClusterCount
+            && rcs.All(e => HasString(e, "system", "propulsion")), $"clusters={rcs.Count}");
+        Add("thermal radiator geometry", radiators.Count == functional.RadiatorPanelCount
+            && radiators.All(e => HasString(e, "system", "thermal")), $"panels={radiators.Count}");
+        Add("internal equipment installation packages", internalSystems.Count >= 20,
+            $"internalSystemBoxes={internalSystems.Count}");
+        Add("functional system fabrication ids", functionalSystems.Count > 0
+            && functionalSystems.All(e => e.Properties is not null
+                && e.Properties.TryGetValue("fabPartId", out var id)
+                && id.ValueKind == System.Text.Json.JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(id.GetString())),
+            $"systems={functionalSystems.Count}");
+        Add("forward docking collar geometry",
+            functionalSystems.Any(e => string.Equals(e.Name, "sys-docking-collar-forward", StringComparison.OrdinalIgnoreCase)
+                                       && HasString(e, "system", "docking")));
+        Add("remote propellant service boundary",
+            functionalSystems.Any(e => HasString(e, "system", "propulsion")
+                                       && HasString(e, "subsystem", "propellant-service")
+                                       && HasString(e, "feedsCompartment", "FUEL")
+                                       && HasBool(e, "exterior", true)
+                                       && HasString(e, "boundaryInterfaceId", "PROP-SERVICE-PORT")));
+        var requiredBoundaryInterfaces = new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD" };
+        Add("rated boundary geometry traceability",
+            requiredBoundaryInterfaces.All(id => functionalSystems.Any(e => HasString(e, "boundaryInterfaceId", id))),
+            $"interfaces={string.Join(",", boundaryIntegrity.ClosureIds)}");
+        Add("boundary integrity metadata attached",
+            doc.Properties is not null
+            && doc.Properties.TryGetValue("boundaryIntegrity", out var boundaryMetadata)
+            && boundaryMetadata.ValueKind == System.Text.Json.JsonValueKind.Object);
+        Add("communications and navigation geometry",
+            functionalSystems.Count(e => e.Name?.StartsWith("sys-comm-", StringComparison.OrdinalIgnoreCase) == true) >= 2
+            && functionalSystems.Any(e => e.Name?.StartsWith("sys-nav-", StringComparison.OrdinalIgnoreCase) == true));
+        Add("operational profile attached",
+            doc.Properties is not null
+            && doc.Properties.TryGetValue("operations", out var operations)
+            && operations.ValueKind == System.Text.Json.JsonValueKind.Object);
+        var propulsionExternal = mainEngines.Concat(rcs).Concat(radiators).ToList();
+        var propulsionOutsideHull = propulsionExternal.Count > 0
+            && propulsionExternal.All(e => e.Points is { Count: >= 2 } p
+                && !CalypsoLockGenerator.InsideHullPublic(
+                    p[0][0], p[0][1], loa * 0.5f - p[0][2], 0f));
+        Add("external propulsion/thermal hardware outside OML", propulsionOutsideHull,
+            $"outside={propulsionExternal.Count(e => e.Points is { Count: >= 2 } p && !CalypsoLockGenerator.InsideHullPublic(p[0][0], p[0][1], loa * 0.5f - p[0][2], 0f))}/{propulsionExternal.Count}");
+
+        var spacesById = ShipCad.Spaces(doc).ToDictionary(e => e.Id, e => e.Name ?? e.Id.ToString());
+        var volumes = ShipCad.PressureVolumes(doc).ToList();
+        var habVolume = volumes.FirstOrDefault(v => string.Equals(v.Name, "Habitable", StringComparison.OrdinalIgnoreCase));
+        var technicalVolume = volumes.FirstOrDefault(v => string.Equals(v.Name, "Technical", StringComparison.OrdinalIgnoreCase));
+        var propellantVolume = volumes.FirstOrDefault(v => string.Equals(v.Name, "Propellant service", StringComparison.OrdinalIgnoreCase));
+        var holdVolume = volumes.FirstOrDefault(v => string.Equals(v.Name, "Hold", StringComparison.OrdinalIgnoreCase));
+        static HashSet<Guid> Members(Novolis.Ship.Primitives.PressureVolumeInfo? volume) =>
+            volume is null ? [] : volume.MemberSpaceIds.ToHashSet();
+        var habMembers = Members(habVolume);
+        var technicalMembers = Members(technicalVolume);
+        var propellantMembers = Members(propellantVolume);
+        var holdMembers = Members(holdVolume);
+        string[] Names(IEnumerable<Guid> ids) => ids
+            .Select(id => spacesById.TryGetValue(id, out var name) ? name : id.ToString())
+            .ToArray();
+        Add("pressure volumes include habitable/technical/propellant/cargo",
+            habVolume is not null && technicalVolume is not null && propellantVolume is not null && holdVolume is not null,
+            string.Join(", ", volumes.Select(v => v.Name)));
+        Add("habitable volume excludes technical and propellant spaces",
+            !habMembers.Any(id => spacesById.TryGetValue(id, out var name)
+                                  && (string.Equals(name, "FUEL", StringComparison.OrdinalIgnoreCase)
+                                      || string.Equals(name, "ENG", StringComparison.OrdinalIgnoreCase)
+                                      || string.Equals(name, "UTILITY_M1", StringComparison.OrdinalIgnoreCase))),
+            string.Join(", ", Names(habMembers)));
+        Add("technical volume contains ENG and UTILITY_M1",
+            technicalMembers.Any(id => spacesById.TryGetValue(id, out var name) && string.Equals(name, "ENG", StringComparison.OrdinalIgnoreCase))
+            && technicalMembers.Any(id => spacesById.TryGetValue(id, out var name) && string.Equals(name, "UTILITY_M1", StringComparison.OrdinalIgnoreCase)),
+            string.Join(", ", Names(technicalMembers)));
+        Add("propellant service volume contains FUEL",
+            propellantMembers.Any(id => spacesById.TryGetValue(id, out var name) && string.Equals(name, "FUEL", StringComparison.OrdinalIgnoreCase)),
+            string.Join(", ", Names(propellantMembers)));
+        Add("pressure-zone membership is disjoint",
+            habMembers.Intersect(technicalMembers).Count() == 0
+            && habMembers.Intersect(propellantMembers).Count() == 0
+            && technicalMembers.Intersect(propellantMembers).Count() == 0
+            && holdMembers.Intersect(habMembers.Concat(technicalMembers).Concat(propellantMembers)).Count() == 0);
+        Add(
+            $"envelope matches lock Rev {authority.Revision}",
+            Math.Abs(loa - authority.Loa) < 0.01f
+            && Math.Abs(beam - authority.Beam) < 0.01f
+            && Math.Abs(oah - authority.Oah) < 0.01f,
+            $"got {loa:0.###}×{beam:0.###}×{oah:0.###}, expected {authority.Loa:0.###}×{authority.Beam:0.###}×{authority.Oah:0.###}");
 
         var hull = doc.Entities.FirstOrDefault(e =>
             string.Equals(e.Name, "ext-oml-hull", StringComparison.OrdinalIgnoreCase));
@@ -92,7 +228,7 @@ internal static class CalypsoAcceptance
         {
             var xs = pts.Select(p => p[0]).ToList();
             var clear = xs.Max() - xs.Min();
-            Add("CORR_P clear ≥ 3 m (DK-001)", clear >= 2.95f, $"got {clear:0.###}");
+            Add("CORR_P clear ≈ 2 m (DK-001)", clear is >= 1.95f and <= 2.05f, $"got {clear:0.###}");
         }
         else
         {
@@ -293,9 +429,29 @@ internal static class CalypsoAcceptance
             "bridge pilot consoles",
             doc.Entities.Any(e => string.Equals(e.Name, "outfit-BRIDGE-pilot-port", StringComparison.OrdinalIgnoreCase))
             && doc.Entities.Any(e => string.Equals(e.Name, "outfit-BRIDGE-pilot-stbd", StringComparison.OrdinalIgnoreCase)));
+        var bridgeVideoPanels = doc.Entities.Count(e =>
+            e.Name?.StartsWith("outfit-BRIDGE-video-panel-", StringComparison.OrdinalIgnoreCase) == true);
+        Add("bridge video wall (10×2)", bridgeVideoPanels == 20, $"panels={bridgeVideoPanels}");
+        var bridgeBankIds = new[]
+        {
+            "outfit-BRIDGE-bank-port-1",
+            "outfit-BRIDGE-bank-port-2",
+            "outfit-BRIDGE-bank-stbd-1",
+            "outfit-BRIDGE-bank-stbd-2",
+        };
+        var bridgeBanks = bridgeBankIds.Count(id => doc.Entities.Any(e =>
+            string.Equals(e.Name, id, StringComparison.OrdinalIgnoreCase)));
+        Add("bridge station banks (2×2)", bridgeBanks == 4, $"banks={bridgeBanks}");
         var bridgeSeats = doc.Entities.Count(e =>
-            e.Name?.StartsWith("outfit-BRIDGE-seat-", StringComparison.OrdinalIgnoreCase) == true);
-        Add("bridge watch seats (8)", bridgeSeats >= 8, $"seats={bridgeSeats}");
+            e.Name?.StartsWith("outfit-BRIDGE-bank-", StringComparison.OrdinalIgnoreCase) == true
+            && e.Name.EndsWith("-seat", StringComparison.OrdinalIgnoreCase));
+        Add("bridge station seats (4)", bridgeSeats == 4, $"seats={bridgeSeats}");
+        var bridgeJumpSeats = doc.Entities.Count(e =>
+            e.Name?.StartsWith("outfit-BRIDGE-jumpseat-", StringComparison.OrdinalIgnoreCase) == true);
+        Add("bridge jump seats (4)", bridgeJumpSeats == 4, $"jumpSeats={bridgeJumpSeats}");
+        Add(
+            "bridge owner lock cover",
+            doc.Entities.Any(e => string.Equals(e.Name, "outfit-BRIDGE-owner-lock-cover", StringComparison.OrdinalIgnoreCase)));
         Add("bridge pilot forward of captain", CalypsoBridgeChecks.PilotsForwardOfCaptain(doc, loa));
         var bay = CalypsoDrafting.DefaultFrameBayM;
         if (doc.Properties is not null
@@ -365,15 +521,17 @@ internal static class CalypsoAcceptance
             e.Name is not null
             && e.Name.Contains("-web-solid-", StringComparison.OrdinalIgnoreCase)
             && FrameStationZ(e.Name) is float hz
-            && hz > 49.3f
-            && hz < 67.5f);
+            && hz > authority.HoldFore + 0.05f
+            && hz < authority.HoldAft - 1.5f);
         Add("no wall-like webs across HOLD cargo void", holdCrossWebs == 0, $"holdWebSolids={holdCrossWebs}");
         var holdPerimeter = doc.Entities.Count(e =>
         {
             var n = e.Name ?? "";
             if (!n.StartsWith("frame-", StringComparison.OrdinalIgnoreCase))
                 return false;
-            if (FrameStationZ(n) is not float hz || hz <= 49.3f || hz >= 67.5f)
+            if (FrameStationZ(n) is not float hz
+                || hz <= authority.HoldFore + 0.05f
+                || hz >= authority.HoldAft - 1.5f)
                 return false;
             return n.Contains("-ring-", StringComparison.OrdinalIgnoreCase)
                    || n.Contains("-holdfloor", StringComparison.OrdinalIgnoreCase);
@@ -387,7 +545,34 @@ internal static class CalypsoAcceptance
             doc.Entities.Any(e => string.Equals(e.Name, "outfit-HOLD-gantry", StringComparison.OrdinalIgnoreCase)));
         var c40Count = doc.Entities.Count(e =>
             e.Name?.StartsWith("C40-c", StringComparison.OrdinalIgnoreCase) == true);
-        Add("HOLD C40 stack 5×3 (15)", c40Count == 15, $"c40={c40Count}");
+        var c40Entities = doc.Entities
+            .Where(e => e.Name?.StartsWith("C40-c", StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+        var c40LongitudinalStations = c40Entities
+            .Where(e => e.Points is { Count: > 0 } && e.Points[0].Length >= 3)
+            .Select(e => MathF.Round(e.Points![0][2], 3))
+            .Distinct()
+            .Count();
+        var c40AthwartPositions = c40Entities
+            .Where(e => e.Points is { Count: > 0 } && e.Points[0].Length >= 3)
+            .Select(e => MathF.Round(e.Points![0][0], 3))
+            .Distinct()
+            .Count();
+        var c40VerticalPositions = c40Entities
+            .Where(e => e.Points is { Count: > 0 } && e.Points[0].Length >= 3)
+            .Select(e => MathF.Round(e.Points![0][1], 3))
+            .Distinct()
+            .Count();
+        var c40LayoutMatches = authority.C40Columns == 5
+                               && authority.C40Tiers == 3
+                               && c40Count == authority.BaselineC40Count
+                               && c40LongitudinalStations == 1
+                               && c40AthwartPositions == authority.C40Columns
+                               && c40VerticalPositions == authority.C40Tiers;
+        Add(
+            $"HOLD C40 arrangement 1 deep × {authority.C40Columns} abreast × {authority.C40Tiers} high ({authority.BaselineC40Count})",
+            c40LayoutMatches,
+            $"c40={c40Count}; longitudinal={c40LongitudinalStations}; abreast={c40AthwartPositions}; high={c40VerticalPositions}");
         Add(
             "airlock leaves both sides",
             doc.Entities.Any(e => string.Equals(e.Name, "outfit-AIRLOCK_A_port-leaf", StringComparison.OrdinalIgnoreCase))
@@ -479,10 +664,11 @@ internal static class CalypsoAcceptance
         var deckBeamEntities = doc.Entities
             .Where(e => e.Name?.Contains("-deckbeam-", StringComparison.OrdinalIgnoreCase) == true)
             .ToList();
-        // One full-athwart member per deck (no passage chopping). Midbody frames only.
+        // One full-athwart member per deck at midbody. A real aft cargo-door portal
+        // may replace a member with coaming-supported side segments.
         var deckBeams = deckBeamEntities.Count;
         var narrowBeams = deckBeamEntities.Count(e => e.Thickness < 10f);
-        Add("transverse deck beams at frames", deckBeams >= 12, $"deckBeams={deckBeams}");
+        Add("transverse deck beams at frames", deckBeams >= 11, $"deckBeams={deckBeams}");
         Add(
             "deck beams full athwart width",
             deckBeams > 0 && narrowBeams == 0,
@@ -528,7 +714,7 @@ internal static class CalypsoAcceptance
                 || sz.ValueKind != System.Text.Json.JsonValueKind.Number)
                 return false;
             var z = (float)sz.GetDouble();
-            return z > 49.5f && z < 67.5f;
+            return z > authority.HoldFore + 0.25f && z < authority.HoldAft - 1.5f;
         });
         Add("HOLD stem longitudinal girders", holdGirders > 0, $"holdGirders={holdGirders}");
 
@@ -621,6 +807,9 @@ internal static class CalypsoAcceptance
             "partition posts clear of passage envelopes",
             attach.PassageViolations == 0,
             $"passageHits={attach.PassageViolations}");
+
+        foreach (var interior in CalypsoInteriorGeometryChecks.Evaluate(doc))
+            Add($"interior geometry · {interior.Name}", interior.Ok, interior.Detail);
 
         foreach (var (name, ok, detail) in Visibility.HierarchyVisibilityAcceptance.Run())
             Add($"hierarchy visibility · {name}", ok, detail);

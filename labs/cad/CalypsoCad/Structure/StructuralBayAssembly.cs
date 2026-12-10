@@ -29,6 +29,7 @@ internal static class StructuralBayAssembly
     {
         var entities = new List<CadEntity>();
         var joints = new List<StructuralJoint>();
+        var authority = CalypsoLockGenerator.ReadAuthority();
         var halfDepth = web * 0.5f;
         var stations = new[]
         {
@@ -151,6 +152,7 @@ internal static class StructuralBayAssembly
         float tPlate)
     {
         var hull = HullGeometry.RequireActive();
+        var authority = CalypsoLockGenerator.ReadAuthority();
         var paths = HullKnucklePath.Build(
             hull,
             CalypsoShipbuildingFrames.PlatingJoinInset,
@@ -158,7 +160,7 @@ internal static class StructuralBayAssembly
         var ctx = new ShipGeometryContext
         {
             Ship = CadDocumentAdapter.Active.Ship
-                   ?? new ShipDefinition("CALYPSO", loa, 20.8f, 12.4f, [deckUp - 3.9f, deckUp, deckUp + 3.6f],
+                   ?? new ShipDefinition("CALYPSO", loa, authority.Beam, authority.Oah, CalypsoLockGenerator.ReadDeckElevations(),
                        new Dictionary<string, float>()),
             Hull = hull,
             Registry = CadDocumentAdapter.Active,
@@ -167,7 +169,7 @@ internal static class StructuralBayAssembly
             Web = web,
             TBh = web,
             TPlate = tPlate,
-            DeckUps = [deckUp - 3.9f, deckUp, deckUp + 3.6f],
+            DeckUps = CalypsoLockGenerator.ReadDeckElevations(),
         };
         _ = HullKnuckleStringerGenerator.Generate(paths, loa, web, ctx, entities);
         foreach (var e in entities.Where(x =>

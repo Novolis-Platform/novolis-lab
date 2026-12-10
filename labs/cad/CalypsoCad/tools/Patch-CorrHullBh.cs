@@ -19,10 +19,10 @@ using System.Text.Json.Nodes;
 var lockPath = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json";
 var hullPath = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\manufacturer\CAL-HULL-CAD-001.json";
 
-const double CorrW = 3.0;
+const double CorrW = 2.0;
 const double CorrInner = 5.0;
-const double CorrOuter = 8.0;
-const double CrossZ0 = 19.5; // 3 m clear F–A centered in 19…23 BH band
+const double CorrOuter = 7.0;
+const double CrossZ0 = 19.5; // 2 m clear F–A centered in 19…23 BH band
 const double CrossZ1 = 22.5;
 const double NewBeam = 20.8; // +0.4 m each side past prior AIR_OUTER flush
 const double NewOah = 12.4;  // +0.2 m keel/crown room; decks stay absolute
@@ -44,7 +44,7 @@ circ["CORR_OUTER"] = CorrOuter;
 circ["ACCESS_W"] = CorrW; // same clear width as CORR_P/S
 circ["L_CROSS"] = 4; // station band Z_CROSS_FORE…AFT; clear F–A of CROSSING = CORR_W
 
-var accessHalf = CorrW * 0.5; // ±1.5
+var accessHalf = CorrW * 0.5; // ±1.0
 PatchRect(root, "ACCESS", -accessHalf, accessHalf, keepZ: true, z0: null, z1: null);
 PatchRect(root, "STAIRS_P", y1: -accessHalf, keepZ: true);
 PatchRect(root, "ELEV_S", y0: accessHalf, keepZ: true);

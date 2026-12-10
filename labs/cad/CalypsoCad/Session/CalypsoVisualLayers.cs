@@ -116,6 +116,12 @@ internal enum CalypsoVisualLayers
     PressureStructure = HullShell | Bulkheads | Openings,
     /// <summary>Stage 4 — full arrangement (alias of <see cref="DefaultOrbit"/>).</summary>
     CompleteArrangement = DefaultOrbit,
+    /// <summary>
+    /// Functional Explorer arrangement: structure, decks, partitions and
+    /// outfit with the opaque OML shell omitted so the internal ship can be
+    /// inspected directly in shaded mode.
+    /// </summary>
+    FunctionalArrangement = StructureNoHull | Partitions | Outfit | Cargo | SpaceFinish | Openings | Airlocks,
     /// <summary>Open HOLD read: ship steel + decks + containers.</summary>
     HoldCargo = Frames | Bulkheads | Longitudinals | DeckShipRead | Cargo | Openings,
     All = Ship | DeckScoped,

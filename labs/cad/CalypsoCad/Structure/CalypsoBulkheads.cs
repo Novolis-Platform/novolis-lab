@@ -24,23 +24,26 @@ internal static class CalypsoBulkheads
         IReadOnlyDictionary<string, float>? stations = null,
         float minSep = 0.55f)
     {
+        stations ??= CalypsoLockGenerator.ReadBulkheadStationMap();
         float Z(string key, float fallback) =>
-            stations is not null && stations.TryGetValue(key, out var v) ? v : fallback;
+            stations.TryGetValue(key, out var v)
+                ? v
+                : throw new InvalidOperationException($"Lock missing required bulkhead station {key}");
 
         // Red-plan heavy stations — separate from ordinary 4 m frame pitch.
         var faces = new List<Station>
         {
-            new("BOW-COLLISION", Z("Z_BRIDGE_AFT", 13f), 1.6f, PressureTight: true,
+            new("BOW-COLLISION", Z("Z_BRIDGE_AFT", 0f), 1.6f, PressureTight: true,
                 "Bow collision / BRIDGE aft — follows tapered IML at this station"),
-            new("CROSS-FORE", Z("Z_CROSS_FORE", 19f), 1.4f, PressureTight: true,
+            new("CROSS-FORE", Z("Z_CROSS_FORE", 0f), 1.4f, PressureTight: true,
                 "CROSS fore face — ACCESS/CROSS passageway openings"),
-            new("CROSS-AFT", Z("Z_CROSS_AFT", 23f), 1.4f, PressureTight: true,
+            new("CROSS-AFT", Z("Z_CROSS_AFT", 0f), 1.4f, PressureTight: true,
                 "CROSS aft face — CORR openings"),
-            new("CREW-AFT", Z("Z_CREW_AFT", 30.28f), 1.5f, PressureTight: true,
+            new("CREW-AFT", Z("Z_CREW_AFT", 0f), 1.5f, PressureTight: true,
                 "Crew cabin band aft diaphragm"),
-            new("ENG-FORE", Z("Z_ENG_FORE", 41f), 3.8f, PressureTight: true,
+            new("ENG-FORE", Z("Z_ENG_FORE", 0f), 3.8f, PressureTight: true,
                 "Engineering atrium fore — machinery pressure wall"),
-            new("ENG-AFT", Z("Z_ENG_AFT", 49.25f), 3.8f, PressureTight: true,
+            new("ENG-AFT", Z("Z_ENG_AFT", 0f), 3.8f, PressureTight: true,
                 "Engineering / HOLD interface — machinery pressure wall"),
         };
 

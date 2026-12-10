@@ -11,11 +11,11 @@ internal static class InternalsLockCorridorPatch
     /// <summary>Inner face of spine (center stack edge). Unchanged.</summary>
     public const double CorrInner = 5.0;
 
-    /// <summary>Clear width of each spine passageway (was 2.0).</summary>
-    public const double CorrW = 3.0;
+    /// <summary>Clear width of each spine passageway.</summary>
+    public const double CorrW = 2.0;
 
-    /// <summary>Outboard face — pushed toward shell (was 7.0).</summary>
-    public const double CorrOuter = CorrInner + CorrW; // 8.0
+    /// <summary>Outboard face — pushed toward shell.</summary>
+    public const double CorrOuter = CorrInner + CorrW; // 7.0
 
     public static void Apply(string lockJsonPath)
     {

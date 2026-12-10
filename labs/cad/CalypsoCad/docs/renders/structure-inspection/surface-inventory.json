@@ -1,5 +1,5 @@
 {
-  "generatedUtc": "2026-11-08T11:49:10.9959737Z",
+  "generatedUtc": "2026-12-10T12:33:31.8922498Z",
   "totalMeshes": 341,
   "bulkheadPlates": 6,
   "annularWebs": 15,
@@ -11,25 +11,12 @@
       "PartKind": "BulkheadPlate",
       "System": "Transverse",
       "StationZStem": 23,
-      "TriangleCount": 388,
+      "TriangleCount": 372,
       "GeometrySource": "EditableMesh (CAD tessellation)",
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-CROSS-AFT-plate",
-      "EntityId": "2fc5d35c-6dcd-46e3-bb27-3857f3aa48f2"
-    },
-    {
-      "PartId": "BH-ENG-AFT-PLATE",
-      "AssemblyId": "BH-ENG-AFT",
-      "PartKind": "BulkheadPlate",
-      "System": "Transverse",
-      "StationZStem": 49.25,
-      "TriangleCount": 304,
-      "GeometrySource": "EditableMesh (CAD tessellation)",
-      "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
-      "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
-      "DisplayName": "bh-ENG-AFT-plate",
-      "EntityId": "98ff756c-4277-4772-8350-d37b782c363e"
+      "EntityId": "0c6a7c0c-e99a-44f5-b283-6152af63e548"
     },
     {
       "PartId": "BH-ENG-FORE-PLATE",
@@ -42,7 +29,20 @@
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-ENG-FORE-plate",
-      "EntityId": "2d288436-3b55-4ea2-8b02-f60875ba7225"
+      "EntityId": "6f526e9a-b8e4-4977-882d-d35dbf560130"
+    },
+    {
+      "PartId": "BH-ENG-AFT-PLATE",
+      "AssemblyId": "BH-ENG-AFT",
+      "PartKind": "BulkheadPlate",
+      "System": "Transverse",
+      "StationZStem": 49.25,
+      "TriangleCount": 296,
+      "GeometrySource": "EditableMesh (CAD tessellation)",
+      "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
+      "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
+      "DisplayName": "bh-ENG-AFT-plate",
+      "EntityId": "6fb65927-7620-4b69-8f9b-c70cab22cc57"
     },
     {
       "PartId": "BH-CREW-AFT-PLATE",
@@ -50,12 +50,12 @@
       "PartKind": "BulkheadPlate",
       "System": "Transverse",
       "StationZStem": 30.28,
-      "TriangleCount": 292,
+      "TriangleCount": 284,
       "GeometrySource": "EditableMesh (CAD tessellation)",
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-CREW-AFT-plate",
-      "EntityId": "1fc0179c-b87f-4792-b66a-df5b073e6cef"
+      "EntityId": "2253d92b-0512-4c1b-82ba-34ba844bb220"
     },
     {
       "PartId": "BH-BOW-COLLISION-PLATE",
@@ -68,7 +68,7 @@
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-BOW-COLLISION-plate",
-      "EntityId": "e67e95dc-b11b-4b82-922b-6f8bc30f5e51"
+      "EntityId": "a329244b-9b29-4353-aea1-fed8a19fd3b8"
     },
     {
       "PartId": "BH-CROSS-FORE-PLATE",
@@ -81,7 +81,7 @@
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-CROSS-FORE-plate",
-      "EntityId": "e32f32d3-c256-4fb0-9513-3e6e4d319246"
+      "EntityId": "bf9ec13f-a516-4039-badf-d27a212a8327"
     }
   ],
   "allStructuralMeshes": [
@@ -91,25 +91,12 @@
       "PartKind": "BulkheadPlate",
       "System": "Transverse",
       "StationZStem": 23,
-      "TriangleCount": 388,
+      "TriangleCount": 372,
       "GeometrySource": "EditableMesh (CAD tessellation)",
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-CROSS-AFT-plate",
-      "EntityId": "2fc5d35c-6dcd-46e3-bb27-3857f3aa48f2"
-    },
-    {
-      "PartId": "BH-ENG-AFT-PLATE",
-      "AssemblyId": "BH-ENG-AFT",
-      "PartKind": "BulkheadPlate",
-      "System": "Transverse",
-      "StationZStem": 49.25,
-      "TriangleCount": 304,
-      "GeometrySource": "EditableMesh (CAD tessellation)",
-      "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
-      "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
-      "DisplayName": "bh-ENG-AFT-plate",
-      "EntityId": "98ff756c-4277-4772-8350-d37b782c363e"
+      "EntityId": "0c6a7c0c-e99a-44f5-b283-6152af63e548"
     },
     {
       "PartId": "BH-ENG-FORE-PLATE",
@@ -122,7 +109,20 @@
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-ENG-FORE-plate",
-      "EntityId": "2d288436-3b55-4ea2-8b02-f60875ba7225"
+      "EntityId": "6f526e9a-b8e4-4977-882d-d35dbf560130"
+    },
+    {
+      "PartId": "BH-ENG-AFT-PLATE",
+      "AssemblyId": "BH-ENG-AFT",
+      "PartKind": "BulkheadPlate",
+      "System": "Transverse",
+      "StationZStem": 49.25,
+      "TriangleCount": 296,
+      "GeometrySource": "EditableMesh (CAD tessellation)",
+      "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
+      "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
+      "DisplayName": "bh-ENG-AFT-plate",
+      "EntityId": "6fb65927-7620-4b69-8f9b-c70cab22cc57"
     },
     {
       "PartId": "BH-CREW-AFT-PLATE",
@@ -130,12 +130,12 @@
       "PartKind": "BulkheadPlate",
       "System": "Transverse",
       "StationZStem": 30.28,
-      "TriangleCount": 292,
+      "TriangleCount": 284,
       "GeometrySource": "EditableMesh (CAD tessellation)",
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-CREW-AFT-plate",
-      "EntityId": "1fc0179c-b87f-4792-b66a-df5b073e6cef"
+      "EntityId": "2253d92b-0512-4c1b-82ba-34ba844bb220"
     },
     {
       "PartId": "BH-BOW-COLLISION-PLATE",
@@ -148,7 +148,7 @@
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-BOW-COLLISION-plate",
-      "EntityId": "e67e95dc-b11b-4b82-922b-6f8bc30f5e51"
+      "EntityId": "a329244b-9b29-4353-aea1-fed8a19fd3b8"
     },
     {
       "PartId": "BH-CROSS-FORE-PLATE",
@@ -161,7 +161,7 @@
       "ExpectedBoundary": "Full IML cross-section plate with passage openings; transverse at BH station",
       "BoundaryMatch": "ok: substantial plate mesh (openings expected)",
       "DisplayName": "bh-CROSS-FORE-plate",
-      "EntityId": "e32f32d3-c256-4fb0-9513-3e6e4d319246"
+      "EntityId": "bf9ec13f-a516-4039-badf-d27a212a8327"
     },
     {
       "PartId": "frame-F0-annulus",
@@ -174,7 +174,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F0-annulus",
-      "EntityId": "9d8c3a6a-2368-4eab-82d7-532186646156"
+      "EntityId": "53a0b63a-3094-4488-bee1-0f702164af24"
     },
     {
       "PartId": "frame-F16-annulus",
@@ -187,7 +187,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F16-annulus",
-      "EntityId": "914e045b-6339-45a8-a992-04f29426d8cc"
+      "EntityId": "81f31c76-78f3-4936-8d6f-a99f6e734239"
     },
     {
       "PartId": "frame-F26.6-annulus",
@@ -200,7 +200,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F26.6-annulus",
-      "EntityId": "0727083c-00c4-499d-92a9-996e840c01e8"
+      "EntityId": "3de502da-9254-4f37-a36f-700912784c97"
     },
     {
       "PartId": "frame-F3.3-annulus",
@@ -213,7 +213,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F3.3-annulus",
-      "EntityId": "ab2dcf8a-c5f8-4f2f-af36-bbebdd6a994b"
+      "EntityId": "b7fb77e5-1efc-4f07-830b-8baaa09edf30"
     },
     {
       "PartId": "frame-F33.9-annulus",
@@ -226,7 +226,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F33.9-annulus",
-      "EntityId": "da247b68-de46-4707-8357-f00ec3848599"
+      "EntityId": "b55cac82-f269-4726-ac43-24d94e667b61"
     },
     {
       "PartId": "frame-F37.4-annulus",
@@ -239,7 +239,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F37.4-annulus",
-      "EntityId": "7a9685f0-2499-4110-a0ab-3f9c790273ab"
+      "EntityId": "e85c1251-df26-4910-8003-dd423785e061"
     },
     {
       "PartId": "frame-F43.8-annulus",
@@ -252,7 +252,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F43.8-annulus",
-      "EntityId": "1f0065f9-1bef-43ad-a0ea-ffa40c774574"
+      "EntityId": "c2c0ff68-3faa-49ae-87cc-ef4aa737896e"
     },
     {
       "PartId": "frame-F46.5-annulus",
@@ -265,7 +265,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F46.5-annulus",
-      "EntityId": "2087868e-bc1a-44b0-b65b-c36037d6daf9"
+      "EntityId": "aa805b63-19f3-411f-b4e1-b3ddff2a1baf"
     },
     {
       "PartId": "frame-F53.2-ring-annulus",
@@ -278,7 +278,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F53.2-ring-annulus",
-      "EntityId": "8aed774d-5f31-40d5-a0ec-fbcb75d4a0c5"
+      "EntityId": "16f8fe2a-66a3-44ff-af86-d9a59dd77b50"
     },
     {
       "PartId": "frame-F57.1-ring-annulus",
@@ -291,7 +291,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F57.1-ring-annulus",
-      "EntityId": "a89e577c-71ca-4446-b472-d048fe31926e"
+      "EntityId": "7f469e5f-ad87-4382-b59d-32cdce9b9993"
     },
     {
       "PartId": "frame-F6.5-annulus",
@@ -304,7 +304,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F6.5-annulus",
-      "EntityId": "07ea54e7-e892-40ba-8d42-bd57b2ffae6f"
+      "EntityId": "a313de76-09f2-41c8-a806-e72978db52cf"
     },
     {
       "PartId": "frame-F61.1-ring-annulus",
@@ -317,7 +317,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F61.1-ring-annulus",
-      "EntityId": "87e31012-dd42-405e-bdeb-153a917831bc"
+      "EntityId": "32f7fb04-4390-4d06-9dc1-b242f5d0fb4b"
     },
     {
       "PartId": "frame-F65-ring-annulus",
@@ -330,7 +330,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F65-ring-annulus",
-      "EntityId": "3eacdd21-b2c1-4bcf-aba7-9ebcd000b636"
+      "EntityId": "315450a7-e1b9-44c1-861e-0860969d6554"
     },
     {
       "PartId": "frame-F69-annulus",
@@ -343,7 +343,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F69-annulus",
-      "EntityId": "3dbbc7b6-86b7-468c-a94f-1662dcc8057e"
+      "EntityId": "562f9537-61ff-4d98-8927-95b77f3543f8"
     },
     {
       "PartId": "frame-F9.8-annulus",
@@ -356,7 +356,7 @@
       "ExpectedBoundary": "Annular open-web ring on IML inset; large central void; not a closed wall",
       "BoundaryMatch": "ok: annular web mesh present",
       "DisplayName": "frame-F9.8-annulus",
-      "EntityId": "ca87cced-72b6-4941-8609-2e04d939b03e"
+      "EntityId": "3397333e-400d-4221-9e8c-f74c55ddf6ff"
     },
     {
       "PartId": "shell-panel-s0-e0",
@@ -369,7 +369,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e0",
-      "EntityId": "cb1c96ef-3ad0-4d06-82b0-e983005091ac"
+      "EntityId": "77a46ca1-e037-417b-b305-ecbe02e47753"
     },
     {
       "PartId": "shell-panel-s0-e1",
@@ -382,7 +382,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e1",
-      "EntityId": "0a3cd2a6-cda2-484f-9a78-4a2c4124c164"
+      "EntityId": "40af95a0-0156-4873-8abc-bea170d7605b"
     },
     {
       "PartId": "shell-panel-s0-e2",
@@ -395,7 +395,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e2",
-      "EntityId": "61d90269-5140-4cbe-883d-4a5e1d6c6902"
+      "EntityId": "60e2c700-256a-4471-8923-041fc4cf23e8"
     },
     {
       "PartId": "shell-panel-s0-e3",
@@ -408,7 +408,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e3",
-      "EntityId": "867b53f1-c525-4e20-9065-cfde2ba5193e"
+      "EntityId": "7adea9ec-8b2e-4f1c-b1ec-c6840d119099"
     },
     {
       "PartId": "shell-panel-s0-e4",
@@ -421,7 +421,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e4",
-      "EntityId": "e444c23f-5743-4b02-a882-429ff4b2c01b"
+      "EntityId": "487cf736-07cd-4c1f-93a9-1bf8a4a50d9c"
     },
     {
       "PartId": "shell-panel-s0-e5",
@@ -434,7 +434,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e5",
-      "EntityId": "72daf91d-577a-4db7-a929-b5dc10ae1d10"
+      "EntityId": "24f275a7-bef7-4c17-9aaf-3f2a01817d72"
     },
     {
       "PartId": "shell-panel-s0-e6",
@@ -447,7 +447,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e6",
-      "EntityId": "7f75378d-c90e-4551-9e8c-3538673757b5"
+      "EntityId": "4ce2eecc-6abc-4773-bf66-ad79633a266e"
     },
     {
       "PartId": "shell-panel-s0-e7",
@@ -460,7 +460,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s0-e7",
-      "EntityId": "9b03b09f-ad60-4658-b641-94800cf76c9d"
+      "EntityId": "ec444832-024b-4ef6-9cf7-03b887176f29"
     },
     {
       "PartId": "shell-panel-s1-e0",
@@ -473,7 +473,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e0",
-      "EntityId": "d7fe0d2c-5236-4e2b-a39c-b55f13239b1f"
+      "EntityId": "a088ba2b-a6a3-401b-b732-f2f527dbdee8"
     },
     {
       "PartId": "shell-panel-s1-e1",
@@ -486,7 +486,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e1",
-      "EntityId": "503bd13f-c63a-4419-9078-c8df04edbe78"
+      "EntityId": "a5690434-b4fa-4a9c-9440-f0ae6e02ce4e"
     },
     {
       "PartId": "shell-panel-s1-e2",
@@ -499,7 +499,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e2",
-      "EntityId": "45f6d9a5-4aec-413c-a839-b93ad1f4bbe4"
+      "EntityId": "ecf2414a-7dbc-47f9-8fdf-9712f24cb6e9"
     },
     {
       "PartId": "shell-panel-s1-e3",
@@ -512,7 +512,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e3",
-      "EntityId": "e9a416e0-dd48-470c-ab95-a944d0c96f90"
+      "EntityId": "e191accc-16cb-4c2a-b118-2bf5c15d88d4"
     },
     {
       "PartId": "shell-panel-s1-e4",
@@ -525,7 +525,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e4",
-      "EntityId": "b5d5fd83-ac97-4e7c-b9d2-46a07236f4a1"
+      "EntityId": "fb023510-61aa-410e-83b9-8c5ad3b47569"
     },
     {
       "PartId": "shell-panel-s1-e5",
@@ -538,7 +538,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e5",
-      "EntityId": "16642259-d8f8-4a38-967e-1d139637a35e"
+      "EntityId": "e115e64d-5237-470a-8e78-c94752003bbf"
     },
     {
       "PartId": "shell-panel-s1-e6",
@@ -551,7 +551,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e6",
-      "EntityId": "4640d883-ad56-4d08-a705-7a628b55bde5"
+      "EntityId": "f3965554-0504-4b09-b39e-47be3e930da7"
     },
     {
       "PartId": "shell-panel-s1-e7",
@@ -564,7 +564,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s1-e7",
-      "EntityId": "cf955cd8-1eb4-4ddf-b3a7-6686a7b9dae6"
+      "EntityId": "dcac1faf-6c83-4a11-b100-8cb6f17862ca"
     },
     {
       "PartId": "shell-panel-s10-e0",
@@ -577,7 +577,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e0",
-      "EntityId": "745f9e3c-2c5c-4239-aacd-5b6b9f069245"
+      "EntityId": "99f21eb3-ed50-4673-97e1-3fcb7ec2185e"
     },
     {
       "PartId": "shell-panel-s10-e1",
@@ -590,7 +590,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e1",
-      "EntityId": "3a57e364-ea55-4062-b651-4dc76794c8e1"
+      "EntityId": "5e3c25b3-61c5-4448-bcc1-9a2060b22e12"
     },
     {
       "PartId": "shell-panel-s10-e2",
@@ -603,7 +603,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e2",
-      "EntityId": "6bf21a49-2f0c-47ef-89f2-33fa79480603"
+      "EntityId": "817678b8-d672-49f6-b1d3-4da728e0fcde"
     },
     {
       "PartId": "shell-panel-s10-e3",
@@ -616,7 +616,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e3",
-      "EntityId": "71f9433a-6855-416f-8561-f965463c09e2"
+      "EntityId": "959a3501-b419-493f-8c97-aebc57e8eae3"
     },
     {
       "PartId": "shell-panel-s10-e4",
@@ -629,7 +629,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e4",
-      "EntityId": "9bfcbf69-019d-4254-8222-4647978c77b0"
+      "EntityId": "20e3f6b8-66a8-45be-9abc-c1d28f7d6470"
     },
     {
       "PartId": "shell-panel-s10-e5",
@@ -642,7 +642,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e5",
-      "EntityId": "a15f2128-e670-4ad3-af6a-ef11edcb6592"
+      "EntityId": "89be9088-0fa0-43eb-ad12-55a52f8536d8"
     },
     {
       "PartId": "shell-panel-s10-e6",
@@ -655,7 +655,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e6",
-      "EntityId": "e6a7d0ef-c1d2-4c24-818f-1a8bf3a4a56c"
+      "EntityId": "c93dda4b-61b9-4749-a6eb-5690d595742f"
     },
     {
       "PartId": "shell-panel-s10-e7",
@@ -668,7 +668,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s10-e7",
-      "EntityId": "b052b99c-b855-4ee9-be22-d596b1761a2d"
+      "EntityId": "5a97bcbd-087e-442e-99a4-094cf30e6dcc"
     },
     {
       "PartId": "shell-panel-s11-e0",
@@ -681,7 +681,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e0",
-      "EntityId": "bad1ad2e-b902-4955-abf4-71e90325fb0a"
+      "EntityId": "298ddc6c-236c-4ccd-9361-212cf25c2d32"
     },
     {
       "PartId": "shell-panel-s11-e1",
@@ -694,7 +694,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e1",
-      "EntityId": "53fad106-708d-4783-a574-cbd2c97f3533"
+      "EntityId": "da16755d-9d6d-4165-9ba4-1b0d8054484c"
     },
     {
       "PartId": "shell-panel-s11-e2",
@@ -707,7 +707,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e2",
-      "EntityId": "03670bc9-871e-4d49-9c1e-84178bb084b9"
+      "EntityId": "ed3d0e8a-4134-4587-9a53-50d4e350e5fc"
     },
     {
       "PartId": "shell-panel-s11-e3",
@@ -720,7 +720,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e3",
-      "EntityId": "bd2322d0-eb2b-432f-be78-aa8fcb33a39c"
+      "EntityId": "7493f99c-c505-4212-8e14-7cd9f1085946"
     },
     {
       "PartId": "shell-panel-s11-e4",
@@ -733,7 +733,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e4",
-      "EntityId": "acfd9379-9122-4555-9e4b-23a667ace110"
+      "EntityId": "19a084cc-b98f-4185-8a66-5dae4223ae60"
     },
     {
       "PartId": "shell-panel-s11-e5",
@@ -746,7 +746,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e5",
-      "EntityId": "67864509-9248-4728-8f4a-51091e0e2b08"
+      "EntityId": "e7948ac2-2ac1-4904-b992-f6ae2a346d16"
     },
     {
       "PartId": "shell-panel-s11-e6",
@@ -759,7 +759,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e6",
-      "EntityId": "bbbfd209-45dc-4d11-bfeb-3f9aa9278bb3"
+      "EntityId": "c50ba81b-6344-4975-909a-df34293a54db"
     },
     {
       "PartId": "shell-panel-s11-e7",
@@ -772,7 +772,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s11-e7",
-      "EntityId": "07efddfc-251b-4237-a1a7-6ee039babc65"
+      "EntityId": "8041b11d-9ec7-41bf-abd8-d76b2815eb42"
     },
     {
       "PartId": "shell-panel-s12-e0",
@@ -785,7 +785,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e0",
-      "EntityId": "776b364e-3f26-4853-8cd9-87ede62ac349"
+      "EntityId": "2b3cc348-419d-4c5d-b9f8-0373df0e72c4"
     },
     {
       "PartId": "shell-panel-s12-e1",
@@ -798,7 +798,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e1",
-      "EntityId": "6960369b-f003-448b-8c1f-081121448c7a"
+      "EntityId": "d1bb5734-bee5-4070-b97b-d0e91bafc78b"
     },
     {
       "PartId": "shell-panel-s12-e2",
@@ -811,7 +811,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e2",
-      "EntityId": "93ff0871-9c73-4a68-a52e-a729ba234a23"
+      "EntityId": "57bf9090-e467-40f3-b320-a22b628267cf"
     },
     {
       "PartId": "shell-panel-s12-e3",
@@ -824,7 +824,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e3",
-      "EntityId": "a640ba28-5cbc-4eee-8649-c5389ea640eb"
+      "EntityId": "329bb27d-6e66-45f0-b459-7dcb24da5dbc"
     },
     {
       "PartId": "shell-panel-s12-e4",
@@ -837,7 +837,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e4",
-      "EntityId": "86000faf-3a14-4616-9a1b-4cda78468e56"
+      "EntityId": "2136b85a-3b10-4d78-9c1e-b7d50702c9ba"
     },
     {
       "PartId": "shell-panel-s12-e5",
@@ -850,7 +850,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e5",
-      "EntityId": "526eb02b-1fea-4729-a346-98c588bb5ba5"
+      "EntityId": "14871592-a267-4268-b0c5-bd15ad76c937"
     },
     {
       "PartId": "shell-panel-s12-e6",
@@ -863,7 +863,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e6",
-      "EntityId": "4e53ad9c-1023-45a5-a664-f735f9331f2c"
+      "EntityId": "4bb1ac11-eff5-469a-93e9-e71c22c51c62"
     },
     {
       "PartId": "shell-panel-s12-e7",
@@ -876,7 +876,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s12-e7",
-      "EntityId": "8748143c-126a-4402-b2f2-3b6f821ba25a"
+      "EntityId": "660be5b3-be64-4af0-84d4-5e506feff8e1"
     },
     {
       "PartId": "shell-panel-s13-e0",
@@ -889,7 +889,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e0",
-      "EntityId": "1e024783-8f60-4da2-bc5e-26de5821a122"
+      "EntityId": "830f0cb9-824a-4656-ba6c-bb4b7a2755a6"
     },
     {
       "PartId": "shell-panel-s13-e1",
@@ -902,7 +902,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e1",
-      "EntityId": "397c79c0-4c92-4ecf-b7d9-c8f2fd6563ad"
+      "EntityId": "28f487cc-3556-4864-bfe5-75b3690df8f9"
     },
     {
       "PartId": "shell-panel-s13-e2",
@@ -915,7 +915,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e2",
-      "EntityId": "5d5f15ff-6780-4496-9d87-e18cfbe8953d"
+      "EntityId": "3a708d51-b0c0-4930-a568-6742e396a58d"
     },
     {
       "PartId": "shell-panel-s13-e3",
@@ -928,7 +928,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e3",
-      "EntityId": "00aed233-9cf4-458e-947c-6fa6f30a36f6"
+      "EntityId": "913bd635-5029-4c1d-87c1-31993e1095a6"
     },
     {
       "PartId": "shell-panel-s13-e4",
@@ -941,7 +941,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e4",
-      "EntityId": "e42aa275-b9bc-461c-8370-ac254f687fd4"
+      "EntityId": "ec463949-b852-4344-81db-9e79ee40f223"
     },
     {
       "PartId": "shell-panel-s13-e5",
@@ -954,7 +954,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e5",
-      "EntityId": "dc53ae77-8c0c-403a-aac1-36b631a4fc34"
+      "EntityId": "e7b1f5f9-fc9d-4c86-81db-3cacf9176408"
     },
     {
       "PartId": "shell-panel-s13-e6",
@@ -967,7 +967,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e6",
-      "EntityId": "d657bec5-8642-4189-bd81-66fc9f870160"
+      "EntityId": "b299bbd7-07c7-4bd4-9d7c-8f87eb2a93bd"
     },
     {
       "PartId": "shell-panel-s13-e7",
@@ -980,7 +980,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s13-e7",
-      "EntityId": "84f8ac21-a202-4fbd-b733-1258ed909cef"
+      "EntityId": "d178cfc0-273a-4354-b3a8-11f90209e2a5"
     },
     {
       "PartId": "shell-panel-s14-e0",
@@ -993,7 +993,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e0",
-      "EntityId": "5e913fa8-34ba-43b2-99eb-d74494e22ef8"
+      "EntityId": "176e30fc-8b98-4784-9725-95605834491b"
     },
     {
       "PartId": "shell-panel-s14-e1",
@@ -1006,7 +1006,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e1",
-      "EntityId": "06a69ae9-1294-4753-a9e1-9ba80cfb130d"
+      "EntityId": "e23a2e57-6e0a-4f76-9d8f-d4745012246d"
     },
     {
       "PartId": "shell-panel-s14-e2",
@@ -1019,7 +1019,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e2",
-      "EntityId": "16b06b13-6598-40ac-aeb4-f644c0f3f835"
+      "EntityId": "3218a124-03f1-485f-ba05-22115a28d385"
     },
     {
       "PartId": "shell-panel-s14-e3",
@@ -1032,7 +1032,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e3",
-      "EntityId": "1d4716f3-b8ee-4c1f-a7b2-b5c24108430b"
+      "EntityId": "1f988c11-0717-498b-8454-8abbde4c62fc"
     },
     {
       "PartId": "shell-panel-s14-e4",
@@ -1045,7 +1045,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e4",
-      "EntityId": "e80b8c61-c1eb-4276-b16e-ac53caef0459"
+      "EntityId": "06347fc1-d0f9-4f4e-a0f2-7e5d81e7b95d"
     },
     {
       "PartId": "shell-panel-s14-e5",
@@ -1058,7 +1058,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e5",
-      "EntityId": "abd30467-a781-4180-9d83-ab8d6c16f3c6"
+      "EntityId": "ec2b1610-f41b-4dea-9c4e-d1e459848dae"
     },
     {
       "PartId": "shell-panel-s14-e6",
@@ -1071,7 +1071,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e6",
-      "EntityId": "48b70f72-daed-48dc-b600-3eaea9dc99ef"
+      "EntityId": "083e5d85-dfa9-4e84-9c86-e6233223bc04"
     },
     {
       "PartId": "shell-panel-s14-e7",
@@ -1084,7 +1084,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s14-e7",
-      "EntityId": "40857d3f-0b75-4e80-bb68-ed37d501f861"
+      "EntityId": "794ae8e9-611c-4b81-bd7b-9746f40b9de1"
     },
     {
       "PartId": "shell-panel-s15-e0",
@@ -1097,7 +1097,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e0",
-      "EntityId": "14c2ac56-a5d4-4b13-a867-6ae32b5c2cfd"
+      "EntityId": "c389f04d-9fc5-4fae-bdbc-49feb6fb18fc"
     },
     {
       "PartId": "shell-panel-s15-e1",
@@ -1110,7 +1110,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e1",
-      "EntityId": "210d322f-a093-4781-a9b4-fb5472c9717a"
+      "EntityId": "4fae2010-b0c1-4969-9b5f-379f62980c05"
     },
     {
       "PartId": "shell-panel-s15-e2",
@@ -1123,7 +1123,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e2",
-      "EntityId": "89ec6806-39a6-4118-9942-7d8f235be5e2"
+      "EntityId": "adbff927-045b-46e3-99b1-7cf1f8b8dedb"
     },
     {
       "PartId": "shell-panel-s15-e3",
@@ -1136,7 +1136,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e3",
-      "EntityId": "774abd6f-681d-49de-a9a9-e3714107e96e"
+      "EntityId": "01df2d66-da0e-439d-8626-a3aa72c097e3"
     },
     {
       "PartId": "shell-panel-s15-e4",
@@ -1149,7 +1149,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e4",
-      "EntityId": "94a83c76-71dd-44d7-81ea-d31fe62a3b1f"
+      "EntityId": "0e5aa281-b4d7-47cc-9aa4-e80ae04eb55d"
     },
     {
       "PartId": "shell-panel-s15-e5",
@@ -1162,7 +1162,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e5",
-      "EntityId": "a5c0bb1d-131b-46aa-bb50-c059eaa7d10a"
+      "EntityId": "556b51db-aa89-4c05-8934-e8b5c8d41dd1"
     },
     {
       "PartId": "shell-panel-s15-e6",
@@ -1175,7 +1175,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e6",
-      "EntityId": "5d08332b-aac1-4ca2-880a-2c77634b986b"
+      "EntityId": "1435fe1b-82cf-4028-87ea-ef083d34b5ba"
     },
     {
       "PartId": "shell-panel-s15-e7",
@@ -1188,7 +1188,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s15-e7",
-      "EntityId": "1094af16-bb2d-45c5-acfd-0df3b3e5362c"
+      "EntityId": "5c9ee750-61eb-4a96-a470-af644c84d4fa"
     },
     {
       "PartId": "shell-panel-s16-e0",
@@ -1201,7 +1201,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e0",
-      "EntityId": "afe53a9d-7ef1-4e7e-84a8-c123728d14a5"
+      "EntityId": "453cd532-b779-4cec-9f5d-23a8ad6aac75"
     },
     {
       "PartId": "shell-panel-s16-e1",
@@ -1214,7 +1214,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e1",
-      "EntityId": "281dbac5-ebbf-4ead-b803-c4648f172ccc"
+      "EntityId": "94cfd171-15ae-482c-9273-35c8046f10b6"
     },
     {
       "PartId": "shell-panel-s16-e2",
@@ -1227,7 +1227,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e2",
-      "EntityId": "666cb6a4-ef30-478d-a721-608af20db299"
+      "EntityId": "69d88d6a-f847-45b4-b3ee-09a99b41db4a"
     },
     {
       "PartId": "shell-panel-s16-e3",
@@ -1240,7 +1240,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e3",
-      "EntityId": "4823b4e0-325a-46a3-9f9e-9ca5930cc6d5"
+      "EntityId": "b816aa06-244c-47d1-a1e4-aa64d209a8f9"
     },
     {
       "PartId": "shell-panel-s16-e4",
@@ -1253,7 +1253,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e4",
-      "EntityId": "754b1d20-ca69-4441-975a-c751a2d4fde1"
+      "EntityId": "f8df002d-1ca9-495d-a996-e66d3378721c"
     },
     {
       "PartId": "shell-panel-s16-e5",
@@ -1266,7 +1266,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e5",
-      "EntityId": "04e1ddf8-416d-4586-a5fd-46e26ea22be8"
+      "EntityId": "7ed39a36-00e1-4953-a9b6-62c8f438de0c"
     },
     {
       "PartId": "shell-panel-s16-e6",
@@ -1279,7 +1279,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e6",
-      "EntityId": "cafd059d-4f15-4f6f-aa70-0f5d662fe685"
+      "EntityId": "46517b8f-1aa1-41b3-b5e1-1c5a31d99a5f"
     },
     {
       "PartId": "shell-panel-s16-e7",
@@ -1292,7 +1292,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s16-e7",
-      "EntityId": "df1d4d4f-1d9c-4339-9fdd-9c56948369c4"
+      "EntityId": "6bfe550f-a443-4a6b-a2e5-fdb3d616006d"
     },
     {
       "PartId": "shell-panel-s17-e0",
@@ -1305,7 +1305,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e0",
-      "EntityId": "604ad2aa-72c6-4ec6-86cf-2bdd39987606"
+      "EntityId": "143d5162-1d6e-4519-b233-d8e8db610a43"
     },
     {
       "PartId": "shell-panel-s17-e1",
@@ -1318,7 +1318,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e1",
-      "EntityId": "0f32c62d-a6c2-4198-8014-680e6815b1ee"
+      "EntityId": "1fedc282-0386-49e7-93ae-38ea7ed7a29c"
     },
     {
       "PartId": "shell-panel-s17-e2",
@@ -1331,7 +1331,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e2",
-      "EntityId": "a38bc134-f586-45dd-bbe2-c77d298ccb4c"
+      "EntityId": "33aae0f8-1cf6-42b7-b8c9-d88ddaf8a643"
     },
     {
       "PartId": "shell-panel-s17-e3",
@@ -1344,7 +1344,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e3",
-      "EntityId": "c71c040f-3be7-4f37-a539-e223abf005c5"
+      "EntityId": "b153ff0a-1f84-4005-af10-86105be4f3ed"
     },
     {
       "PartId": "shell-panel-s17-e4",
@@ -1357,7 +1357,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e4",
-      "EntityId": "d49ab06e-0d4c-435c-9193-1b3c01be9f26"
+      "EntityId": "33437eb3-ee3d-45fd-9d79-928d378148ce"
     },
     {
       "PartId": "shell-panel-s17-e5",
@@ -1370,7 +1370,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e5",
-      "EntityId": "ecf08828-e99f-4272-a4d0-a4e4d95bd50b"
+      "EntityId": "fc7fccf2-a268-46b1-9a1c-a24b04ff585a"
     },
     {
       "PartId": "shell-panel-s17-e6",
@@ -1383,7 +1383,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e6",
-      "EntityId": "26be694c-316a-4ad5-a1d5-bfb4f1ceecdf"
+      "EntityId": "10e119c6-8d05-45b9-899b-fd60031bfd95"
     },
     {
       "PartId": "shell-panel-s17-e7",
@@ -1396,7 +1396,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s17-e7",
-      "EntityId": "84d17325-b5b3-444c-8181-ed8b44a07cd8"
+      "EntityId": "bf2785aa-ddd9-4c3f-ac49-12f9417f56b8"
     },
     {
       "PartId": "shell-panel-s18-e0",
@@ -1409,7 +1409,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e0",
-      "EntityId": "ddcaa3f2-4844-43b1-b1f9-b941a70053be"
+      "EntityId": "5edb27b2-1075-4b96-95f2-e13ee4f00f9c"
     },
     {
       "PartId": "shell-panel-s18-e1",
@@ -1422,7 +1422,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e1",
-      "EntityId": "48f068e8-29ff-4f91-a635-2e4691d5d14e"
+      "EntityId": "0a7f9ae3-79b4-4e6f-b6ce-495265966ba8"
     },
     {
       "PartId": "shell-panel-s18-e2",
@@ -1435,7 +1435,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e2",
-      "EntityId": "6d255ef9-9ae5-4bfa-a0ee-a225191c505b"
+      "EntityId": "8708d155-f9c0-4461-86c5-700a0fea49dc"
     },
     {
       "PartId": "shell-panel-s18-e3",
@@ -1448,7 +1448,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e3",
-      "EntityId": "ce1133e7-4eee-4766-b08e-8f6a57ad66e0"
+      "EntityId": "9bdbf906-7293-486b-b744-72bd61ac0b77"
     },
     {
       "PartId": "shell-panel-s18-e4",
@@ -1461,7 +1461,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e4",
-      "EntityId": "f4b58dfd-c3e7-48ef-aa94-0221119d1a6d"
+      "EntityId": "fa19efc8-7486-4f26-bb2b-79d61687b5c2"
     },
     {
       "PartId": "shell-panel-s18-e5",
@@ -1474,7 +1474,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e5",
-      "EntityId": "0cf3bfb9-3caf-41f5-9db1-710376cb4895"
+      "EntityId": "2fc03a79-af0f-42e9-aec9-760d0bd6c728"
     },
     {
       "PartId": "shell-panel-s18-e6",
@@ -1487,7 +1487,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e6",
-      "EntityId": "ca2772ba-7772-41c0-840b-d8d5fb435a56"
+      "EntityId": "b89726dd-a11d-40b0-a0c4-9cf637e2e534"
     },
     {
       "PartId": "shell-panel-s18-e7",
@@ -1500,7 +1500,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s18-e7",
-      "EntityId": "8d2ff24d-879c-4f24-ab97-02acdb265f72"
+      "EntityId": "eeec2946-c0a5-4441-8267-bb3f9970ec04"
     },
     {
       "PartId": "shell-panel-s19-e0",
@@ -1513,7 +1513,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e0",
-      "EntityId": "52231e04-5735-44fb-a61a-36882c67c5e8"
+      "EntityId": "830d07c1-f688-42d2-8dca-5dea4be299ac"
     },
     {
       "PartId": "shell-panel-s19-e1",
@@ -1526,7 +1526,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e1",
-      "EntityId": "eaac9a86-cde2-4bbf-88bb-7932a3456e5f"
+      "EntityId": "458864ca-b595-4936-a4f2-5ea0b422d4b0"
     },
     {
       "PartId": "shell-panel-s19-e2",
@@ -1539,7 +1539,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e2",
-      "EntityId": "3638c074-1c42-479b-9baf-98a03c21fc31"
+      "EntityId": "a464493e-223c-477c-b6c0-2262ca451cfd"
     },
     {
       "PartId": "shell-panel-s19-e3",
@@ -1552,7 +1552,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e3",
-      "EntityId": "6c90cf90-d2f7-4065-a7b2-f2f3a41ee58a"
+      "EntityId": "ad233829-8ef4-44ab-92cb-49c651e1a7d9"
     },
     {
       "PartId": "shell-panel-s19-e4",
@@ -1565,7 +1565,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e4",
-      "EntityId": "c245238b-f18b-471c-85fd-fab92cb90b40"
+      "EntityId": "e31fbf35-9760-46be-a256-3b35783e0770"
     },
     {
       "PartId": "shell-panel-s19-e5",
@@ -1578,7 +1578,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e5",
-      "EntityId": "81dbbe40-0d66-4961-8075-019329af9de0"
+      "EntityId": "2037ff4e-2393-40a2-8586-f0d17f1b62f0"
     },
     {
       "PartId": "shell-panel-s19-e6",
@@ -1591,7 +1591,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e6",
-      "EntityId": "abb9dc6d-d84c-4092-af30-06c3457dd764"
+      "EntityId": "b5c0af37-e728-4f4f-885c-e7e74449021b"
     },
     {
       "PartId": "shell-panel-s19-e7",
@@ -1604,7 +1604,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s19-e7",
-      "EntityId": "7cd2f972-4ba1-4c5a-88f6-554fe5f45276"
+      "EntityId": "db849eec-e7cd-4cb2-9f36-e8a8c63a601e"
     },
     {
       "PartId": "shell-panel-s2-e0",
@@ -1617,7 +1617,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e0",
-      "EntityId": "24b5e16a-31a6-44b5-b06e-acb306aad7e9"
+      "EntityId": "878f3dfa-4e70-485c-a551-7b3fe62e4f9e"
     },
     {
       "PartId": "shell-panel-s2-e1",
@@ -1630,7 +1630,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e1",
-      "EntityId": "56cfb7e2-9a91-45b7-b424-86f378ad49d0"
+      "EntityId": "a9e4376a-1448-40c4-b8c5-f34336eb0986"
     },
     {
       "PartId": "shell-panel-s2-e2",
@@ -1643,7 +1643,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e2",
-      "EntityId": "394efcf7-42d3-4271-b43d-c21dbea85d2f"
+      "EntityId": "e9406818-30e7-4c85-b186-e1940e4fb286"
     },
     {
       "PartId": "shell-panel-s2-e3",
@@ -1656,7 +1656,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e3",
-      "EntityId": "c9fb97e0-9684-4b9c-8fca-57d4970cc492"
+      "EntityId": "a1578e3a-6c6c-43fc-9de7-4bf606e6a5da"
     },
     {
       "PartId": "shell-panel-s2-e4",
@@ -1669,7 +1669,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e4",
-      "EntityId": "0daa0c05-3f1b-4def-a8fa-62b0f73245ec"
+      "EntityId": "b11a85b0-3d1a-4837-a2e2-0085374718aa"
     },
     {
       "PartId": "shell-panel-s2-e5",
@@ -1682,7 +1682,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e5",
-      "EntityId": "445fa844-59b5-463a-bf04-7830c6a360fe"
+      "EntityId": "8c24c6f5-cd89-4586-a551-5c8dc528e231"
     },
     {
       "PartId": "shell-panel-s2-e6",
@@ -1695,7 +1695,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e6",
-      "EntityId": "369a2968-c10c-44fe-8dda-5863ea833ec3"
+      "EntityId": "8e5e3de8-46c0-4964-a53c-78e17807f2b1"
     },
     {
       "PartId": "shell-panel-s2-e7",
@@ -1708,7 +1708,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s2-e7",
-      "EntityId": "61ae78f9-ea23-447f-9cd7-c69ea4edd2e7"
+      "EntityId": "f02d792a-f1a3-4e6b-bee5-7f738f45df83"
     },
     {
       "PartId": "shell-panel-s3-e0",
@@ -1721,7 +1721,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e0",
-      "EntityId": "2cce325e-e792-4ca2-bb77-9bc6f238c5b9"
+      "EntityId": "825340ff-6e91-4339-8ac2-f9aac1ae9f2f"
     },
     {
       "PartId": "shell-panel-s3-e1",
@@ -1734,7 +1734,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e1",
-      "EntityId": "91edb836-030a-4e5f-9590-06ffe06f7e2e"
+      "EntityId": "58402e2f-1b93-440e-b9e3-e5b99a40475e"
     },
     {
       "PartId": "shell-panel-s3-e2",
@@ -1747,7 +1747,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e2",
-      "EntityId": "febd8432-9c8e-4d43-af7c-98dad4a38b05"
+      "EntityId": "eb8e63ef-6763-407e-b74d-f50049785ee6"
     },
     {
       "PartId": "shell-panel-s3-e3",
@@ -1760,7 +1760,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e3",
-      "EntityId": "284a6d2e-9eca-4095-8a30-a0f595dea243"
+      "EntityId": "9892b63f-54be-4262-b03f-992548a5b895"
     },
     {
       "PartId": "shell-panel-s3-e4",
@@ -1773,7 +1773,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e4",
-      "EntityId": "72b42fa9-d432-45dd-a1a3-92235ffd64dc"
+      "EntityId": "dd4c1d93-d824-44ff-83f2-5eaeb0465aa3"
     },
     {
       "PartId": "shell-panel-s3-e5",
@@ -1786,7 +1786,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e5",
-      "EntityId": "8ec05680-dcc7-41e7-a9bd-9b1a9b97bd33"
+      "EntityId": "b7183ca2-1bfd-4583-a3ca-7bdb603b1e16"
     },
     {
       "PartId": "shell-panel-s3-e6",
@@ -1799,7 +1799,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e6",
-      "EntityId": "f29029b9-8377-4917-91ef-9774033da1e3"
+      "EntityId": "3d061f07-18f2-40b3-826e-a46a8d640c96"
     },
     {
       "PartId": "shell-panel-s3-e7",
@@ -1812,7 +1812,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s3-e7",
-      "EntityId": "7c9ee366-fe15-4f16-9076-f972be9d8d2d"
+      "EntityId": "e1401728-4b6b-422e-ab44-b5f08e961600"
     },
     {
       "PartId": "shell-panel-s4-e0",
@@ -1825,7 +1825,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e0",
-      "EntityId": "b8151076-23ea-4373-920c-38222ea5eb9a"
+      "EntityId": "d1663ee9-25dc-41f7-ae4e-1576f6c4c5da"
     },
     {
       "PartId": "shell-panel-s4-e1",
@@ -1838,7 +1838,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e1",
-      "EntityId": "0fe07e5f-0edb-497b-a6b6-4dca64e5f56e"
+      "EntityId": "685276f6-e073-43f4-a25a-785f2eed8f28"
     },
     {
       "PartId": "shell-panel-s4-e2",
@@ -1851,7 +1851,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e2",
-      "EntityId": "d3ac2056-cb04-4e19-9cda-6d12f1e33d6f"
+      "EntityId": "5d9ef795-70c1-4370-a1c7-c466b4c50580"
     },
     {
       "PartId": "shell-panel-s4-e3",
@@ -1864,7 +1864,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e3",
-      "EntityId": "dcc69e99-a003-4332-bf15-c4936f69d112"
+      "EntityId": "768b2755-bbef-432a-a7ba-33307b214ccf"
     },
     {
       "PartId": "shell-panel-s4-e4",
@@ -1877,7 +1877,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e4",
-      "EntityId": "dff799fe-60be-4f53-9ef9-79ccd90b2ca0"
+      "EntityId": "8333f50d-db2f-49de-830c-2df212f5c67c"
     },
     {
       "PartId": "shell-panel-s4-e5",
@@ -1890,7 +1890,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e5",
-      "EntityId": "9eb64554-bc9d-40e4-8de1-e523caf76bb2"
+      "EntityId": "e6dd028c-1fc9-46f8-a06d-77ee20b75113"
     },
     {
       "PartId": "shell-panel-s4-e6",
@@ -1903,7 +1903,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e6",
-      "EntityId": "320cbbf6-0b3e-472c-bf4b-148da775ba47"
+      "EntityId": "54c56039-10c4-4651-acd9-c56685ac56f7"
     },
     {
       "PartId": "shell-panel-s4-e7",
@@ -1916,7 +1916,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s4-e7",
-      "EntityId": "61c50d39-fe1c-4a5d-a1ad-79dbb6f2edb7"
+      "EntityId": "251b0be9-1628-41ad-84f4-be6f0931f47d"
     },
     {
       "PartId": "shell-panel-s5-e0",
@@ -1929,7 +1929,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e0",
-      "EntityId": "2662c991-0bb9-441f-86ad-df89d7ec2586"
+      "EntityId": "dd1bdfea-bb75-4aab-a4e6-b0b85c055d0e"
     },
     {
       "PartId": "shell-panel-s5-e1",
@@ -1942,7 +1942,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e1",
-      "EntityId": "f8b79346-41de-4c60-b074-1ddc1df4037d"
+      "EntityId": "39e6222b-411a-4c1d-b463-1e02e9b7d551"
     },
     {
       "PartId": "shell-panel-s5-e2",
@@ -1955,7 +1955,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e2",
-      "EntityId": "6996293d-107a-4b5f-9db1-3da3e9551bc7"
+      "EntityId": "a353a322-df17-43d8-96fc-dfd55856ed39"
     },
     {
       "PartId": "shell-panel-s5-e3",
@@ -1968,7 +1968,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e3",
-      "EntityId": "e8f33201-4082-44c2-ae88-2fed7b0f5efe"
+      "EntityId": "feb8bd33-503e-4879-be39-c2b7c5c2cdfc"
     },
     {
       "PartId": "shell-panel-s5-e4",
@@ -1981,7 +1981,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e4",
-      "EntityId": "a6b898f1-fbbd-4acb-a436-85ddb2e0d467"
+      "EntityId": "e5339e07-1f6e-4b8a-9544-5e3f6b7a817a"
     },
     {
       "PartId": "shell-panel-s5-e5",
@@ -1994,7 +1994,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e5",
-      "EntityId": "719c0a44-5673-4b95-ae35-367ffd27efe6"
+      "EntityId": "34c6b215-2cf2-46c4-a308-c0b63d3cf2ea"
     },
     {
       "PartId": "shell-panel-s5-e6",
@@ -2007,7 +2007,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e6",
-      "EntityId": "986589d8-0460-407c-a083-0979b1f27477"
+      "EntityId": "4171fe7f-bf83-4340-a637-088b02517169"
     },
     {
       "PartId": "shell-panel-s5-e7",
@@ -2020,7 +2020,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s5-e7",
-      "EntityId": "62153a32-76cc-4cea-bea4-9baafddc7b43"
+      "EntityId": "f47039ea-f753-4663-88e8-a7f674f55727"
     },
     {
       "PartId": "shell-panel-s6-e0",
@@ -2033,7 +2033,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e0",
-      "EntityId": "668e32d1-68a0-41aa-a70e-cf042a39e384"
+      "EntityId": "a2c33939-8262-4ccf-9708-7f9bd4ff4091"
     },
     {
       "PartId": "shell-panel-s6-e1",
@@ -2046,7 +2046,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e1",
-      "EntityId": "f7be3539-5547-4976-b159-05426fd9e0ab"
+      "EntityId": "91480af5-91be-4f3d-9de2-caca3f5204d8"
     },
     {
       "PartId": "shell-panel-s6-e2",
@@ -2059,7 +2059,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e2",
-      "EntityId": "591dc22c-e783-4a59-ac42-f697d38d1eaf"
+      "EntityId": "fe1f0c4f-e65b-4578-8b31-4d08cf5e5b7d"
     },
     {
       "PartId": "shell-panel-s6-e3",
@@ -2072,7 +2072,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e3",
-      "EntityId": "4cf544dc-c5b9-4f8a-b095-d16dfffc2803"
+      "EntityId": "96c9582a-a764-4afd-9d73-c4c3874890df"
     },
     {
       "PartId": "shell-panel-s6-e4",
@@ -2085,7 +2085,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e4",
-      "EntityId": "764b284c-665e-44f0-88c3-f123f5e0f037"
+      "EntityId": "ef149ad3-3ab5-476b-abe2-686202acaa0c"
     },
     {
       "PartId": "shell-panel-s6-e5",
@@ -2098,7 +2098,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e5",
-      "EntityId": "3f10e510-39e8-4d97-b334-ada7f50d762a"
+      "EntityId": "60396219-231b-4ea5-ab35-5e0a2ac815b6"
     },
     {
       "PartId": "shell-panel-s6-e6",
@@ -2111,7 +2111,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e6",
-      "EntityId": "406173a4-ea20-428a-9d31-4de950cc9b37"
+      "EntityId": "5a5de762-2284-41ae-8c10-af18b913a948"
     },
     {
       "PartId": "shell-panel-s6-e7",
@@ -2124,7 +2124,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s6-e7",
-      "EntityId": "1844ec82-3998-47b8-b121-dcf80d0d40aa"
+      "EntityId": "d6cf4992-9995-4ca6-b73c-dea67b09afff"
     },
     {
       "PartId": "shell-panel-s7-e0",
@@ -2137,7 +2137,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e0",
-      "EntityId": "2757ba4e-564b-4a79-b4d7-7ff79ff02b3f"
+      "EntityId": "2b899b88-9408-464e-9610-56711b10d183"
     },
     {
       "PartId": "shell-panel-s7-e1",
@@ -2150,7 +2150,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e1",
-      "EntityId": "6ff57651-b1f1-4102-ae9f-ffeaffdab318"
+      "EntityId": "0b27c97d-c67e-42ac-9182-21b086ef985b"
     },
     {
       "PartId": "shell-panel-s7-e2",
@@ -2163,7 +2163,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e2",
-      "EntityId": "9cb45cf1-4994-4e07-bf56-f5f113918b16"
+      "EntityId": "a82b1b4c-324c-4937-b929-725795fba590"
     },
     {
       "PartId": "shell-panel-s7-e3",
@@ -2176,7 +2176,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e3",
-      "EntityId": "b88c0506-3c59-4360-bab3-bab57f332e51"
+      "EntityId": "7de805b6-1631-4d7a-ae2c-dfdc67717cd4"
     },
     {
       "PartId": "shell-panel-s7-e4",
@@ -2189,7 +2189,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e4",
-      "EntityId": "69a4eb1f-857f-4e5f-91eb-aa3119d27950"
+      "EntityId": "b1ee9675-2361-4a04-9010-39146d0e3644"
     },
     {
       "PartId": "shell-panel-s7-e5",
@@ -2202,7 +2202,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e5",
-      "EntityId": "ac0409b3-a3af-4a04-b188-b52b83e06a6a"
+      "EntityId": "626c9f67-5b03-4e3d-814e-54d7f801a247"
     },
     {
       "PartId": "shell-panel-s7-e6",
@@ -2215,7 +2215,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e6",
-      "EntityId": "8f3a5e7f-1348-4104-a23b-48f88a979434"
+      "EntityId": "f2447f72-adf4-4ef0-8258-dd2b95cfb75f"
     },
     {
       "PartId": "shell-panel-s7-e7",
@@ -2228,7 +2228,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s7-e7",
-      "EntityId": "b6df4660-573c-4422-8387-a1281b1ad6f2"
+      "EntityId": "f66b2cd4-c4c4-46ac-ae80-c774854c43ed"
     },
     {
       "PartId": "shell-panel-s8-e0",
@@ -2241,7 +2241,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e0",
-      "EntityId": "6bd76755-11d4-4218-a6fc-c7e5637fdc9f"
+      "EntityId": "eb8ba085-79b9-49e7-9ae2-08b2d46c10c1"
     },
     {
       "PartId": "shell-panel-s8-e1",
@@ -2254,7 +2254,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e1",
-      "EntityId": "3e0f4f11-c722-453d-9f6f-ef50f766250b"
+      "EntityId": "17b54eb7-4a30-461e-8806-8a927c6988e0"
     },
     {
       "PartId": "shell-panel-s8-e2",
@@ -2267,7 +2267,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e2",
-      "EntityId": "40ae5538-83a4-4eac-a2d0-76e6fad64d60"
+      "EntityId": "18787988-755b-45f5-889f-4ce89be6812d"
     },
     {
       "PartId": "shell-panel-s8-e3",
@@ -2280,7 +2280,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e3",
-      "EntityId": "bbbe19dd-9dab-47e0-a47d-cef003b6890c"
+      "EntityId": "7d474b81-d80d-4f7d-9ec9-307cb75cb8ce"
     },
     {
       "PartId": "shell-panel-s8-e4",
@@ -2293,7 +2293,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e4",
-      "EntityId": "fb52b128-2e50-4548-8e57-20a152989718"
+      "EntityId": "ef5a2d9c-955b-422a-831f-8b43127897fb"
     },
     {
       "PartId": "shell-panel-s8-e5",
@@ -2306,7 +2306,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e5",
-      "EntityId": "0b406f77-92aa-4956-afb7-501b300b2d40"
+      "EntityId": "8fd20602-f338-40f8-95d1-ef90e7e216c0"
     },
     {
       "PartId": "shell-panel-s8-e6",
@@ -2319,7 +2319,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e6",
-      "EntityId": "9bfddee1-22c7-47c6-b041-f2cb2d2420c6"
+      "EntityId": "0fe0d72d-184e-4ce8-bae6-4857a9293701"
     },
     {
       "PartId": "shell-panel-s8-e7",
@@ -2332,7 +2332,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s8-e7",
-      "EntityId": "bfa0ae8c-db70-4738-b5c4-d9ccf56dc8b3"
+      "EntityId": "10198f77-109b-4820-b2ad-4a6abdfa383a"
     },
     {
       "PartId": "shell-panel-s9-e0",
@@ -2345,7 +2345,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e0",
-      "EntityId": "069302c8-0952-4a66-adef-41341ad28b75"
+      "EntityId": "d128223c-ebe8-49f6-b4d8-276eaa568b2f"
     },
     {
       "PartId": "shell-panel-s9-e1",
@@ -2358,7 +2358,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e1",
-      "EntityId": "c57d619f-da90-426c-92b3-e561e44d6a26"
+      "EntityId": "6d4249a7-a39c-40d7-ae1c-a060e69e8025"
     },
     {
       "PartId": "shell-panel-s9-e2",
@@ -2371,7 +2371,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e2",
-      "EntityId": "5d171eba-e4dc-476a-a9b5-9849b8c6a8a7"
+      "EntityId": "05e6ef96-7315-4748-b43a-9be175e16b0a"
     },
     {
       "PartId": "shell-panel-s9-e3",
@@ -2384,7 +2384,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e3",
-      "EntityId": "ff788448-dfa0-4886-a3be-1a1c64e41645"
+      "EntityId": "bd9d5cbf-24ef-4a4a-8453-ef56a74d4749"
     },
     {
       "PartId": "shell-panel-s9-e4",
@@ -2397,7 +2397,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e4",
-      "EntityId": "310918e9-2eda-47f7-bc58-937257b4d252"
+      "EntityId": "3a26c699-b7a7-4439-9647-4922d866f1f7"
     },
     {
       "PartId": "shell-panel-s9-e5",
@@ -2410,7 +2410,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e5",
-      "EntityId": "7ec3b97e-7f04-415f-bd03-2129eac0b2ec"
+      "EntityId": "a7d7be79-9b79-46b2-8092-aa02c9d7a7c0"
     },
     {
       "PartId": "shell-panel-s9-e6",
@@ -2423,7 +2423,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e6",
-      "EntityId": "952329d3-c6db-45da-aa0a-610489e9a8dc"
+      "EntityId": "4bde5d5c-3254-4eab-9a35-4bd12dff7482"
     },
     {
       "PartId": "shell-panel-s9-e7",
@@ -2436,7 +2436,7 @@
       "ExpectedBoundary": "See assembly / part kind",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "shell-panel-s9-e7",
-      "EntityId": "68a8a218-b82f-4bef-b490-9aa528c2766f"
+      "EntityId": "025da4d6-7a4e-4956-9ddf-87090f53437d"
     },
     {
       "PartId": "stringer-knuckle-v0-s0",
@@ -2449,7 +2449,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s0",
-      "EntityId": "85b8b5ba-232e-453e-9e9b-3c894e860578"
+      "EntityId": "a9d4d254-0064-44a4-a31e-dc656fc56533"
     },
     {
       "PartId": "stringer-knuckle-v0-s1",
@@ -2462,7 +2462,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s1",
-      "EntityId": "3f4dc2f5-cbdc-4d13-9285-5e3875069023"
+      "EntityId": "7a925452-6525-4f11-9a45-11d41081cacf"
     },
     {
       "PartId": "stringer-knuckle-v0-s10",
@@ -2475,7 +2475,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s10",
-      "EntityId": "8b9fa0a1-ef1e-489b-abb1-6746a38b4266"
+      "EntityId": "b90458da-9cb8-4f18-9262-6ad4fdceec99"
     },
     {
       "PartId": "stringer-knuckle-v0-s11",
@@ -2488,7 +2488,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s11",
-      "EntityId": "0b3792a4-8004-4519-9fd3-dcf297ddad64"
+      "EntityId": "bac98d50-c800-4902-bfa7-7931a3083f19"
     },
     {
       "PartId": "stringer-knuckle-v0-s12",
@@ -2501,7 +2501,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s12",
-      "EntityId": "a03d0bcf-d523-43c3-9ffd-ecea0a4ab288"
+      "EntityId": "d9956509-1864-45a6-9d38-4a732b1fb72b"
     },
     {
       "PartId": "stringer-knuckle-v0-s13",
@@ -2514,7 +2514,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s13",
-      "EntityId": "776f2855-2e74-4838-be25-0b22ee100876"
+      "EntityId": "dbcb1bd4-d83c-48ec-924c-0a01667daa63"
     },
     {
       "PartId": "stringer-knuckle-v0-s14",
@@ -2527,7 +2527,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s14",
-      "EntityId": "c3cd0744-42ff-41ee-b47a-c7e35252c885"
+      "EntityId": "2b7f5ca2-8e6a-4040-97d5-0f862079f32d"
     },
     {
       "PartId": "stringer-knuckle-v0-s15",
@@ -2540,7 +2540,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s15",
-      "EntityId": "991c7a30-0937-403a-ac19-e4b5ad19b450"
+      "EntityId": "9ed687cc-164b-423f-b1df-ac41e5252aab"
     },
     {
       "PartId": "stringer-knuckle-v0-s16",
@@ -2553,7 +2553,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s16",
-      "EntityId": "2d3bbb09-71be-4f51-8202-38d0278b93e2"
+      "EntityId": "0a7b33dd-eb0d-4824-8b1a-c0d9784b88f4"
     },
     {
       "PartId": "stringer-knuckle-v0-s17",
@@ -2566,7 +2566,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s17",
-      "EntityId": "3c4ae7e2-661c-4df1-9ea1-3678eebb7968"
+      "EntityId": "cbc2eb3a-07dc-4ced-9876-efda78839154"
     },
     {
       "PartId": "stringer-knuckle-v0-s18",
@@ -2579,7 +2579,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s18",
-      "EntityId": "35090baa-ff62-4b1b-9ae9-b6f6339ee3f3"
+      "EntityId": "a17f1992-dc6c-419b-acc4-7ababe11b0be"
     },
     {
       "PartId": "stringer-knuckle-v0-s19",
@@ -2592,7 +2592,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s19",
-      "EntityId": "8b653c33-277b-4194-8b82-0fdc61e04843"
+      "EntityId": "ef56a6d5-f077-438a-a781-4b8288a83e35"
     },
     {
       "PartId": "stringer-knuckle-v0-s2",
@@ -2605,7 +2605,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s2",
-      "EntityId": "9832e3f5-c084-4187-894e-756c4ebf52cc"
+      "EntityId": "88bd9b2e-4e17-40bf-baa6-65d5d24f1e46"
     },
     {
       "PartId": "stringer-knuckle-v0-s3",
@@ -2618,7 +2618,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s3",
-      "EntityId": "07b4ff8b-cab3-4efa-af71-0e991545ab75"
+      "EntityId": "ddbca363-9f32-4937-ba84-6da2679942a1"
     },
     {
       "PartId": "stringer-knuckle-v0-s4",
@@ -2631,7 +2631,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s4",
-      "EntityId": "83b1bbdb-31c0-4ffa-8cf2-ca08669cdc9e"
+      "EntityId": "b57e278c-2387-4520-8a02-ac7e4a5ff0eb"
     },
     {
       "PartId": "stringer-knuckle-v0-s5",
@@ -2644,7 +2644,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s5",
-      "EntityId": "ef25ed2f-46ec-4061-b4df-d4dbec9b7929"
+      "EntityId": "118c5690-4cdc-43d1-9f8f-6bccb296721b"
     },
     {
       "PartId": "stringer-knuckle-v0-s6",
@@ -2657,7 +2657,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s6",
-      "EntityId": "50354816-225f-4703-bac8-bd7a19575e97"
+      "EntityId": "dd8d85bb-f4d5-47dc-8ddf-8d87c9d15dfc"
     },
     {
       "PartId": "stringer-knuckle-v0-s7",
@@ -2670,7 +2670,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s7",
-      "EntityId": "4593e835-405b-4e91-9a48-c6e0bb74a5e2"
+      "EntityId": "0d91b64c-f7c7-4687-95b0-6d0a596fa245"
     },
     {
       "PartId": "stringer-knuckle-v0-s8",
@@ -2683,7 +2683,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s8",
-      "EntityId": "6fff766e-befe-4f84-b57f-2c5356092188"
+      "EntityId": "04047a5b-9f9e-4517-96a2-7179ffbbff02"
     },
     {
       "PartId": "stringer-knuckle-v0-s9",
@@ -2696,7 +2696,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v0-s9",
-      "EntityId": "92c6d2ce-cce7-4247-82c8-9578bc240540"
+      "EntityId": "11a4cb1e-ea28-4d20-b687-91fdde3d25f3"
     },
     {
       "PartId": "stringer-knuckle-v1-s0",
@@ -2709,7 +2709,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s0",
-      "EntityId": "bf7be207-703a-44d8-9bf2-7bedbd3fafdb"
+      "EntityId": "3f63b437-78a1-4d17-a38a-a4b8310514cb"
     },
     {
       "PartId": "stringer-knuckle-v1-s1",
@@ -2722,7 +2722,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s1",
-      "EntityId": "8ad3e2bf-49d2-4b98-83cb-1632fff75992"
+      "EntityId": "64d358a3-aff4-4533-a6c2-0345d76ca193"
     },
     {
       "PartId": "stringer-knuckle-v1-s10",
@@ -2735,7 +2735,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s10",
-      "EntityId": "c57a299f-5a40-4dca-aab6-c16cc6023a01"
+      "EntityId": "3fe534dc-abd1-4eed-8a55-a76a8b312093"
     },
     {
       "PartId": "stringer-knuckle-v1-s11",
@@ -2748,7 +2748,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s11",
-      "EntityId": "29e193f6-80c8-41be-a41e-ef1c9f77ba86"
+      "EntityId": "b1a23698-95cb-454a-9dbd-28eca420d39b"
     },
     {
       "PartId": "stringer-knuckle-v1-s12",
@@ -2761,7 +2761,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s12",
-      "EntityId": "29543996-8974-44fd-a0ac-962cbf87cbc3"
+      "EntityId": "d52954b1-5ea4-45ee-a041-736a098c106c"
     },
     {
       "PartId": "stringer-knuckle-v1-s13",
@@ -2774,7 +2774,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s13",
-      "EntityId": "c8de27be-7422-4912-a9d9-83845236806b"
+      "EntityId": "60bd1c12-a147-458a-a230-14cd327ea11a"
     },
     {
       "PartId": "stringer-knuckle-v1-s14",
@@ -2787,7 +2787,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s14",
-      "EntityId": "ab365af9-9f66-49df-8709-093715af72b2"
+      "EntityId": "c30bc4a5-a4d4-4db9-9148-05607e5dd48c"
     },
     {
       "PartId": "stringer-knuckle-v1-s15",
@@ -2800,7 +2800,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s15",
-      "EntityId": "fb5d4659-a54f-4f62-9973-04996b8e18a2"
+      "EntityId": "077aee56-2687-4615-a26a-1bb2c5d47636"
     },
     {
       "PartId": "stringer-knuckle-v1-s16",
@@ -2813,7 +2813,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s16",
-      "EntityId": "8fbcee37-b7b6-4e0b-b795-7e2116a0fc0a"
+      "EntityId": "7abc4d18-d23b-46ca-a9dc-cce26090e54a"
     },
     {
       "PartId": "stringer-knuckle-v1-s17",
@@ -2826,7 +2826,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s17",
-      "EntityId": "78666fd8-6fc3-4bc4-8e77-f40d3a3c5b16"
+      "EntityId": "c23445a4-2004-4b8f-b7bc-8da291a76967"
     },
     {
       "PartId": "stringer-knuckle-v1-s18",
@@ -2839,7 +2839,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s18",
-      "EntityId": "19ba5985-c533-425f-ae64-91ce86d8ebd5"
+      "EntityId": "269d98d3-c25e-4257-9095-7aa594ee5cc9"
     },
     {
       "PartId": "stringer-knuckle-v1-s19",
@@ -2852,7 +2852,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s19",
-      "EntityId": "d90b8f1a-40c2-454b-8db1-7a37b367b84f"
+      "EntityId": "4e8b2af3-bba2-4012-bc4b-47c54ee1bb04"
     },
     {
       "PartId": "stringer-knuckle-v1-s2",
@@ -2865,7 +2865,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s2",
-      "EntityId": "ecb570e6-477c-4fa6-b6a9-cd74840937c9"
+      "EntityId": "49ee64e4-8b41-49a8-94c1-658ac3c5589d"
     },
     {
       "PartId": "stringer-knuckle-v1-s3",
@@ -2878,7 +2878,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s3",
-      "EntityId": "6164e523-ca55-441f-ad1d-72eceaab91b5"
+      "EntityId": "63f1b8eb-26f7-4b7a-83fa-0cd4810f4d83"
     },
     {
       "PartId": "stringer-knuckle-v1-s4",
@@ -2891,7 +2891,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s4",
-      "EntityId": "c139431d-825d-4032-b2c1-c7c75440a40c"
+      "EntityId": "118446ff-b074-4799-be94-29c73023a7f9"
     },
     {
       "PartId": "stringer-knuckle-v1-s5",
@@ -2904,7 +2904,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s5",
-      "EntityId": "be35b26d-6441-47a6-a89d-80a16142d9b0"
+      "EntityId": "428a980c-02bc-4166-8707-847c08356c0a"
     },
     {
       "PartId": "stringer-knuckle-v1-s6",
@@ -2917,7 +2917,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s6",
-      "EntityId": "afcd3c3b-8022-45b8-9649-cb3e88de223f"
+      "EntityId": "7f934486-cf15-478b-9281-cd06584bb95c"
     },
     {
       "PartId": "stringer-knuckle-v1-s7",
@@ -2930,7 +2930,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s7",
-      "EntityId": "4be2ce65-a92e-4bed-b01c-5f0f4e38fb22"
+      "EntityId": "2f066844-3e8f-49f7-a21c-8a2f556bcb6e"
     },
     {
       "PartId": "stringer-knuckle-v1-s8",
@@ -2943,7 +2943,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s8",
-      "EntityId": "490b6561-7690-46ea-9b15-19744b3b7f6e"
+      "EntityId": "e0293643-7bc1-4c7d-ada8-6a4c8edded20"
     },
     {
       "PartId": "stringer-knuckle-v1-s9",
@@ -2956,7 +2956,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v1-s9",
-      "EntityId": "d6ef5529-e610-4fd3-b6c7-f0ba766fefe7"
+      "EntityId": "de13f21c-2ad6-4a45-a914-cc7f1c629149"
     },
     {
       "PartId": "stringer-knuckle-v2-s0",
@@ -2969,7 +2969,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s0",
-      "EntityId": "ea80b201-32f1-4953-ad53-d28a16a2c7e3"
+      "EntityId": "1c8748a9-5aab-400f-a5ff-d11b1a05894f"
     },
     {
       "PartId": "stringer-knuckle-v2-s1",
@@ -2982,7 +2982,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s1",
-      "EntityId": "c8ea7c91-3321-4296-b2e3-8d4e0dc1b8c6"
+      "EntityId": "d02f4448-a819-4f65-a5ea-6a8e43b385b6"
     },
     {
       "PartId": "stringer-knuckle-v2-s10",
@@ -2995,7 +2995,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s10",
-      "EntityId": "ba05b5ec-94ce-453e-85e9-96c7f8d1a345"
+      "EntityId": "2ed2bd40-da44-49a3-a7d1-caf97457c3b6"
     },
     {
       "PartId": "stringer-knuckle-v2-s11",
@@ -3008,7 +3008,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s11",
-      "EntityId": "e26f840e-b926-4477-9631-43c04c5234d0"
+      "EntityId": "d15f209f-0d4e-4e45-87f3-94a2490b0964"
     },
     {
       "PartId": "stringer-knuckle-v2-s12",
@@ -3021,7 +3021,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s12",
-      "EntityId": "8a005a45-61cc-4716-9bd6-30bfb945b54e"
+      "EntityId": "8ec57556-0f55-4a19-98a3-99db3fb9e7c5"
     },
     {
       "PartId": "stringer-knuckle-v2-s13",
@@ -3034,7 +3034,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s13",
-      "EntityId": "c1fd7499-f33c-47f4-8bd0-e21adccc0bdd"
+      "EntityId": "48ea6783-4005-4fbb-b65e-6b7b0622bfd1"
     },
     {
       "PartId": "stringer-knuckle-v2-s14",
@@ -3047,7 +3047,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s14",
-      "EntityId": "5e97395a-93fe-4b27-88c6-d8a660dc141d"
+      "EntityId": "838c847f-5707-412f-9e0a-d09d04e7084f"
     },
     {
       "PartId": "stringer-knuckle-v2-s15",
@@ -3060,7 +3060,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s15",
-      "EntityId": "ca8a06f2-0a63-4f98-91e3-e859c2848eb8"
+      "EntityId": "659650a3-42e3-4398-b4ae-382602250270"
     },
     {
       "PartId": "stringer-knuckle-v2-s16",
@@ -3073,7 +3073,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s16",
-      "EntityId": "88fdbbd4-94a2-4ae4-8bc8-533c045cf6c8"
+      "EntityId": "303d9dd5-2c32-4e75-8b8b-10df14739a37"
     },
     {
       "PartId": "stringer-knuckle-v2-s17",
@@ -3086,7 +3086,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s17",
-      "EntityId": "0eac1f12-a365-48d7-8710-6cf00baef63a"
+      "EntityId": "b2cbe5e1-649b-4d64-8b83-09eb60f3a227"
     },
     {
       "PartId": "stringer-knuckle-v2-s18",
@@ -3099,7 +3099,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s18",
-      "EntityId": "a2ec00c6-05a0-453c-b4d0-d1652e30495d"
+      "EntityId": "a1ce68f2-e6da-45e0-b8a4-390118e3ca2a"
     },
     {
       "PartId": "stringer-knuckle-v2-s19",
@@ -3112,7 +3112,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s19",
-      "EntityId": "7b8a4e96-6af5-4738-aaf3-e42bf1c1780b"
+      "EntityId": "cc533df2-d5ae-4ec5-9bcb-3c3d2abf4dea"
     },
     {
       "PartId": "stringer-knuckle-v2-s2",
@@ -3125,7 +3125,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s2",
-      "EntityId": "8b9dd514-ccd9-4938-8733-fed79e97c6c6"
+      "EntityId": "35347b44-ac46-4430-97e0-1d8f71c719f5"
     },
     {
       "PartId": "stringer-knuckle-v2-s3",
@@ -3138,7 +3138,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s3",
-      "EntityId": "f13d7ac2-4ba8-436d-997b-e97f6ed2e91c"
+      "EntityId": "61eee168-5090-42a4-b3b3-bf6439d35abe"
     },
     {
       "PartId": "stringer-knuckle-v2-s4",
@@ -3151,7 +3151,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s4",
-      "EntityId": "037694af-c6e7-41fc-8b9e-58983cb1f9ef"
+      "EntityId": "28122677-51f8-4a70-9d5a-092c3b92f375"
     },
     {
       "PartId": "stringer-knuckle-v2-s5",
@@ -3164,7 +3164,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s5",
-      "EntityId": "ed499e37-4822-4e63-9396-8d5081ef317b"
+      "EntityId": "cb7ec08c-18f7-4fb8-aabd-811e973eef56"
     },
     {
       "PartId": "stringer-knuckle-v2-s6",
@@ -3177,7 +3177,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s6",
-      "EntityId": "d1b10940-5615-45d3-8f18-5b3244b362a9"
+      "EntityId": "e254a7c8-1d59-4c39-a161-d276e86224b5"
     },
     {
       "PartId": "stringer-knuckle-v2-s7",
@@ -3190,7 +3190,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s7",
-      "EntityId": "a74d95d9-786f-4e47-b518-3c61a6db303e"
+      "EntityId": "e00eee99-27ff-41da-bb3c-c5c37f4c6a7f"
     },
     {
       "PartId": "stringer-knuckle-v2-s8",
@@ -3203,7 +3203,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s8",
-      "EntityId": "0ee1dc0e-7e7d-45bc-982e-6f31bb9195e9"
+      "EntityId": "8e91ddc6-75ba-4df1-bd61-c6472ed23f97"
     },
     {
       "PartId": "stringer-knuckle-v2-s9",
@@ -3216,7 +3216,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v2-s9",
-      "EntityId": "418096c0-3c34-4efd-ba7b-be14585d9c2c"
+      "EntityId": "c0ff70d4-ac03-4100-8410-71fe705fe80b"
     },
     {
       "PartId": "stringer-knuckle-v3-s0",
@@ -3229,7 +3229,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s0",
-      "EntityId": "1d944c0b-c148-4c43-8e18-b4cbf4afc728"
+      "EntityId": "9d002f5e-24b9-42e0-9def-13fad6496085"
     },
     {
       "PartId": "stringer-knuckle-v3-s1",
@@ -3242,7 +3242,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s1",
-      "EntityId": "133c4585-38d2-4177-97fd-8ec5ebc3ebaa"
+      "EntityId": "33de9fb9-6e39-4d82-93ba-02614d1ac119"
     },
     {
       "PartId": "stringer-knuckle-v3-s10",
@@ -3255,7 +3255,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s10",
-      "EntityId": "4ed2a8ea-7caf-4fb8-a3b2-12eb4d74f1f1"
+      "EntityId": "44de91eb-ec8d-486d-b9e4-fb95eda48137"
     },
     {
       "PartId": "stringer-knuckle-v3-s11",
@@ -3268,7 +3268,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s11",
-      "EntityId": "00e2fc83-df71-40b4-9791-419e560fada5"
+      "EntityId": "63bd9167-5cdc-4689-8b79-93cbc317a1f7"
     },
     {
       "PartId": "stringer-knuckle-v3-s12",
@@ -3281,7 +3281,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s12",
-      "EntityId": "4774c90d-7478-4a7d-94ad-17963d58ad8c"
+      "EntityId": "f0fd2a35-569b-4ac0-ae71-02022b15f53f"
     },
     {
       "PartId": "stringer-knuckle-v3-s13",
@@ -3294,7 +3294,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s13",
-      "EntityId": "0417e132-f63b-46c2-8300-d3f3bb3848b8"
+      "EntityId": "644023eb-1592-40eb-ad9e-846b79a598dc"
     },
     {
       "PartId": "stringer-knuckle-v3-s14",
@@ -3307,7 +3307,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s14",
-      "EntityId": "f55fd943-5afa-4c44-9914-895b3587d5a3"
+      "EntityId": "f2d57052-40f2-40f5-8fc9-3d27d1c0bd35"
     },
     {
       "PartId": "stringer-knuckle-v3-s15",
@@ -3320,7 +3320,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s15",
-      "EntityId": "4f60c722-1999-41da-af23-d8c448f33e36"
+      "EntityId": "7f43d62a-8135-488f-ad83-d7e0cd7e286b"
     },
     {
       "PartId": "stringer-knuckle-v3-s16",
@@ -3333,7 +3333,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s16",
-      "EntityId": "85e9efca-0cc1-46b7-91b4-cf09fc995e14"
+      "EntityId": "6b9d3c25-83de-4c25-be1e-f89296483f8e"
     },
     {
       "PartId": "stringer-knuckle-v3-s17",
@@ -3346,7 +3346,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s17",
-      "EntityId": "5a202963-172c-4e4a-bf6f-223b58c430ce"
+      "EntityId": "0411832c-b4f9-4df0-8422-c0dcd1dcd95f"
     },
     {
       "PartId": "stringer-knuckle-v3-s18",
@@ -3359,7 +3359,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s18",
-      "EntityId": "3f7fa7b8-dd6c-4274-80fc-5d9c3d90249a"
+      "EntityId": "4f079e94-bed2-4950-8c85-196babc818a1"
     },
     {
       "PartId": "stringer-knuckle-v3-s19",
@@ -3372,7 +3372,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s19",
-      "EntityId": "963c2574-5649-4a7e-88af-9b786ec6fd21"
+      "EntityId": "f18f530a-cfc8-446a-9022-9da02b18de46"
     },
     {
       "PartId": "stringer-knuckle-v3-s2",
@@ -3385,7 +3385,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s2",
-      "EntityId": "512fbe0d-854c-4284-8c2e-9cdd5fd6fc3a"
+      "EntityId": "caa6f8be-e9cb-423d-ac4b-983fd93b2a4e"
     },
     {
       "PartId": "stringer-knuckle-v3-s3",
@@ -3398,7 +3398,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s3",
-      "EntityId": "d216487c-055b-44ec-84e6-773b0445a37c"
+      "EntityId": "25d4bb1a-529b-4bb6-9edc-cb757cfc3512"
     },
     {
       "PartId": "stringer-knuckle-v3-s4",
@@ -3411,7 +3411,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s4",
-      "EntityId": "a61ce06e-4044-4fcf-84da-bb03ecff3c5a"
+      "EntityId": "3114a251-5a97-4bd4-bff9-91cc87fbdb7d"
     },
     {
       "PartId": "stringer-knuckle-v3-s5",
@@ -3424,7 +3424,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s5",
-      "EntityId": "cded8e95-ce19-4a15-92dc-bdceef9c0118"
+      "EntityId": "843845fe-ece5-4faf-8953-93271923fe50"
     },
     {
       "PartId": "stringer-knuckle-v3-s6",
@@ -3437,7 +3437,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s6",
-      "EntityId": "5051f5bc-7ce7-44f2-97df-36212cc0bd95"
+      "EntityId": "e363609b-897b-434d-bd53-04db5b6b3328"
     },
     {
       "PartId": "stringer-knuckle-v3-s7",
@@ -3450,7 +3450,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s7",
-      "EntityId": "9e7c349a-0c7d-4802-a553-fd1a6edca6c2"
+      "EntityId": "e6569ed2-0ffa-4ac8-bb67-697d5aee15c2"
     },
     {
       "PartId": "stringer-knuckle-v3-s8",
@@ -3463,7 +3463,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s8",
-      "EntityId": "21d3ffc9-9b81-4146-88f7-8aa3039be140"
+      "EntityId": "6f80eeb5-f967-4260-8560-8eea79aa82b8"
     },
     {
       "PartId": "stringer-knuckle-v3-s9",
@@ -3476,7 +3476,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v3-s9",
-      "EntityId": "aa796d9b-cff0-4361-a111-34d615bd4d2f"
+      "EntityId": "d059da49-670f-4079-8050-83e13cf59407"
     },
     {
       "PartId": "stringer-knuckle-v4-s0",
@@ -3489,7 +3489,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s0",
-      "EntityId": "027d256d-8ce3-41cc-a1ec-d2b34de614ce"
+      "EntityId": "cc49e241-015a-4d21-acdf-9287aa4c9db7"
     },
     {
       "PartId": "stringer-knuckle-v4-s1",
@@ -3502,7 +3502,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s1",
-      "EntityId": "f1d2d6c9-2f84-43d2-a91b-207400f23470"
+      "EntityId": "52143c2c-c63d-4c59-94c4-6b38e7f46acc"
     },
     {
       "PartId": "stringer-knuckle-v4-s10",
@@ -3515,7 +3515,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s10",
-      "EntityId": "c8f62ff0-ef41-4c15-baa1-2dc438eb1a47"
+      "EntityId": "449c94c6-7b9c-4866-86c1-5fe6afb37d4d"
     },
     {
       "PartId": "stringer-knuckle-v4-s11",
@@ -3528,7 +3528,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s11",
-      "EntityId": "57f720fb-8269-4539-9d5f-816ecb7cfcff"
+      "EntityId": "ff3b449e-125d-4802-9827-a33ae30e47f4"
     },
     {
       "PartId": "stringer-knuckle-v4-s12",
@@ -3541,7 +3541,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s12",
-      "EntityId": "059513ff-9cd4-43ec-8114-a222f92f2f8f"
+      "EntityId": "5bf24fee-e54b-4a3c-adf8-19f8bd495018"
     },
     {
       "PartId": "stringer-knuckle-v4-s13",
@@ -3554,7 +3554,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s13",
-      "EntityId": "31a333c3-d74e-48d7-81a9-75ee5fe3a126"
+      "EntityId": "2bafba3c-4a7a-4d00-86b4-7ccacb634038"
     },
     {
       "PartId": "stringer-knuckle-v4-s14",
@@ -3567,7 +3567,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s14",
-      "EntityId": "7712ad1d-0faa-4631-8c62-178951f50107"
+      "EntityId": "f57d60bd-10d0-4af7-94cf-047f34dd5d34"
     },
     {
       "PartId": "stringer-knuckle-v4-s15",
@@ -3580,7 +3580,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s15",
-      "EntityId": "d233dba5-f5a9-41e6-a08c-5e217aad66d3"
+      "EntityId": "720c8091-a309-4f23-a2c6-844f9ccdba30"
     },
     {
       "PartId": "stringer-knuckle-v4-s16",
@@ -3593,7 +3593,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s16",
-      "EntityId": "4e6c5920-c327-430f-a806-aa74a9a74df6"
+      "EntityId": "fb92dc2a-b767-44cd-a268-dc7efa03a243"
     },
     {
       "PartId": "stringer-knuckle-v4-s17",
@@ -3606,7 +3606,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s17",
-      "EntityId": "c3dccf89-a831-45a8-b378-afdb84051bd0"
+      "EntityId": "5d58f9c1-b571-4a8d-a971-48a4539f32a0"
     },
     {
       "PartId": "stringer-knuckle-v4-s18",
@@ -3619,7 +3619,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s18",
-      "EntityId": "2be4582f-60e6-4cf8-ba72-116940ef9f18"
+      "EntityId": "7ba691d2-f6cc-49cc-8d76-4ec365c42c33"
     },
     {
       "PartId": "stringer-knuckle-v4-s19",
@@ -3632,7 +3632,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s19",
-      "EntityId": "acc302d9-7993-4d83-9830-b04955432a68"
+      "EntityId": "54e0172b-3efc-4a18-8df4-4a8e48697009"
     },
     {
       "PartId": "stringer-knuckle-v4-s2",
@@ -3645,7 +3645,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s2",
-      "EntityId": "03a97804-672a-419f-843a-8696b95ebc00"
+      "EntityId": "5cdec30f-a896-4d77-a7f7-439281ad376f"
     },
     {
       "PartId": "stringer-knuckle-v4-s3",
@@ -3658,7 +3658,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s3",
-      "EntityId": "9bf69e5e-33e2-4664-8866-58dafed94b0f"
+      "EntityId": "306967cd-be7e-40c1-9d15-8a0f0188fbc6"
     },
     {
       "PartId": "stringer-knuckle-v4-s4",
@@ -3671,7 +3671,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s4",
-      "EntityId": "3372f2a1-b43a-4e7d-973e-3df4297442a0"
+      "EntityId": "f7ead087-8d21-4bbe-9e73-d50142c36a12"
     },
     {
       "PartId": "stringer-knuckle-v4-s5",
@@ -3684,7 +3684,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s5",
-      "EntityId": "57de4e27-b9b8-43a2-840e-784413324eb0"
+      "EntityId": "18bb3581-0b68-49b3-9ede-ccc90e8e9805"
     },
     {
       "PartId": "stringer-knuckle-v4-s6",
@@ -3697,7 +3697,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s6",
-      "EntityId": "860d3094-339c-422b-bdd8-67279d644743"
+      "EntityId": "1fc029a8-0a69-4553-9ddc-703271d03592"
     },
     {
       "PartId": "stringer-knuckle-v4-s7",
@@ -3710,7 +3710,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s7",
-      "EntityId": "ef8b5062-84a3-4056-be2f-586ad40143ba"
+      "EntityId": "0f694daa-5c90-4a33-886d-30eaa3612271"
     },
     {
       "PartId": "stringer-knuckle-v4-s8",
@@ -3723,7 +3723,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s8",
-      "EntityId": "354bc471-4091-4c5f-a762-1de52093d5ce"
+      "EntityId": "e18cfe8f-35c2-4ef4-b560-9e23d2e8d6a1"
     },
     {
       "PartId": "stringer-knuckle-v4-s9",
@@ -3736,7 +3736,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v4-s9",
-      "EntityId": "a3e1e3c5-631c-4168-8a4a-f72c8e02ee8e"
+      "EntityId": "d7ed3590-3dd7-4c96-8615-a9283be26a0a"
     },
     {
       "PartId": "stringer-knuckle-v5-s0",
@@ -3749,7 +3749,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s0",
-      "EntityId": "82e700d8-2a82-4422-9f1a-320f957906be"
+      "EntityId": "d5e45c4e-5bf6-4a2e-9501-19d9d6c30535"
     },
     {
       "PartId": "stringer-knuckle-v5-s1",
@@ -3762,7 +3762,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s1",
-      "EntityId": "bfa000ae-2af1-493e-b124-37429accce1f"
+      "EntityId": "2109d5a0-82e2-46fb-8d73-504bbf0cf583"
     },
     {
       "PartId": "stringer-knuckle-v5-s10",
@@ -3775,7 +3775,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s10",
-      "EntityId": "13adc8df-3c59-4b2c-858c-516d55128ca9"
+      "EntityId": "290fdc04-d155-43ca-8113-75ba018e3b09"
     },
     {
       "PartId": "stringer-knuckle-v5-s11",
@@ -3788,7 +3788,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s11",
-      "EntityId": "7c114c31-3c3d-422e-ae7c-a81fea5c5067"
+      "EntityId": "7dd04b53-da55-4f63-a432-0d5696b562ff"
     },
     {
       "PartId": "stringer-knuckle-v5-s12",
@@ -3801,7 +3801,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s12",
-      "EntityId": "ce4382ed-4ef1-4d79-805f-4843efe47436"
+      "EntityId": "33ebfc63-0d0e-4d65-9de9-49cc29d39b1a"
     },
     {
       "PartId": "stringer-knuckle-v5-s13",
@@ -3814,7 +3814,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s13",
-      "EntityId": "1028b523-a6cd-48ec-a9fe-89efe527a023"
+      "EntityId": "48366389-850f-4b3b-af46-8f9aa1ebaa20"
     },
     {
       "PartId": "stringer-knuckle-v5-s14",
@@ -3827,7 +3827,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s14",
-      "EntityId": "ea3cb912-c009-4f9b-977f-fb9c4e65cdcb"
+      "EntityId": "fbfc0b8a-2390-4c12-9bef-d5673aa65d05"
     },
     {
       "PartId": "stringer-knuckle-v5-s15",
@@ -3840,7 +3840,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s15",
-      "EntityId": "a2416b44-c89f-41e5-ac14-77096fcf716b"
+      "EntityId": "533cdd19-ed95-4198-ab43-c3162b6d981f"
     },
     {
       "PartId": "stringer-knuckle-v5-s16",
@@ -3853,7 +3853,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s16",
-      "EntityId": "9eb09c50-59bf-4bbf-b6b3-2291fade3942"
+      "EntityId": "8b856d04-89df-4af1-b08c-0b9b615f00e9"
     },
     {
       "PartId": "stringer-knuckle-v5-s17",
@@ -3866,7 +3866,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s17",
-      "EntityId": "a1244266-ef81-4981-92ba-9a51843c3290"
+      "EntityId": "4e42c876-a5cc-414d-8c70-e53dfcde1473"
     },
     {
       "PartId": "stringer-knuckle-v5-s18",
@@ -3879,7 +3879,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s18",
-      "EntityId": "24b11b89-9f38-4fb2-8d50-590a2d19e108"
+      "EntityId": "31d354cb-8010-4d43-ab0f-2c82dafb0cd0"
     },
     {
       "PartId": "stringer-knuckle-v5-s19",
@@ -3892,7 +3892,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s19",
-      "EntityId": "36d974c4-ba93-448f-bed3-e0b2f6275fc1"
+      "EntityId": "73910b44-d2d3-4748-92d6-7ccfa0b4cc09"
     },
     {
       "PartId": "stringer-knuckle-v5-s2",
@@ -3905,7 +3905,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s2",
-      "EntityId": "089a034b-7073-4871-9db5-46c157c2ce08"
+      "EntityId": "7f806e50-3415-462c-81c1-191b6e0d1442"
     },
     {
       "PartId": "stringer-knuckle-v5-s3",
@@ -3918,7 +3918,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s3",
-      "EntityId": "bce8d0aa-26f1-42c5-9569-517cd48f04c6"
+      "EntityId": "9f73e82a-5c3d-4294-8e37-2fb899f9cf37"
     },
     {
       "PartId": "stringer-knuckle-v5-s4",
@@ -3931,7 +3931,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s4",
-      "EntityId": "26daa057-4d9f-499c-b96e-27c577556b76"
+      "EntityId": "cc1ba617-79cb-4798-a302-5f6ba74583f3"
     },
     {
       "PartId": "stringer-knuckle-v5-s5",
@@ -3944,7 +3944,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s5",
-      "EntityId": "44995b63-9284-437f-b844-ccb67ee51189"
+      "EntityId": "a675b84c-f96e-4674-a5fe-e3379dc8b51c"
     },
     {
       "PartId": "stringer-knuckle-v5-s6",
@@ -3957,7 +3957,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s6",
-      "EntityId": "7496e372-af1b-4c10-a403-6998d14484f0"
+      "EntityId": "184dbad4-bfbf-4bd0-87a2-0fb1d13f2a67"
     },
     {
       "PartId": "stringer-knuckle-v5-s7",
@@ -3970,7 +3970,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s7",
-      "EntityId": "3e40aaa3-77c3-4ab7-85b3-5495f0831523"
+      "EntityId": "59915048-6924-4283-8f55-ec801c87c59e"
     },
     {
       "PartId": "stringer-knuckle-v5-s8",
@@ -3983,7 +3983,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s8",
-      "EntityId": "746a4fed-41ea-4aec-ad3c-9fc517b6d129"
+      "EntityId": "04038cca-f0fb-449a-a279-fc6b8f47ec05"
     },
     {
       "PartId": "stringer-knuckle-v5-s9",
@@ -3996,7 +3996,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v5-s9",
-      "EntityId": "25212b14-60d1-48d9-8385-1d7b0392adb2"
+      "EntityId": "939ad2ee-704e-49c1-8c01-8f1fd2638567"
     },
     {
       "PartId": "stringer-knuckle-v6-s0",
@@ -4009,7 +4009,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s0",
-      "EntityId": "5952d9d3-c5b6-4b25-a553-915572c48f5b"
+      "EntityId": "6cf15c9a-9ab6-4b65-aa97-0f1e9e869a3a"
     },
     {
       "PartId": "stringer-knuckle-v6-s1",
@@ -4022,7 +4022,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s1",
-      "EntityId": "f12a5b0b-c987-41c7-9fe1-3e601cc9d56b"
+      "EntityId": "73aa0737-9395-4d00-9e6a-ac71114eb3a9"
     },
     {
       "PartId": "stringer-knuckle-v6-s10",
@@ -4035,7 +4035,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s10",
-      "EntityId": "cef84f38-39dc-4270-9c2c-4bb01791dddf"
+      "EntityId": "166a06a6-c51b-4084-a067-f75e835101ee"
     },
     {
       "PartId": "stringer-knuckle-v6-s11",
@@ -4048,7 +4048,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s11",
-      "EntityId": "cb6fbf6e-f3d3-4ad1-8de6-b590aff129e2"
+      "EntityId": "c22f77cd-2770-4782-a1f0-bcb4f0702420"
     },
     {
       "PartId": "stringer-knuckle-v6-s12",
@@ -4061,7 +4061,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s12",
-      "EntityId": "ae70c57b-344f-470f-bd47-5c1c3871e8c7"
+      "EntityId": "2baf5e27-b19f-4a9d-95e0-3754c2e7a89b"
     },
     {
       "PartId": "stringer-knuckle-v6-s13",
@@ -4074,7 +4074,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s13",
-      "EntityId": "76f0f206-c169-45d6-8742-9ef534269427"
+      "EntityId": "ad216696-4fae-4374-8592-db7b262474e1"
     },
     {
       "PartId": "stringer-knuckle-v6-s14",
@@ -4087,7 +4087,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s14",
-      "EntityId": "1060295a-31cd-4d2f-b743-4736e8956072"
+      "EntityId": "5a5989e1-924b-413d-b1e6-5346d9e27529"
     },
     {
       "PartId": "stringer-knuckle-v6-s15",
@@ -4100,7 +4100,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s15",
-      "EntityId": "03fe5888-7fdf-4889-a624-fe6d4e40fb5e"
+      "EntityId": "5271f8d8-3cae-4d04-914e-cdb057837ddb"
     },
     {
       "PartId": "stringer-knuckle-v6-s16",
@@ -4113,7 +4113,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s16",
-      "EntityId": "00162607-de53-4f88-97ff-32d9082093b0"
+      "EntityId": "d39ba15e-bea9-481a-ba78-e9a1ed8a3cb0"
     },
     {
       "PartId": "stringer-knuckle-v6-s17",
@@ -4126,7 +4126,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s17",
-      "EntityId": "a7fc06a9-1b50-476e-a74a-fca0a4edd876"
+      "EntityId": "2e06e973-4d97-410d-9040-7054633e4ffb"
     },
     {
       "PartId": "stringer-knuckle-v6-s18",
@@ -4139,7 +4139,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s18",
-      "EntityId": "e99f6b8e-7645-498e-8054-780e445147fc"
+      "EntityId": "eaf9bbb1-c50a-484c-a284-233051d18654"
     },
     {
       "PartId": "stringer-knuckle-v6-s19",
@@ -4152,7 +4152,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s19",
-      "EntityId": "2f0bea3a-7701-4319-ae2d-87f1588de016"
+      "EntityId": "367158e6-b456-4cd6-a0dc-fc17507cf9ac"
     },
     {
       "PartId": "stringer-knuckle-v6-s2",
@@ -4165,7 +4165,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s2",
-      "EntityId": "2293243f-eddf-4764-b55b-3a864552bdcd"
+      "EntityId": "1899a7b8-8eca-413f-a396-f51d20d9918e"
     },
     {
       "PartId": "stringer-knuckle-v6-s3",
@@ -4178,7 +4178,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s3",
-      "EntityId": "e4a880a2-86ab-4159-b756-e3212d7fb17f"
+      "EntityId": "0d3f9bc6-151b-4f11-92f8-bb0abf3f2bfe"
     },
     {
       "PartId": "stringer-knuckle-v6-s4",
@@ -4191,7 +4191,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s4",
-      "EntityId": "e16ff20a-2b9f-4bd2-bbd0-d01e31ed315e"
+      "EntityId": "a8f39e3d-eb57-4ed6-b9cb-1de3c1390ae1"
     },
     {
       "PartId": "stringer-knuckle-v6-s5",
@@ -4204,7 +4204,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s5",
-      "EntityId": "8f158e6a-86b4-4a6f-8cf8-17bd442991fe"
+      "EntityId": "97938d0e-041f-42fc-b0ba-a1c4c54b6147"
     },
     {
       "PartId": "stringer-knuckle-v6-s6",
@@ -4217,7 +4217,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s6",
-      "EntityId": "6ff92f72-47ad-4d85-8aa4-c577dc157a46"
+      "EntityId": "06b72876-3f2f-488d-b03c-fedac4630e20"
     },
     {
       "PartId": "stringer-knuckle-v6-s7",
@@ -4230,7 +4230,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s7",
-      "EntityId": "49dceaff-1a48-4a72-8795-e89baa1cabbd"
+      "EntityId": "3c0c634e-44eb-4b0a-b0f7-f2d6c0a965d8"
     },
     {
       "PartId": "stringer-knuckle-v6-s8",
@@ -4243,7 +4243,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s8",
-      "EntityId": "20be342c-e61d-4d07-ada1-7b41532ad30f"
+      "EntityId": "92c7a7fa-1751-465f-9709-6a19a0d73052"
     },
     {
       "PartId": "stringer-knuckle-v6-s9",
@@ -4256,7 +4256,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v6-s9",
-      "EntityId": "101ced3b-b64c-4650-902b-d18bc0ffbf13"
+      "EntityId": "a957c9ed-5964-4865-a298-84432723a480"
     },
     {
       "PartId": "stringer-knuckle-v7-s0",
@@ -4269,7 +4269,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s0",
-      "EntityId": "59cb640a-3cd1-465d-b3cc-5beaf4f74400"
+      "EntityId": "50342f2e-e55a-4116-968a-de5f980013a4"
     },
     {
       "PartId": "stringer-knuckle-v7-s1",
@@ -4282,7 +4282,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s1",
-      "EntityId": "e26aa0ab-e33f-4c05-a583-a8907fc7b9c9"
+      "EntityId": "d0df0d43-f997-4a59-a915-f93196e9bcc7"
     },
     {
       "PartId": "stringer-knuckle-v7-s10",
@@ -4295,7 +4295,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s10",
-      "EntityId": "f9780ae5-8488-4058-8947-b86f8b9707f7"
+      "EntityId": "da264949-3a5c-4f03-90e1-7bbe3abdb1ae"
     },
     {
       "PartId": "stringer-knuckle-v7-s11",
@@ -4308,7 +4308,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s11",
-      "EntityId": "c952a5ba-1f9c-45e3-a218-7b82585acca2"
+      "EntityId": "635aca33-c1f5-41cc-a82c-279179584358"
     },
     {
       "PartId": "stringer-knuckle-v7-s12",
@@ -4321,7 +4321,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s12",
-      "EntityId": "62228dfd-01c9-411a-8b19-0bcc341a0ac0"
+      "EntityId": "5e8fe55d-ec0d-4fd5-8f29-10180fc74eca"
     },
     {
       "PartId": "stringer-knuckle-v7-s13",
@@ -4334,7 +4334,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s13",
-      "EntityId": "18ee775b-e56e-428e-9aee-13d7f87bd92d"
+      "EntityId": "a97dbe1c-43e9-4dad-9f2a-7645b8044830"
     },
     {
       "PartId": "stringer-knuckle-v7-s14",
@@ -4347,7 +4347,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s14",
-      "EntityId": "df2cf782-233f-43a8-a6b5-01e40fe63977"
+      "EntityId": "0340ba4a-c466-4865-8878-dbc05dc30727"
     },
     {
       "PartId": "stringer-knuckle-v7-s15",
@@ -4360,7 +4360,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s15",
-      "EntityId": "ffead7d2-bddd-4b0e-8c78-316286298982"
+      "EntityId": "596209b7-050b-41b8-960f-8c341f670f23"
     },
     {
       "PartId": "stringer-knuckle-v7-s16",
@@ -4373,7 +4373,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s16",
-      "EntityId": "49bb194b-cded-4dc0-89dd-abd1c2f751ea"
+      "EntityId": "13b71390-a742-496f-9eaa-728e7a8f713b"
     },
     {
       "PartId": "stringer-knuckle-v7-s17",
@@ -4386,7 +4386,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s17",
-      "EntityId": "38e86572-c38c-457d-ac1f-6d7116ae8650"
+      "EntityId": "dd9920a8-bf7a-4b24-bd0e-c2b41ee7d2c7"
     },
     {
       "PartId": "stringer-knuckle-v7-s18",
@@ -4399,7 +4399,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s18",
-      "EntityId": "07f70fcd-b825-47a8-b42d-fdb1a27a7a7c"
+      "EntityId": "92f1d9b9-ac10-49f2-8a6d-5a65f32f8c84"
     },
     {
       "PartId": "stringer-knuckle-v7-s19",
@@ -4412,7 +4412,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s19",
-      "EntityId": "fed59a0b-45f1-45d5-8365-7f24c35b77d3"
+      "EntityId": "f3c063c7-cba7-4d90-9fdb-e75623425a6b"
     },
     {
       "PartId": "stringer-knuckle-v7-s2",
@@ -4425,7 +4425,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s2",
-      "EntityId": "a8070808-2c2d-4894-9e54-4acb575c53cc"
+      "EntityId": "1487d533-d59f-463c-8397-eca0e2c5d6fc"
     },
     {
       "PartId": "stringer-knuckle-v7-s3",
@@ -4438,7 +4438,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s3",
-      "EntityId": "3c86b6a9-85aa-4bb6-9201-6e31533d2a58"
+      "EntityId": "8c5e6acd-f3d0-43d6-b572-41f465032fea"
     },
     {
       "PartId": "stringer-knuckle-v7-s4",
@@ -4451,7 +4451,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s4",
-      "EntityId": "57edc22d-abe4-4d62-b2fe-667d0902ca74"
+      "EntityId": "157775dd-54a7-4788-b4ea-bef936438c46"
     },
     {
       "PartId": "stringer-knuckle-v7-s5",
@@ -4464,7 +4464,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s5",
-      "EntityId": "3a9eb6e0-dc19-4376-9789-0ebfa77d45ba"
+      "EntityId": "908adf15-b93d-4d17-8469-5c92de200735"
     },
     {
       "PartId": "stringer-knuckle-v7-s6",
@@ -4477,7 +4477,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s6",
-      "EntityId": "efb60645-1d98-4423-a668-b4c7be9d9f46"
+      "EntityId": "3d03e6f7-a485-456d-9729-7cd92b581a12"
     },
     {
       "PartId": "stringer-knuckle-v7-s7",
@@ -4490,7 +4490,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s7",
-      "EntityId": "2fdacd1c-6768-4700-8286-b4ac334c2513"
+      "EntityId": "c545c610-5eb2-4161-bd4a-76b1f0b033fa"
     },
     {
       "PartId": "stringer-knuckle-v7-s8",
@@ -4503,7 +4503,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s8",
-      "EntityId": "95a52d23-51b8-4fea-b413-3d725874cff8"
+      "EntityId": "871ab46c-f0d2-4991-86f1-4fa3ad351717"
     },
     {
       "PartId": "stringer-knuckle-v7-s9",
@@ -4516,7 +4516,7 @@
       "ExpectedBoundary": "Swept rect section along outer-hull knuckle path",
       "BoundaryMatch": "ok: classified",
       "DisplayName": "stringer-knuckle-v7-s9",
-      "EntityId": "67106e91-9d1f-42e8-af44-8a6c801dec89"
+      "EntityId": "7f86e6f9-a9e9-429f-82f0-426fff0cc882"
     }
   ]
 }

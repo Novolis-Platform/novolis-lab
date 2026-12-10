@@ -78,9 +78,16 @@ internal static class CalypsoFabReleaseChecks
 
         if (manifest.Totals is not null && manifest.Totals.HullSkinAreaM2 > 0)
         {
-            var golden = 3796.055f;
-            var rel = MathF.Abs(manifest.Totals.HullSkinAreaM2 - golden) / golden;
-            Add("hull area vs manufacturer rollup", rel < 0.08f, $"delta={rel:P1}");
+            try
+            {
+                var golden = CalypsoLockGenerator.ReadManufacturerOuterSkinAreaM2();
+                var rel = MathF.Abs(manifest.Totals.HullSkinAreaM2 - golden) / golden;
+                Add("hull area vs manufacturer rollup", rel < 0.08f, $"delta={rel:P1}");
+            }
+            catch (Exception ex)
+            {
+                Add("hull area vs manufacturer rollup", false, ex.Message);
+            }
         }
 
         var outDir = fabOutputDirectory is not null

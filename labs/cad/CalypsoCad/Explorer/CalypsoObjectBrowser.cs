@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using System.Text.Json;
 using CalypsoCad.Drawing;
 using CalypsoCad.Export;
 using CalypsoCad.Model;
@@ -23,7 +24,23 @@ internal sealed class CalypsoObjectBrowser : UserControl
     private readonly TextBox _search;
     private readonly TextBlock _inspector;
     private readonly Dictionary<string, TreeViewItem> _itemsById = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _expandedIds = new(StringComparer.OrdinalIgnoreCase);
     private string _filter = "";
+    private string? _selectedNodeId;
+    private bool _treeStateInitialized;
+    private bool _restoringTreeState;
+
+    private static readonly JsonSerializerOptions LayoutJsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    private static string LayoutStatePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Novolis",
+        "CalypsoCad",
+        "explorer-tree-layout.json");
 
     public CalypsoObjectBrowser(CalypsoViewportController controller)
     {
@@ -44,9 +61,11 @@ internal sealed class CalypsoObjectBrowser : UserControl
         _tree = new TreeView
         {
             FontSize = 11,
-            MaxHeight = 320,
+            MaxHeight = 440,
         };
         _tree.SelectionChanged += OnTreeSelectionChanged;
+
+        LoadTreeLayout();
 
         _inspector = new TextBlock
         {
@@ -101,13 +120,13 @@ internal sealed class CalypsoObjectBrowser : UserControl
         }
 
         var root = new StackPanel { Spacing = 2 };
-        root.Children.Add(Header("Object browser"));
+        root.Children.Add(Header("Ship hierarchy / ownership"));
         if (_controller.Session.Visibility.IsolationActive)
             root.Children.Add(Hint("ISOLATION active — Exit iso restores prior visibility."));
         root.Children.Add(_search);
         root.Children.Add(_tree);
         root.Children.Add(actions);
-        root.Children.Add(Hint("Visibility: Inherit / Visible / Hidden on each row. Isolate uses the same service."));
+        root.Children.Add(Hint("Structure → systems → decks → compartments. Visibility is separate from ownership."));
         root.Children.Add(isolates);
         root.Children.Add(Hint("Presets:"));
         root.Children.Add(presets);
@@ -129,16 +148,31 @@ internal sealed class CalypsoObjectBrowser : UserControl
 
     public void RebuildTree()
     {
+        CaptureTreeState();
         var registry = _controller.Session.Registry;
         if (registry.Assemblies.Count == 0 && _controller.Session.Document.Entities.Count > 0)
             _controller.Session.RebuildSemanticRegistry();
 
         var tree = ShipHierarchyBuilder.BuildExplorerTree(registry);
-        _itemsById.Clear();
-        _tree.Items.Clear();
-        var rootItem = BuildItem(tree);
-        if (rootItem is not null)
-            _tree.Items.Add(rootItem);
+        _restoringTreeState = true;
+        try
+        {
+            _itemsById.Clear();
+            _tree.Items.Clear();
+            var rootItem = BuildItem(tree);
+            if (rootItem is not null)
+                _tree.Items.Add(rootItem);
+
+            _treeStateInitialized = true;
+            RestoreSelection();
+            CaptureExpandedStateFromCurrentTree();
+        }
+        finally
+        {
+            _restoringTreeState = false;
+        }
+
+        SaveTreeLayout();
     }
 
     private TreeViewItem? BuildItem(ShipExplorerNode node)
@@ -214,13 +248,10 @@ internal sealed class CalypsoObjectBrowser : UserControl
         {
             Header = header,
             Tag = node,
-            IsExpanded = node.Kind is ShipExplorerNodeKind.Root or ShipExplorerNodeKind.Assembly
-                         && (node.AssemblyId?.Value.StartsWith("PHYS-", StringComparison.OrdinalIgnoreCase) == true
-                             || node.Kind == ShipExplorerNodeKind.Root
-                             || string.Equals(node.Id, ShipHierarchyIds.KnuckleStringers, StringComparison.OrdinalIgnoreCase)
-                             || string.Equals(node.Id, ShipHierarchyIds.PhysicalStructure, StringComparison.OrdinalIgnoreCase)
-                             || string.Equals(node.Id, ShipHierarchyIds.Hull, StringComparison.OrdinalIgnoreCase)),
+            IsExpanded = ShouldExpand(node),
         };
+        item.Expanded += (_, _) => SetExpanded(node.Id, true);
+        item.Collapsed += (_, _) => SetExpanded(node.Id, false);
         GraphicalProfileBinding.Bind(item, ForegroundProperty, GraphicalProfile.TextResourceKey);
         _itemsById[node.Id] = item;
 
@@ -238,6 +269,127 @@ internal sealed class CalypsoObjectBrowser : UserControl
         return item;
     }
 
+    private bool ShouldExpand(ShipExplorerNode node)
+    {
+        if (_treeStateInitialized)
+            return _expandedIds.Contains(node.Id);
+
+        return node.Id switch
+        {
+            ShipHierarchyIds.ShipRoot
+                or ShipHierarchyIds.PhysicalStructure
+                or ShipHierarchyIds.Hull
+                or ShipHierarchyIds.Transverse
+                or ShipHierarchyIds.Longitudinal
+                or ShipHierarchyIds.DeckStructure
+                or ShipHierarchyIds.HabitabilityGroup
+                or ShipHierarchyIds.Interior
+                or ShipHierarchyIds.CompartmentEnvelopes
+                or ShipHierarchyIds.SpacesDeck0
+                or ShipHierarchyIds.SpacesVertical
+                or ShipHierarchyIds.CargoGroup => true,
+            _ => false,
+        };
+    }
+
+    private void SetExpanded(string nodeId, bool expanded)
+    {
+        if (_restoringTreeState)
+            return;
+
+        if (expanded)
+            _expandedIds.Add(nodeId);
+        else
+            _expandedIds.Remove(nodeId);
+        SaveTreeLayout();
+    }
+
+    private void CaptureTreeState()
+    {
+        if (_tree.SelectedItem is TreeViewItem { Tag: ShipExplorerNode selected })
+            _selectedNodeId = selected.Id;
+
+        CaptureExpandedStateFromCurrentTree();
+    }
+
+    private void CaptureExpandedStateFromCurrentTree()
+    {
+        // Keep IDs that are temporarily absent during a search filter.  Only
+        // nodes currently represented by the tree are allowed to change state.
+        foreach (var (id, item) in _itemsById)
+        {
+            if (item.IsExpanded)
+                _expandedIds.Add(id);
+            else
+                _expandedIds.Remove(id);
+        }
+    }
+
+    private void RestoreSelection()
+    {
+        if (_selectedNodeId is not { } id
+            || !_itemsById.TryGetValue(id, out var item))
+            return;
+
+        _tree.SelectedItem = item;
+    }
+
+    private void LoadTreeLayout()
+    {
+        try
+        {
+            if (!File.Exists(LayoutStatePath))
+                return;
+
+            var state = JsonSerializer.Deserialize<TreeLayoutState>(
+                File.ReadAllText(LayoutStatePath), LayoutJsonOptions);
+            if (state is null)
+                return;
+
+            foreach (var id in state.ExpandedIds ?? [])
+            {
+                if (!string.IsNullOrWhiteSpace(id))
+                    _expandedIds.Add(id);
+            }
+
+            _selectedNodeId = state.SelectedId;
+        }
+        catch
+        {
+            // Layout is convenience state.  A damaged state file must not
+            // prevent the model viewer from opening.
+            _expandedIds.Clear();
+            _selectedNodeId = null;
+        }
+    }
+
+    private void SaveTreeLayout()
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(LayoutStatePath);
+            if (directory is null)
+                return;
+            Directory.CreateDirectory(directory);
+            var state = new TreeLayoutState
+            {
+                ExpandedIds = _expandedIds.Order(StringComparer.OrdinalIgnoreCase).ToList(),
+                SelectedId = _selectedNodeId,
+            };
+            File.WriteAllText(LayoutStatePath, JsonSerializer.Serialize(state, LayoutJsonOptions));
+        }
+        catch
+        {
+            // Layout persistence is best-effort and must never block editing.
+        }
+    }
+
+    private sealed class TreeLayoutState
+    {
+        public List<string>? ExpandedIds { get; set; }
+        public string? SelectedId { get; set; }
+    }
+
     private bool PassesFilter(ShipExplorerNode node)
     {
         if (string.IsNullOrEmpty(_filter))
@@ -253,6 +405,7 @@ internal sealed class CalypsoObjectBrowser : UserControl
         if (_tree.SelectedItem is not TreeViewItem { Tag: ShipExplorerNode node })
             return;
 
+        _selectedNodeId = node.Id;
         var session = _controller.Session;
         session.SelectedAssemblyId = node.AssemblyId;
         session.SelectedPartId = node.PartId;
@@ -260,6 +413,7 @@ internal sealed class CalypsoObjectBrowser : UserControl
         session.InspectorText = FormatInspector(node);
         _inspector.Text = session.InspectorText;
         session.StatusText = $"select:{node.Id}";
+        SaveTreeLayout();
     }
 
     private string FormatInspector(ShipExplorerNode node)

@@ -56,7 +56,7 @@ internal static class FrameWebPlateBuilder
 
         EmitOpenWebFrameViz(
             entities, loa, frameId, zStem, web, halfDepthZ,
-            upMin, upMax, mid, ring, gaps, decks, holeLoops, fabPartId, inset, bowAligned);
+            upMin, upMax, mid, ring, gaps, decks, portals, holeLoops, fabPartId, inset, bowAligned);
     }
 
     /// <summary>
@@ -168,7 +168,7 @@ internal static class FrameWebPlateBuilder
         var deckList = new List<float>();
         var sources = deckUps is { Count: > 0 }
             ? deckUps
-            : (IReadOnlyList<float>)[0.5f, 4.4f, 8.0f];
+            : CalypsoLockGenerator.ReadDeckElevations();
         foreach (var u in sources)
         {
             if (u > u0 + 0.25f && u < u1 - 0.25f)
@@ -283,6 +283,7 @@ internal static class FrameWebPlateBuilder
         (float Y, float Up)[] ring,
         IReadOnlyList<(float Y0, float Y1)> athwartGaps,
         IReadOnlyList<float> decks,
+        IReadOnlyList<WebPlatePortal> portals,
         IReadOnlyList<List<(float X, float Y)>> holeLoops,
         string fabPartId,
         float inset,
@@ -318,7 +319,64 @@ internal static class FrameWebPlateBuilder
                 ? string.Join('-', frameId.Split('-').Take(2))
                 : frameId;
             var chordName = $"{frameId}-chord-{deckUp:0.#}";
-            PlaceChordExact(entities, loa, chordName, 0f, deckUp, zStem, halfY, chordHalf, halfDepthZ, asm, frameId);
+            PlaceChordSegments(
+                entities, loa, chordName, deckUp, zStem, halfY, chordHalf, halfDepthZ,
+                asm, frameId, portals);
+        }
+    }
+
+    private static void PlaceChordSegments(
+        List<CadEntity> entities,
+        float loa,
+        string chordName,
+        float deckUp,
+        float zStem,
+        float halfY,
+        float chordHalf,
+        float halfDepthZ,
+        string assembly,
+        string frameId,
+        IReadOnlyList<WebPlatePortal> portals)
+    {
+        var spans = new List<(float Y0, float Y1)> { (-halfY, halfY) };
+        foreach (var portal in portals)
+        {
+            // Chord depth straddles the finished-floor plane.  A portal whose sill is
+            // exactly at the deck still owns the upper part of that chord; test the
+            // full chord band rather than only its centre elevation.
+            var chordU0 = deckUp - chordHalf;
+            var chordU1 = deckUp + chordHalf;
+            if (chordU1 <= portal.U0 + 0.01f || chordU0 >= portal.U1 - 0.01f)
+                continue;
+            var next = new List<(float Y0, float Y1)>();
+            foreach (var span in spans)
+            {
+                if (portal.Y1 <= span.Y0 + 0.02f || portal.Y0 >= span.Y1 - 0.02f)
+                {
+                    next.Add(span);
+                    continue;
+                }
+
+                if (portal.Y0 > span.Y0 + 0.12f)
+                    next.Add((span.Y0, MathF.Min(portal.Y0, span.Y1)));
+                if (portal.Y1 < span.Y1 - 0.12f)
+                    next.Add((MathF.Max(portal.Y1, span.Y0), span.Y1));
+            }
+
+            spans = next;
+        }
+
+        var segment = 0;
+        foreach (var (y0, y1) in spans)
+        {
+            var length = y1 - y0;
+            if (length < 0.35f)
+                continue;
+            var name = spans.Count == 1 ? chordName : $"{chordName}-seg{segment}";
+            PlaceChordExact(
+                entities, loa, name, (y0 + y1) * 0.5f, deckUp, zStem,
+                length * 0.5f, chordHalf, halfDepthZ, assembly, frameId);
+            segment++;
         }
     }
 

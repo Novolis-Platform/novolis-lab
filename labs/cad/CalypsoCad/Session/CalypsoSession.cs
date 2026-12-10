@@ -28,6 +28,8 @@ internal sealed class CalypsoSession
     public Guid? SelectedSpaceId { get; set; }
     public Guid? SelectedHookId { get; set; }
     public CalypsoWireMeshMode WireMeshMode { get; set; } = CalypsoWireMeshMode.CutawayPartial;
+    /// <summary>Emit the deck-plan/heading HUD while a walkthrough is being captured.</summary>
+    public bool ShowWalkthroughHud { get; set; }
     /// <summary>Start without solid OML — edge guide + interiors/structure read as one hull.</summary>
     public CalypsoVisualLayers VisualLayers { get; set; } = CalypsoVisualLayers.PrimaryStructure;
     public string StatusText { get; set; } = "";

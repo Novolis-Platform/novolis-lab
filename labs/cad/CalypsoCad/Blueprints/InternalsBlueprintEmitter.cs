@@ -11,7 +11,6 @@ namespace CalypsoCad.Blueprints;
 /// </summary>
 internal static class InternalsBlueprintEmitter
 {
-    private const string Rev = "G";
     private const string StdNote = "INTERPRET PER ISO 128-15 / ISO 5457 / ISO 7200. UNITS: METRES. STERN LEFT, BOW RIGHT.";
 
     private enum DeckAnnotMode
@@ -72,9 +71,9 @@ internal static class InternalsBlueprintEmitter
         written.Add(Write(outDir, "CAL-INT-HTC-001.html", BuildHatchDetailSheet(lockDoc)));
         written.Add(Write(outDir, "CAL-INT-HOLD-001.html", BuildHoldSheet(lockDoc)));
         written.Add(Write(outDir, "CAL-INT-PASS-001.html", BuildPassageSheet(lockDoc)));
-        written.Add(Write(outDir, "index.html", BuildPackageIndex(written)));
+        written.Add(Write(outDir, "index.html", BuildPackageIndex(written, lockDoc.Revision)));
 
-        Console.WriteLine($"Wrote {written.Count} blueprint sheets (Rev {Rev}) → {outDir}");
+        Console.WriteLine($"Wrote {written.Count} blueprint sheets (Rev {lockDoc.Revision}) → {outDir}");
         foreach (var w in written)
             Console.WriteLine($"  {Path.GetFileName(w)}");
         return outDir;
@@ -145,7 +144,7 @@ internal static class InternalsBlueprintEmitter
         });
 
         EndSvg(sb);
-        return WrapHtml("CAL-INT-GA-001", "General arrangement", sb.ToString());
+        return WrapHtml("CAL-INT-GA-001", "General arrangement", sb.ToString(), L);
     }
 
     private static string BuildDeckSheet(LockSnapshot L, DeckAnnotMode mode)
@@ -187,7 +186,7 @@ internal static class InternalsBlueprintEmitter
             {
                 "1. GREEN DASH = TYPE C0n CLEAR CELL (1.92 × 7.2).",
                 "2. AMBER DASH = MODULE ENVELOPE WITH WALLS (2.0 m ATHWART).",
-                "3. LOCK GEOMETRY SHOULD COINCIDE WITH OVERLAYS AFTER REV F PATCH.",
+                $"3. LOCK GEOMETRY SHOULD COINCIDE WITH OVERLAYS AFTER REV {L.Revision}.",
                 $"4. CORRIDORS REMAIN {InternalsLockCorridorPatch.CorrW:0.#} m CLEAR — DO NOT GROW STACK PAST ±{InternalsLockCabinPatch.Stack:0.#}.",
             };
 
@@ -195,7 +194,7 @@ internal static class InternalsBlueprintEmitter
 
         EndSvg(sb);
         return WrapHtml(dwg, mode == DeckAnnotMode.CadDimensions ? "Deck plans — dimensions" : "Deck plans — C0n overlay",
-            sb.ToString());
+            sb.ToString(), L);
     }
 
     private static string BuildSingleDeckSheet(
@@ -221,7 +220,7 @@ internal static class InternalsBlueprintEmitter
             "4. DO NOT SCALE — USE FIGURED DIMENSIONS.",
         });
         EndSvg(sb);
-        return WrapHtml(dwg, title, sb.ToString());
+        return WrapHtml(dwg, title, sb.ToString(), L);
     }
 
     private static string BuildProfileSheet(
@@ -246,7 +245,7 @@ internal static class InternalsBlueprintEmitter
             "4. DO NOT SCALE — USE FIGURED DIMENSIONS.",
         });
         EndSvg(sb);
-        return WrapHtml("CAL-INT-PRF-001", "Side elevation", sb.ToString());
+        return WrapHtml("CAL-INT-PRF-001", "Side elevation", sb.ToString(), L);
     }
 
     private static string BuildSectionsSheet(
@@ -295,7 +294,7 @@ internal static class InternalsBlueprintEmitter
             "4. CORR / ACCESS TRACKS MARKED AS VERTICAL CLEAR BANDS.",
         });
         EndSvg(sb);
-        return WrapHtml("CAL-INT-SEC-001", "Transverse sections", sb.ToString());
+        return WrapHtml("CAL-INT-SEC-001", "Transverse sections", sb.ToString(), L);
     }
 
     private static string BuildScheduleSheet(LockSnapshot L)
@@ -318,11 +317,11 @@ internal static class InternalsBlueprintEmitter
             "1. PERSONNEL LEAF CLEAR 1.0 × 2.1 UNLESS NOTED.",
             "2. CORRIDOR / WT LEAF CLEAR 2.0 × 2.1.",
             "3. AFT CARGO DOOR CLEAR 14.0 × 8.5; SILL 0.25.",
-            "4. C40 GRID 5×1×3; APRON ≥ 12.25 AFT OF DOOR.",
+            $"4. C40 GRID 1 DEEP × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH; APRON ≥ {Nice(L.Hold.ApronD)} AFT OF DOOR.",
         });
 
         EndSvg(sb);
-        return WrapHtml("CAL-INT-SCH-001", "Hatch schedule and hold", sb.ToString());
+        return WrapHtml("CAL-INT-SCH-001", "Hatch schedule and hold", sb.ToString(), L);
     }
 
     private static string BuildHatchDetailSheet(LockSnapshot L)
@@ -351,7 +350,7 @@ internal static class InternalsBlueprintEmitter
             "4. D1/D2 AIRLOCK LEAVES CLOSED UNDER VACUUM.",
         });
         EndSvg(sb);
-        return WrapHtml("CAL-INT-HTC-001", "Hatch / opening details", sb.ToString());
+        return WrapHtml("CAL-INT-HTC-001", "Hatch / opening details", sb.ToString(), L);
     }
 
     private static string BuildHoldSheet(LockSnapshot L)
@@ -376,12 +375,12 @@ internal static class InternalsBlueprintEmitter
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 72, 300, 64, new[]
         {
             $"1. HOLD PACK L={Nice(L.Hold.HoldL)} · DOOR {Nice(L.Hold.DoorW)}×{Nice(L.Hold.DoorH)}.",
-            "2. C40 GRID 5 FORE–AFT × 1 ATHWART × 3 HIGH.",
+            $"2. C40 GRID 1 DEEP FORE–AFT × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH.",
             $"3. APRON DEPTH ≥ {Nice(L.Hold.ApronD)} AFT OF DOOR.",
             "4. CATWALK_D IS LONGITUDINAL — NOT A CENTER CUT.",
         });
         EndSvg(sb);
-        return WrapHtml("CAL-INT-HOLD-001", "Cargo hold arrangement", sb.ToString());
+        return WrapHtml("CAL-INT-HOLD-001", "Cargo hold arrangement", sb.ToString(), L);
     }
 
     private static string BuildPassageSheet(LockSnapshot L)
@@ -414,17 +413,17 @@ internal static class InternalsBlueprintEmitter
             "4. HATCH SYMBOLS ON TRACKS = LOCK OPENINGS.",
         });
         EndSvg(sb);
-        return WrapHtml("CAL-INT-PASS-001", "Passageways and corridors", sb.ToString());
+        return WrapHtml("CAL-INT-PASS-001", "Passageways and corridors", sb.ToString(), L);
     }
 
-    private static string BuildPackageIndex(IReadOnlyList<string> written)
+    private static string BuildPackageIndex(IReadOnlyList<string> written, string revision)
     {
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"/>");
-        sb.AppendLine($"<title>Calypso internals blueprints Rev {Rev}</title>");
+        sb.AppendLine($"<title>Calypso internals blueprints Rev {revision}</title>");
         sb.AppendLine("<style>body{font:14px/1.45 \"IBM Plex Mono\",Consolas,monospace;margin:2rem;background:#f4f1ea;color:#222}");
         sb.AppendLine("a{color:#0645ad} li{margin:0.35rem 0} .note{color:#555;max-width:48rem}</style></head><body>");
-        sb.AppendLine($"<h1>Calypso internals blueprints — Rev {Rev}</h1>");
+        sb.AppendLine($"<h1>Calypso internals blueprints — Rev {revision}</h1>");
         sb.AppendLine("<p class=\"note\">ISO 5457 A1 · ISO 128-15 stern left / bow right · lock <code>CAL-INT-GA-001.json</code>. Detail pack under <a href=\"details/index.html\">details/</a>.</p>");
         sb.AppendLine("<ol>");
         foreach (var path in written)
@@ -838,14 +837,14 @@ internal static class InternalsBlueprintEmitter
         var c40X = doorX + (hold.RampGap + hold.C40L) * scale; // from aft: ramp then C40 — wait aft is left
         // Layout aft→fore: door | ramp gap | C40 | catwalk gap | catwalk
         var xC40 = doorX + hold.RampGap * scale;
-        for (var col = 0; col < 5; col++)
+        for (var col = 0; col < L.C40Columns; col++)
         {
             var cx = xC40 + (col + 0.5) * (hold.C40W + hold.Cell) * scale;
             sb.Append(
                 $"<rect x=\"{F(cx - hold.C40W * 0.5 * scale)}\" y=\"{F(oy - hold.C40W * 0.15 * scale)}\" width=\"{F(hold.C40W * scale)}\" height=\"{F(hold.C40W * 0.3 * scale)}\" class=\"space\"/>");
         }
 
-        sb.Append($"<text x=\"{F(xC40 + hold.C40L * 0.5 * scale)}\" y=\"{F(oy - 12)}\" class=\"room\" text-anchor=\"middle\">C40 5×1×3</text>");
+        sb.Append($"<text x=\"{F(xC40 + hold.C40L * 0.5 * scale)}\" y=\"{F(oy - 12)}\" class=\"room\" text-anchor=\"middle\">C40 1 DEEP × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH</text>");
         DimH(sb, doorX, oy + packW * 0.5 * scale + 8, doorX + holdLen, oy + packW * 0.5 * scale + 8, $"HOLD PACK {Nice(packL)}");
         _ = c40X;
     }
@@ -1017,7 +1016,7 @@ internal static class InternalsBlueprintEmitter
 
     private static void BeginSvg(StringBuilder sb, string dwg, string title, LockSnapshot L)
     {
-        sb.AppendLine($"<!-- {dwg} Rev {Rev} · {title} · LOA {L.Loa} -->");
+        sb.AppendLine($"<!-- {dwg} Rev {L.Revision} · {title} · LOA {L.Loa} -->");
         sb.AppendLine(
             $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {F(SheetW)} {F(SheetH)}\" width=\"100%\" role=\"img\" aria-label=\"{Esc(dwg)} {Esc(title)}\">");
         sb.AppendLine("""
@@ -1114,7 +1113,7 @@ internal static class InternalsBlueprintEmitter
         sb.AppendLine($"<text x=\"{F(tx + 3)}\" y=\"{F(ty + 19)}\" class=\"anno\">TITLE</text>");
         sb.AppendLine($"<text x=\"{F(tx + 3)}\" y=\"{F(ty + 25)}\" class=\"view\">{Esc(title)}</text>");
         sb.AppendLine($"<text x=\"{F(tx + 112)}\" y=\"{F(ty + 19)}\" class=\"anno\">REV</text>");
-        sb.AppendLine($"<text x=\"{F(tx + 112)}\" y=\"{F(ty + 25)}\" class=\"view\">{Rev}</text>");
+        sb.AppendLine($"<text x=\"{F(tx + 112)}\" y=\"{F(ty + 25)}\" class=\"view\">{L.Revision}</text>");
         sb.AppendLine($"<text x=\"{F(tx + 147)}\" y=\"{F(ty + 19)}\" class=\"anno\">SCALE</text>");
         sb.AppendLine($"<text x=\"{F(tx + 147)}\" y=\"{F(ty + 25)}\" class=\"view\">{Esc(scale)}</text>");
 
@@ -1250,13 +1249,13 @@ internal static class InternalsBlueprintEmitter
         _ => id.StartsWith("CABIN_", StringComparison.Ordinal) ? id.Replace("CABIN_", "C", StringComparison.Ordinal) : id,
     };
 
-    private static string WrapHtml(string number, string title, string svg) =>
+    private static string WrapHtml(string number, string title, string svg, LockSnapshot L) =>
         $$"""
           <!DOCTYPE html>
           <html lang="en">
           <head>
           <meta charset="utf-8"/>
-          <title>{{number}} Rev {{Rev}} — {{title}}</title>
+          <title>{{number}} Rev {{L.Revision}} — {{title}}</title>
           <style>
             @page { size: A1 landscape; margin: 0; }
             html, body { margin: 0; padding: 0; background: #2a2a2a; }
@@ -1296,6 +1295,7 @@ internal static class InternalsBlueprintEmitter
 
     private sealed class LockSnapshot
     {
+        public string Revision { get; init; } = "I";
         public double Loa { get; init; }
         public double Beam { get; init; }
         public double Oah { get; init; }
@@ -1311,6 +1311,8 @@ internal static class InternalsBlueprintEmitter
         public List<LockDraftGeometry.LoftStation> Loft { get; init; } = [];
         public double CorrZ0 { get; init; }
         public double CorrZ1 { get; init; }
+        public int C40Columns { get; init; }
+        public int C40Tiers { get; init; }
 
         public static LockSnapshot From(JsonElement root)
         {
@@ -1353,10 +1355,15 @@ internal static class InternalsBlueprintEmitter
                 }
             }
 
-            var corr = comps.FirstOrDefault(c => c.Id == "CORR_P");
+            var corr = comps.FirstOrDefault(c => c.Id == "CORR_P")
+                       ?? throw new InvalidOperationException("Lock missing CORR_P compartment");
             var holdEl = root.GetProperty("hold");
+            var c40 = root.GetProperty("exterior").GetProperty("c40");
             return new LockSnapshot
             {
+                Revision = root.TryGetProperty("rev", out var rev) && rev.ValueKind == JsonValueKind.String
+                    ? rev.GetString() ?? "I"
+                    : "I",
                 Loa = env.GetProperty("LOA").GetDouble(),
                 Beam = env.GetProperty("BEAM").GetDouble(),
                 Oah = env.GetProperty("OAH").GetDouble(),
@@ -1370,8 +1377,10 @@ internal static class InternalsBlueprintEmitter
                 Hold = HoldPack.From(holdEl),
                 BhStations = bh.Distinct().OrderBy(z => z).ToList(),
                 Loft = LockDraftGeometry.ParseLoft(root),
-                CorrZ0 = corr?.Z0 ?? 23,
-                CorrZ1 = corr?.Z1 ?? 49.25,
+                CorrZ0 = corr.Z0,
+                CorrZ1 = corr.Z1,
+                C40Columns = c40.GetProperty("cols").GetInt32(),
+                C40Tiers = c40.GetProperty("tiers").GetInt32(),
             };
         }
     }

@@ -18,7 +18,7 @@ internal static class CalypsoRenderCanvasEmitter
         ("orbit-bow-quarter.png", "ORBIT_BOW_Q", "Bow quarter", "Starboard bow quarter — stem taper and forward frames."),
         ("orbit-three-quarter-high.png", "ORBIT_3Q_HI", "Three-quarter high", "Elevated three-quarter orbit over midbody."),
         ("orbit-cutaway-long.png", "ORBIT_CUT_LONG", "Longitudinal cutaway", "Partial cutaway along centerline — decks, frames, passages (visual CI)."),
-        ("plan-deck-0.png", "PLAN_0", "Deck 0", "Main deck — bridge, crew, corridors (3 m CORR_W)."),
+        ("plan-deck-0.png", "PLAN_0", "Deck 0", "Main deck — bridge, crew, corridors (2 m CORR_W)."),
         ("layer-cutaway-structure.png", "LAYER_STRUCT", "Structure cutaway", "S-STRUCT + passage voids — CAL-MFG-002 frame webs."),
         ("layer-structure-wire.png", "LAYER_WIRE", "Structure wire", "Frame wire read without solid skin."),
         ("layer-cutaway-fitout.png", "LAYER_FIT", "Fitout cutaway", "Partitions and outfit boxes on structure."),

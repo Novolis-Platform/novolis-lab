@@ -386,9 +386,12 @@ internal static class CalypsoShipbuildingFrames
         IReadOnlyList<float> deckUps,
         IReadOnlyList<(float Y0, float Y1)> athwartGaps,
         float tPlate = 0.1f,
-        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans = null)
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans = null,
+        IReadOnlyList<FrameWebPlateBuilder.WebPlatePortal>? hatchPortals = null)
     {
-        // Passage clears live in the web/BH plate — deck beams stay one full-athwart member.
+        // Passage clears live in the web/BH plate, but a real vertical hatch portal also
+        // owns the deck-beam band at that frame.  Keep the beam continuous outside the
+        // portal and split it only where the clear opening actually passes through.
         _ = athwartGaps;
         foreach (var deckUp in deckUps)
         {
@@ -406,16 +409,54 @@ internal static class CalypsoShipbuildingFrames
                     CalypsoLockGenerator.HalfBeamInsidePublic(zStem, beamUp + halfUp, deckInset))) - web * 1.25f;
             if (halfY < 0.35f)
                 continue;
-            CalypsoLockGenerator.TryAddStructureBar(
-                entities,
-                loa,
-                $"{frameId}-deckbeam-{deckUp:0.#}",
-                0f,
-                beamUp,
-                zStem,
-                halfY,
-                halfUp,
-                halfDepthZ * 0.8f);
+
+            var spans = new List<(float Y0, float Y1)> { (-halfY, halfY) };
+            var beamU0 = beamUp - halfUp;
+            var beamU1 = beamUp + halfUp;
+            foreach (var portal in hatchPortals ?? [])
+            {
+                if (beamU1 <= portal.U0 + 0.01f || beamU0 >= portal.U1 - 0.01f)
+                    continue;
+
+                var next = new List<(float Y0, float Y1)>();
+                foreach (var span in spans)
+                {
+                    if (portal.Y1 <= span.Y0 + 0.02f || portal.Y0 >= span.Y1 - 0.02f)
+                    {
+                        next.Add(span);
+                        continue;
+                    }
+
+                    if (portal.Y0 > span.Y0 + 0.12f)
+                        next.Add((span.Y0, MathF.Min(portal.Y0, span.Y1)));
+                    if (portal.Y1 < span.Y1 - 0.12f)
+                        next.Add((MathF.Max(portal.Y1, span.Y0), span.Y1));
+                }
+
+                spans = next;
+            }
+
+            var segment = 0;
+            foreach (var (y0, y1) in spans)
+            {
+                var length = y1 - y0;
+                if (length < 0.35f)
+                    continue;
+                var name = spans.Count == 1
+                    ? $"{frameId}-deckbeam-{deckUp:0.#}"
+                    : $"{frameId}-deckbeam-{deckUp:0.#}-seg{segment}";
+                CalypsoLockGenerator.TryAddStructureBar(
+                    entities,
+                    loa,
+                    name,
+                    (y0 + y1) * 0.5f,
+                    beamUp,
+                    zStem,
+                    length * 0.5f,
+                    halfUp,
+                    halfDepthZ * 0.8f);
+                segment++;
+            }
         }
     }
 
@@ -435,7 +476,9 @@ internal static class CalypsoShipbuildingFrames
         IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans = null,
         float web = 0.15f,
         IReadOnlyList<(string Id, float ZStem, bool BowAligned)>? frameStations = null,
-        IReadOnlyList<(string Id, float ZStem)>? bulkheadStations = null)
+        IReadOnlyList<(string Id, float ZStem)>? bulkheadStations = null,
+        float corrInner = 5f,
+        float corrOuter = 7f)
     {
         if (zEnd <= zStart + 0.5f || decks.Count == 0 || tPlate < 0.02f)
             return;
@@ -494,7 +537,7 @@ internal static class CalypsoShipbuildingFrames
                     {
                         EmitCorridorDeckStrips(
                             entities, loa, tag, panelIndex * 10 + segI, plateTop, tPlate, zc, halfLenZ, halfY,
-                            foreFrame, aftFrame, bhJoins);
+                            foreFrame, aftFrame, bhJoins, corrInner, corrOuter);
                     }
                     else
                     {
@@ -887,13 +930,13 @@ internal static class CalypsoShipbuildingFrames
         float halfY,
         string? foreFrameAsm = null,
         string? aftFrameAsm = null,
-        IReadOnlyList<string>? bulkheadAsms = null)
+        IReadOnlyList<string>? bulkheadAsms = null,
+        float corrInner = 5f,
+        float corrOuter = 7f)
     {
-        // Lock circulation defaults: CORR inner/outer ±5…±8 m.
-        const float CorrInner = 5f;
-        const float CorrOuter = 8f;
-        var yOut = MathF.Min(CorrOuter, halfY * 0.98f);
-        var yIn = MathF.Min(CorrInner, yOut - 0.6f);
+        // Lock circulation authority: CORR inner/outer ±5…±7 m (2 m clear).
+        var yOut = MathF.Min(corrOuter, halfY * 0.98f);
+        var yIn = MathF.Min(corrInner, yOut - 0.6f);
         if (yOut - yIn < 0.5f)
             return;
 

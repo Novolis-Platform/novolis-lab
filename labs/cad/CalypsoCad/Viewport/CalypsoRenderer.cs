@@ -1,4 +1,5 @@
 using CalypsoCad.Export;
+using CalypsoCad.Blueprints;
 using CalypsoCad.Session;
 using System.Drawing;
 using System.Numerics;
@@ -144,9 +145,13 @@ internal sealed class CalypsoRenderer
     /// Walking-camera pose: clamp eye into the active space (or union of walk ensemble spaces)
     /// so the camera never passes through walls. Open hatch leaves are not drawn.
     /// </summary>
-    public void SetInteriorWalkPose(Vector3 eye, Vector3 target, CadEntity? space)
+    public void SetInteriorWalkPose(
+        Vector3 eye,
+        Vector3 target,
+        CadEntity? space,
+        bool cleanPresentation = false)
     {
-        _interiorEnsemble = "walk";
+        _interiorEnsemble = cleanPresentation ? "walk-clean" : "walk";
         if (space is not null)
         {
             _session.SelectedSpaceId = space.Id;
@@ -200,7 +205,7 @@ internal sealed class CalypsoRenderer
             BoundsOf(catwalk.Points.Select(SvgCoords.FromArray).ToArray(), out cmin, out cmax);
         else
         {
-            // Fallback: 3 m band at fore of hold at DK0 elevation.
+            // Fallback: 2 m band at fore of hold at DK0 elevation.
             cmin = new Vector3(vmin.X, 0f, vmax.Z - 3.2f);
             cmax = new Vector3(vmax.X, 0.3f, vmax.Z);
         }
@@ -211,7 +216,8 @@ internal sealed class CalypsoRenderer
         // C40 pack sits aft of catwalk; aim at mid-stack below eye so tops + columns read.
         var stackLook = new Vector3(vcenter.X, vmin.Y + 4.2f, vcenter.Z);
 
-        _interiorEnsemble = "catwalk-dk0";
+        var cleanPassage = string.Equals(id, "catwalk-passage-port-clean", StringComparison.OrdinalIgnoreCase);
+        _interiorEnsemble = cleanPassage ? "catwalk-clean" : "catwalk-dk0";
         _session.SelectedSpaceId = cargoVoid.Id;
 
         switch (id)
@@ -226,6 +232,7 @@ internal sealed class CalypsoRenderer
                 break;
             }
             case "catwalk-passage-port":
+            case "catwalk-passage-port-clean":
                 // Aft end of port corridor (DK0), looking forward down the passageway.
                 _session.SelectedSpaceId = portCorr?.Id ?? cargoVoid.Id;
                 if (portCorr?.Points is { Count: >= 3 })
@@ -272,6 +279,15 @@ internal sealed class CalypsoRenderer
         var space = _session.SelectedSpace;
         if (space?.Points is not { Count: >= 3 } pts)
             return 55f;
+        if (space.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true)
+            return 52f;
+        if (space.Name?.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) == true
+            || space.Name?.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) == true)
+            return 62f; // 1.92 m clear cabin: show the complete berth/worktop envelope
+        if (string.Equals(space.Name, "LOUNGE", StringComparison.OrdinalIgnoreCase))
+            return 66f; // broad athwartship room; avoid a near side wall dominating
+        if (space.Name is "UTILITY_M1" or "FUEL" or "STORE_P1")
+            return 60f;
         BoundsOf(pts.Select(SvgCoords.FromArray).ToArray(), out var min, out var max);
         var shortSide = Math.Min(max.X - min.X, max.Z - min.Z);
         if (IsCargoVoidHollow(space))
@@ -487,7 +503,12 @@ internal sealed class CalypsoRenderer
                         continue;
                     var c = SvgCoords.FromArray(box.Points[0]);
                     var he = SvgCoords.FromArray(box.Points[1]);
-                    var margin = 1.1f;
+                    // A shirtsleeves walk uses the designed side aisle beside the
+                    // cargo pack.  The inspection presets keep a larger presentation
+                    // buffer, but the route itself must not be pushed into the hold wall.
+                    var margin = _interiorEnsemble is "walk" or "walk-clean"
+                        ? 0.35f
+                        : 1.1f;
                     var bmin = c - new Vector3(Math.Abs(he.X) + margin, Math.Abs(he.Y) + margin, Math.Abs(he.Z) + margin);
                     var bmax = c + new Vector3(Math.Abs(he.X) + margin, Math.Abs(he.Y) + margin, Math.Abs(he.Z) + margin);
                     if (eye.X < bmin.X || eye.X > bmax.X || eye.Y < bmin.Y || eye.Y > bmax.Y || eye.Z < bmin.Z || eye.Z > bmax.Z)
@@ -514,6 +535,16 @@ internal sealed class CalypsoRenderer
             }
         }
 
+        // A review camera must never start inside a room-owned furnishing or
+        // service box.  This matters most in compact rooms: the lounge storage
+        // and media console occupy the centreline, while the upper-deck store
+        // has a large spares module on the port/stbd review axes.  The old
+        // wall-only clamp could legally place the eye inside those solids and
+        // turn a room still into a flat colour card.  Move to the nearest valid
+        // face of the offending box, then let the normal bounds clamp keep the
+        // eye inside the pressure volume.
+        KeepInteriorCameraOutsideRoomBoxes(space, min, max, wallClear, floorClear, ceilClear, h, ref eye);
+
         _interiorEye = eye;
 
         var look = _interiorTarget;
@@ -524,6 +555,107 @@ internal sealed class CalypsoRenderer
             look.Y = eye.Y;
         _interiorTarget = look;
     }
+
+    private void KeepInteriorCameraOutsideRoomBoxes(
+        CadEntity space,
+        Vector3 min,
+        Vector3 max,
+        float wallClear,
+        float floorClear,
+        float ceilClear,
+        float h,
+        ref Vector3 eye)
+    {
+        var lower = new Vector3(
+            min.X + wallClear,
+            min.Y + floorClear,
+            min.Z + wallClear);
+        var upper = new Vector3(
+            max.X - wallClear,
+            min.Y + h - ceilClear,
+            max.Z - wallClear);
+        if (lower.X > upper.X || lower.Y > upper.Y || lower.Z > upper.Z)
+            return;
+
+        var boxes = _session.Document.Entities
+            .Where(entity => entity.Kind == "box"
+                             && entity.Name is { } name
+                             && !name.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase)
+                             && (name.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase)
+                                 || name.StartsWith("sys-", StringComparison.OrdinalIgnoreCase)))
+            .Where(entity => entity.Name!.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase)
+                ? IsInteriorBoxInScope(entity)
+                : IsInteriorSystemInScope(entity))
+            .Where(entity => entity.Points is { Count: >= 2 })
+            .Select(entity =>
+            {
+                var center = SvgCoords.FromArray(entity.Points![0]);
+                var half = SvgCoords.FromArray(entity.Points[1]);
+                return (Min: center - new Vector3(MathF.Abs(half.X), MathF.Abs(half.Y), MathF.Abs(half.Z)),
+                    Max: center + new Vector3(MathF.Abs(half.X), MathF.Abs(half.Y), MathF.Abs(half.Z)));
+            })
+            // Ignore marker-sized details; they cannot contain a standing eye
+            // and should not perturb a useful inspection pose.
+            .Where(box => box.Max.X - box.Min.X > 0.12f
+                          && box.Max.Y - box.Min.Y > 0.12f
+                          && box.Max.Z - box.Min.Z > 0.12f)
+            .ToList();
+
+        const float clearance = 0.08f;
+        var currentEye = eye;
+        for (var iteration = 0; iteration < 8; iteration++)
+        {
+            var hit = boxes.FirstOrDefault(box =>
+                currentEye.X > box.Min.X - clearance && currentEye.X < box.Max.X + clearance
+                && currentEye.Y > box.Min.Y - clearance && currentEye.Y < box.Max.Y + clearance
+                && currentEye.Z > box.Min.Z - clearance && currentEye.Z < box.Max.Z + clearance);
+            if (hit == default)
+                break;
+
+            var candidates = new[]
+            {
+                new Vector3(hit.Min.X - clearance, currentEye.Y, currentEye.Z),
+                new Vector3(hit.Max.X + clearance, currentEye.Y, currentEye.Z),
+                new Vector3(currentEye.X, currentEye.Y, hit.Min.Z - clearance),
+                new Vector3(currentEye.X, currentEye.Y, hit.Max.Z + clearance),
+                new Vector3(currentEye.X, hit.Min.Y - clearance, currentEye.Z),
+                new Vector3(currentEye.X, hit.Max.Y + clearance, currentEye.Z),
+            };
+
+            var best = currentEye;
+            var bestDistance = float.PositiveInfinity;
+            foreach (var candidate in candidates)
+            {
+                var bounded = new Vector3(
+                    Math.Clamp(candidate.X, lower.X, upper.X),
+                    Math.Clamp(candidate.Y, lower.Y, upper.Y),
+                    Math.Clamp(candidate.Z, lower.Z, upper.Z));
+                if (PointInsideBox(bounded, hit.Min, hit.Max, clearance))
+                    continue;
+
+                var distance = Vector3.DistanceSquared(currentEye, bounded);
+                if (distance < bestDistance)
+                {
+                    best = bounded;
+                    bestDistance = distance;
+                }
+            }
+
+            if (!float.IsFinite(bestDistance))
+                break;
+            currentEye = best;
+        }
+
+        eye = currentEye;
+        eye.X = Math.Clamp(eye.X, lower.X, upper.X);
+        eye.Y = Math.Clamp(eye.Y, lower.Y, upper.Y);
+        eye.Z = Math.Clamp(eye.Z, lower.Z, upper.Z);
+    }
+
+    private static bool PointInsideBox(Vector3 point, Vector3 min, Vector3 max, float margin) =>
+        point.X > min.X - margin && point.X < max.X + margin
+        && point.Y > min.Y - margin && point.Y < max.Y + margin
+        && point.Z > min.Z - margin && point.Z < max.Z + margin;
 
     private void PlaceInteriorAlongAxis(Vector3 eyeBase, Vector3 hintLook)
     {
@@ -549,18 +681,30 @@ internal sealed class CalypsoRenderer
         float fovDeg;
         if (_session.ViewMode == CalypsoViewMode.Plan)
         {
-            // ISO stern-left / bow-right, port toward top of frame (matches CAL-INT-GA-001).
-            // World: +X stbd, +Y up, +Z bow (LockToWorld). Look from below so up=(-X) → port-up, +Z → screen-right.
-            eye = new Vector3(0f, -120f, 0.01f);
-            target = new Vector3(0f, 0f, 0f);
-            up = new Vector3(-1f, 0f, 0f);
-            fovDeg = 35f;
+            // Deck plans are inspected from inside the pressure volume looking
+            // down onto the deck.  Use an orthographic projection: a plan is a
+            // measured sheet, not a perspective room shot.  The camera is
+            // centred on the emitted space extents (the ship runs slightly aft
+            // of the world origin), with +Z as camera-up so bow stays at the
+            // top of the sheet.
+            eye = new Vector3(0f, 120f, -1f);
+            target = new Vector3(0f, 0f, -1f);
+            up = Vector3.UnitZ;
+            fovDeg = 42f; // unused by the orthographic plan projection
         }
         else if (_session.ViewMode == CalypsoViewMode.Interior)
         {
             eye = _interiorEye;
             target = _interiorTarget;
-            up = Vector3.UnitY;
+            // A vertical inspection (engineering / inter-deck access) looks
+            // along the world-up axis.  Using UnitY as the camera-up vector in
+            // that case makes CreateLookAt degenerate and produces a black
+            // frame.  Keep a stable ship-axis roll for those views.
+            var interiorForward = target - eye;
+            up = interiorForward.LengthSquared() > 0.0001f
+                && MathF.Abs(Vector3.Dot(Vector3.Normalize(interiorForward), Vector3.UnitY)) > 0.92f
+                ? Vector3.UnitZ
+                : Vector3.UnitY;
             fovDeg = InteriorFovDegrees();
         }
         else
@@ -572,8 +716,10 @@ internal sealed class CalypsoRenderer
         }
 
         var view = Matrix4x4.CreateLookAt(eye, target, up);
-        var proj = Matrix4x4.CreatePerspectiveFieldOfView(
-            fovDeg * (MathF.PI / 180f), aspect, 0.2f, 800f);
+        var proj = _session.ViewMode == CalypsoViewMode.Plan
+            ? CreatePlanProjection(aspect)
+            : Matrix4x4.CreatePerspectiveFieldOfView(
+                fovDeg * (MathF.PI / 180f), aspect, 0.2f, 800f);
         var mvp = view * proj;
 
         frame.Clear(SilkCadWorld.ToRgba(Background));
@@ -611,10 +757,16 @@ internal sealed class CalypsoRenderer
             DrawCutFaceCue();
 
         // Hull shell: semantic PressureHullShell / OML ownership — not a parallel layer flag.
-        if ((_session.ViewMode == CalypsoViewMode.Orbit || cutaway)
-            && _session.Visibility.IsEffectivelyVisible(Model.ShipHierarchyIds.PressureHullShell))
+        // Functional exterior systems share the exterior draw path, but must remain visible
+        // when the OML shell is hidden for structure/fitout inspection.
+        var pressureHullVisible = _session.Visibility.IsEffectivelyVisible(Model.ShipHierarchyIds.PressureHullShell)
+                                   && (_session.VisualLayers & CalypsoVisualLayers.HullShell) != 0;
+        if ((_session.ViewMode == CalypsoViewMode.Orbit || cutaway) && pressureHullVisible)
         {
-            DrawExteriorShell(cutaway && !solidOrbit, frameCutPt, frameCutN);
+            if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
+                DrawExteriorShellWire(cutaway && !solidOrbit, frameCutPt, frameCutN);
+            else
+                DrawExteriorShell(cutaway && !solidOrbit, frameCutPt, frameCutN);
         }
 
         // Hierarchy visibility is the sole physical-object gate.
@@ -623,8 +775,26 @@ internal sealed class CalypsoRenderer
             if (!_session.Visibility.IsEntityEffectivelyVisible(entity.Id))
                 continue;
 
-            // Exterior solids/meshes already drawn above — skip duplicate in orbit.
-            if (_session.ViewMode == CalypsoViewMode.Orbit
+            // DeckFilter is a physical scope, not just a HUD selection.  Keep
+            // plan/interior views from drawing another deck's compartment
+            // envelope over the active one.  ENG/HOLD are the deliberate
+            // exception: they are single deck-independent pressure volumes.
+            if (!IsEntityInDeckScope(entity, deckForSpaces, deckForWalls))
+                continue;
+
+            // The hierarchy answers whether an object is available; the
+            // visual-layer preset answers whether it belongs in this view.
+            // Interior presets intentionally omit ship steel and exterior
+            // systems, otherwise a valid room camera is immediately filled by
+            // a distant frame/BH or an OML-mounted system box.
+            if (!IsVisualLayerVisible(entity))
+                continue;
+
+            // Exterior solids/meshes already drawn above — skip duplicate when the shell path
+            // is active. If the shell is hidden, let functional system boxes fall through so
+            // engine/radiator/collar inspection views do not lose the hardware.
+            if ((_session.ViewMode == CalypsoViewMode.Orbit || cutaway)
+                && pressureHullVisible
                 && CalypsoExterior.IsExteriorDrawable(entity))
                 continue;
 
@@ -667,6 +837,14 @@ internal sealed class CalypsoRenderer
                             && entity.Name is { } hatchBox
                             && hatchBox.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase))
                             break;
+                        // The clean passage closing shot is intended to validate the
+                        // walkable envelope.  Keep fit-out/primary-structure boxes out
+                        // of this presentation view; they remain available in orbit,
+                        // cutaway, and the ordinary interior inspection modes.
+                        if (_session.ViewMode == CalypsoViewMode.Interior
+                            && _interiorEnsemble is "catwalk-clean" or "walk-clean"
+                            && IsStructureBox(entity))
+                            break;
                         // Interior corridors: distant frame webs read as floating orange bars — keep local structure only.
                         if (_session.ViewMode == CalypsoViewMode.Interior
                             && IsStructureBox(entity)
@@ -677,19 +855,40 @@ internal sealed class CalypsoRenderer
                             && IsNarrowInteriorSpace()
                             && IsStructureWebPlate(entity))
                             break;
+                        if (_session.ViewMode == CalypsoViewMode.Interior
+                            && entity.Name?.StartsWith("outfit-AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true
+                            && entity.Name.EndsWith("-leaf", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // Hatch leaves are already drawn from the live
+                            // D1/D2/D3 opening records.  The outfit marker is
+                            // retained in CAD for installation/acceptance, but
+                            // drawing it a second time makes the leaf appear
+                            // detached from the pressure boundary.
+                            break;
+                        }
                         DrawSolidBox(entity);
                         break;
                     case "sphere":
                     case "cylinder":
                     case "cone":
                     case "wedge":
-                        if (cutaway)
+                        if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
+                            CalypsoExterior.DrawWireOne(_world, entity);
+                        else if (cutaway)
                             CalypsoExterior.DrawOne(_world, entity, frameCutPt, frameCutN);
                         else
                             CalypsoExterior.DrawOne(_world, entity);
                         break;
                     case "mesh":
                         // Hull shell meshes OR polygonal structure plates (heavy bulkheads).
+                        // The closing walkthrough shot is a shirtsleeves presentation of
+                        // the corridor, not a structural inspection view.  Bulkhead solids
+                        // remain available in orbit/cutaway and in the ordinary interior
+                        // presets; suppress them here so their lintels do not dominate the
+                        // camera while the already-validated portal remains readable.
+                        if (_interiorEnsemble is "catwalk-clean" or "walk-clean"
+                            && StructureInspectionPalette.IsHeavyBulkhead(entity))
+                            break;
                         if (IsStructureMesh(entity))
                         {
                             if (_session.ViewMode == CalypsoViewMode.Interior
@@ -697,9 +896,22 @@ internal sealed class CalypsoRenderer
                                 break;
                             DrawStructureMesh(entity, cutaway, frameCutPt, frameCutN);
                         }
+                        else if (_session.ViewMode == CalypsoViewMode.Interior
+                                 && (CalypsoExterior.IsExteriorDrawable(entity)
+                                     || string.Equals(entity.Name, "int-iml-hull", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            // Interior review cameras live inside the pressure
+                            // volume.  Do not draw either hull skin into the
+                            // room shot: the room perimeter and hatch boundaries
+                            // are the review geometry here, while OML/IML remain
+                            // available in orbit and cutaway views.
+                            break;
+                        }
                         else if (_session.Visibility.IsEffectivelyVisible(Model.ShipHierarchyIds.PressureHullShell))
                         {
-                            if (cutaway)
+                            if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
+                                CalypsoExterior.DrawWireOne(_world, entity);
+                            else if (cutaway)
                                 CalypsoExterior.DrawOne(_world, entity, frameCutPt, frameCutN);
                             else
                                 CalypsoExterior.DrawOne(_world, entity);
@@ -730,6 +942,9 @@ internal sealed class CalypsoRenderer
 
         _world.Flush(frame, mvp);
 
+        if (_session.ShowWalkthroughHud)
+            CalypsoWalkthroughHud.Draw(frame, _session, eye, target);
+
         var spaceName = _session.SelectedSpace?.Name ?? "(none)";
         var hookTag = _session.SelectedHook?.Tag ?? "(no-hook)";
         var wire = _session.WireMeshMode.ToString();
@@ -738,6 +953,22 @@ internal sealed class CalypsoRenderer
             : "";
         frame.SetTitle(
             $"Calypso CAD — {_session.ViewMode} | {wire}{cutHint} | {_session.StatusText} | {spaceName}/{hookTag}");
+    }
+
+    private static Matrix4x4 CreatePlanProjection(float aspect)
+    {
+        // Emitted space extents are approximately Z=-34.45..32.5.  The
+        // additional margin keeps the stern and bow annotations out of the
+        // crop while preserving a stable scale across all three deck sheets.
+        const float halfSheetHeight = 37.5f;
+        var halfSheetWidth = halfSheetHeight * Math.Max(0.1f, aspect);
+        return Matrix4x4.CreateOrthographicOffCenter(
+            -halfSheetWidth,
+            halfSheetWidth,
+            -halfSheetHeight,
+            halfSheetHeight,
+            0.1f,
+            400f);
     }
 
     private void DrawGrid()
@@ -759,6 +990,14 @@ internal sealed class CalypsoRenderer
             CalypsoExterior.Draw(_world, _session.Document, frameCutPt, frameCutN);
         else
             CalypsoExterior.Draw(_world, _session.Document);
+    }
+
+    private void DrawExteriorShellWire(bool cutaway, Vector3 frameCutPt, Vector3 frameCutN)
+    {
+        if (cutaway)
+            CalypsoExterior.DrawWire(_world, _session.Document, frameCutPt, frameCutN);
+        else
+            CalypsoExterior.DrawWire(_world, _session.Document);
     }
 
     private void DrawSpace(CadEntity space)
@@ -788,8 +1027,12 @@ internal sealed class CalypsoRenderer
         var center = (min + max) * 0.5f;
         var size = max - min;
         var h = Math.Max(0.5f, space.Height);
-        // Full-OAH engineering / voids that aren't the cargo shaft still enclose as a deck room.
-        var encloseH = IsCargoVoidHollow(space) ? Math.Min(h, 9f) : Math.Min(h, 3.6f);
+        // HOLD and ENG are continuous multi-deck volumes.  Their boundary is
+        // the full declared height; do not turn either one into a stack of
+        // per-deck room caps in the interior renderer.
+        var fullHeightVolume = IsCargoVoidHollow(space)
+                               || string.Equals(space.Name, "ENG", StringComparison.OrdinalIgnoreCase);
+        var encloseH = fullHeightVolume ? h : Math.Min(h, 3.6f);
 
         _openingsByDeck.TryGetValue(space.Deck, out var deckOpenings);
         // Only openings that connect to THIS space — otherwise one long hallway wall is carved away by every nearby door.
@@ -799,6 +1042,20 @@ internal sealed class CalypsoRenderer
             openings = deckOpenings.Where(o => OpeningConnectsToSpace(o, space.Name)).ToList();
             if (openings.Count == 0)
                 openings = null;
+        }
+
+        // HOLD is one continuous pressure volume, so its perimeter must account
+        // for the hatch interfaces on all three deck levels, not just DK0.
+        // Keep the deck-scoped list above for ordinary room outlines, but pass
+        // the complete HOLD hatch set to the full-height cargo renderer.
+        List<CadEntity>? hollowOpenings = openings;
+        if (IsCargoVoidHollow(space))
+        {
+            hollowOpenings = _session.Document.Entities
+                .Where(e => e.Kind == "opening" && OpeningConnectsToSpace(e, space.Name))
+                .ToList();
+            if (hollowOpenings.Count == 0)
+                hollowOpenings = null;
         }
 
         var showOutline = interior
@@ -829,6 +1086,14 @@ internal sealed class CalypsoRenderer
                 return;
             if (interior && !InteriorSpaceVisible(space, selected))
                 return;
+            if (wire)
+            {
+                // The space outline above is the wireframe reference.  Do not
+                // put a floor slab back into the cargo void just because HOLD
+                // is a continuous volume.
+                DrawHollowShaft(ring, min, max, center, size, h, hollowOpenings, cutaway, cutPt, cutN);
+                return;
+            }
             if (_session.ViewMode == CalypsoViewMode.Plan)
             {
                 if (showFinish)
@@ -849,7 +1114,7 @@ internal sealed class CalypsoRenderer
             }
 
             if (showFinish || showSpacePartitions)
-                DrawHollowShaft(ring, min, max, center, size, h, cutaway, cutPt, cutN);
+                DrawHollowShaft(ring, min, max, center, size, h, hollowOpenings, cutaway, cutPt, cutN);
             return;
         }
 
@@ -1015,6 +1280,13 @@ internal sealed class CalypsoRenderer
         if (selected)
             return true;
 
+        // The clean closing shot is a passage review, not a cargo-bay ensemble.
+        // Keep the adjacent hold and twin corridor volumes out of the draw set;
+        // their perimeter walls can project across the selected corridor and make
+        // a real open passage read as a blocked gray slab.
+        if (_interiorEnsemble is "catwalk-clean" or "walk-clean")
+            return false;
+
         if (_interiorEnsemble == "walk")
         {
             var selDeck = _session.SelectedSpace?.Deck ?? space.Deck;
@@ -1025,7 +1297,7 @@ internal sealed class CalypsoRenderer
             return name is "HOLD" or "ENG";
         }
 
-        if (_interiorEnsemble != "catwalk-dk0")
+        if (_interiorEnsemble is not ("catwalk-dk0" or "catwalk-clean"))
             return false;
 
         var nm = space.Name ?? "";
@@ -1283,12 +1555,42 @@ internal sealed class CalypsoRenderer
         var isBh = StructureInspectionPalette.IsHeavyBulkhead(entity);
 
         var wireOnly = _session.WireMeshMode == CalypsoWireMeshMode.Wire;
-        var boundaryOnly = wireOnly || _session.StatusText?.Contains("bh-edges", StringComparison.OrdinalIgnoreCase) == true;
+        var boundaryOnly = _session.StatusText?.Contains("bh-edges", StringComparison.OrdinalIgnoreCase) == true;
         var body = ShadeColor(color, 0.4f, isBh ? 0.75f : 0.65f, Vector3.UnitY, LightDir);
         var edge = Color.FromArgb(255,
             Math.Clamp(color.R - 36, 0, 255),
             Math.Clamp(color.G - 36, 0, 255),
             Math.Clamp(color.B - 36, 0, 255));
+
+        if (wireOnly)
+        {
+            // A closed tessellated solid has no boundary edges.  Wire mode is
+            // therefore the complete triangle-edge presentation, deduplicated
+            // by index so shared edges are emitted once and no face is filled.
+            var edges = new HashSet<(int A, int B)>();
+            for (var i = 0; i + 2 < mesh.Indices.Count; i += 3)
+            {
+                AddEdge(mesh.Indices[i], mesh.Indices[i + 1]);
+                AddEdge(mesh.Indices[i + 1], mesh.Indices[i + 2]);
+                AddEdge(mesh.Indices[i + 2], mesh.Indices[i]);
+            }
+
+            foreach (var (i0, i1) in edges)
+            {
+                var a = mesh.Vertices[i0];
+                var b = mesh.Vertices[i1];
+                if (cutaway && CulledByCutPlane(a, cutPt, cutN) && CulledByCutPlane(b, cutPt, cutN))
+                    continue;
+                _world.DrawLine(a, b, edge);
+            }
+
+            return;
+
+            void AddEdge(int a, int b)
+            {
+                edges.Add(a < b ? (a, b) : (b, a));
+            }
+        }
 
         if (!boundaryOnly)
         {
@@ -1510,6 +1812,15 @@ internal sealed class CalypsoRenderer
         if (box.Points is not { Count: >= 2 })
             return;
 
+        var exterior = box.Properties is not null
+                       && box.Properties.TryGetValue("exterior", out var exteriorEl)
+                       && exteriorEl.ValueKind == System.Text.Json.JsonValueKind.True;
+        var interiorOnly = box.Properties is null
+                           || !box.Properties.TryGetValue("interiorOnly", out var interiorOnlyEl)
+                           || interiorOnlyEl.ValueKind != System.Text.Json.JsonValueKind.False;
+        if (exterior && !interiorOnly && _session.ViewMode == CalypsoViewMode.Interior)
+            return;
+
         // Plan: skip dense bh-* voxel soup — full-beam red lines come from DrawPlanBulkheadStations.
         if (_session.ViewMode == CalypsoViewMode.Plan
             && box.Name?.StartsWith("bh-", StringComparison.OrdinalIgnoreCase) == true)
@@ -1539,7 +1850,7 @@ internal sealed class CalypsoRenderer
         Color color;
         if (isC40 && box.Name is { } c40Name)
         {
-            // Tier tint so 5×3 reads as distinct boxes, not one amber brick.
+            // Tier tint so the one-deep, five-abreast, three-high stack reads as distinct boxes.
             var tier = 0;
             var ti = c40Name.LastIndexOf("-t", StringComparison.OrdinalIgnoreCase);
             if (ti >= 0 && int.TryParse(c40Name[(ti + 2)..], out var tParsed))
@@ -1569,7 +1880,7 @@ internal sealed class CalypsoRenderer
         GetCutPlane(cutaway, out var cutPt, out var cutN);
         if (cutaway && CulledByCutPlane(c, cutPt, cutN))
             return;
-        // Shrink C40 slightly so 5×3 gaps read (cell gap alone disappears at orbit distance).
+        // Shrink C40 slightly so the one-deep, five-abreast, three-high gaps read at orbit distance.
         var gap = isC40 ? 0.92f : 1f;
         var sx = Math.Abs(he.X) * 2f * gap;
         var sy = Math.Abs(he.Y) * 2f * gap;
@@ -1587,9 +1898,9 @@ internal sealed class CalypsoRenderer
             var rot = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, angle);
             // Local half-extents: X along edge, Y flange, Z web depth (from Points[1]).
             var localHalf = new Vector3(MathF.Abs(he.X), MathF.Abs(he.Y), MathF.Abs(he.Z));
-            if (wireMode && !isBh)
+            if (wireMode)
             {
-                _world.DrawOrientedBoxWires(c, localHalf, rot, Bulkhead);
+                _world.DrawOrientedBoxWires(c, localHalf, rot, isBh ? HeavyBulkhead : Bulkhead);
                 return;
             }
 
@@ -1597,11 +1908,11 @@ internal sealed class CalypsoRenderer
             return;
         }
 
-        // Wire orbit: frames/girders are edges only — solid fill made bow webs look like a second hull.
-        // Pressure BH stay solid plates so ENG faces still read.
-        if (wireMode && !isBh)
+        // Wire mode is presentation-wide: no pressure plate, frame, outfit, or
+        // cargo box is allowed to reintroduce an opaque face.
+        if (wireMode)
         {
-            _world.DrawCubeWiresV(c, new Vector3(sx, sy, sz), Bulkhead);
+            _world.DrawCubeWiresV(c, new Vector3(sx, sy, sz), isBh ? HeavyBulkhead : (isC40 ? color : Bulkhead));
             return;
         }
 
@@ -1702,10 +2013,30 @@ internal sealed class CalypsoRenderer
 
     private void DrawHollowShaft(
         Vector3[] ring, Vector3 min, Vector3 max, Vector3 center, Vector3 size, float h,
-        bool cutaway, Vector3 cutPt, Vector3 cutN)
+        List<CadEntity>? openings, bool cutaway, Vector3 cutPt, Vector3 cutN)
     {
         // Hold: open cargo bay — deck always; near-side walls culled so the bay reads hollow (not a cube).
-        var wallH = Math.Min(h, 9f);
+        // The hold is a single full-height cargo volume.  Keep the walls at
+        // the space height so the hatch/aisle review cannot acquire a false
+        // intermediate ceiling or deck-specific wall break.
+        var wallH = h;
+        var cargoDoorWalls = _session.Document.Entities
+            .Where(e => e.Kind == "wall"
+                        && e.Properties is not null
+                        && e.Properties.TryGetValue("boundaryVolume", out var volumeEl)
+                        && volumeEl.ValueKind == System.Text.Json.JsonValueKind.String
+                        && string.Equals(volumeEl.GetString(), "HOLD", StringComparison.OrdinalIgnoreCase)
+                        && e.Properties.TryGetValue("cargoDoorBoundary", out var doorEl)
+                        && doorEl.ValueKind == System.Text.Json.JsonValueKind.True)
+            .ToList();
+        var cargoDoorBoundaryDrawn = false;
+
+        if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
+        {
+            DrawHoldWireBoundary(ring, min.Y, min.Y + wallH, openings, cutaway, cutPt, cutN);
+            return;
+        }
+
         for (var i = 0; i < ring.Length; i++)
         {
             var a = ring[i];
@@ -1713,8 +2044,121 @@ internal sealed class CalypsoRenderer
             var mid = (a + b) * 0.5f;
             if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
                 continue;
-            DrawInteriorWallPanel(a, b, wallH, ribs: false);
+
+            // The stern cargo hatch is a lock-defined opening rather than a
+            // normal opening entity.  The HOLD ring contains the aft edge for
+            // footprint purposes, but that edge must not become a solid wall.
+            // Draw only the generated port/stbd jambs and head around the real
+            // cargo-door clear opening.
+            var isCargoDoorEdge = MathF.Abs(a.Z - min.Z) < 0.08f
+                                  && MathF.Abs(b.Z - min.Z) < 0.08f;
+            if (isCargoDoorEdge)
+            {
+                if (!cargoDoorBoundaryDrawn)
+                {
+                    DrawHoldCargoDoorBoundary(cargoDoorWalls, cutaway, cutPt, cutN);
+                    cargoDoorBoundaryDrawn = true;
+                }
+                continue;
+            }
+
+            // Preserve real hatch apertures in the continuous wall.  The side
+            // runs are full height; only the opening interval is removed, with
+            // the wall retained below the sill and above the hatch head.
+            var openingCuts = GetOpeningCuts(a, b, openings);
+            if (openingCuts.Count == 0)
+            {
+                DrawInteriorWallPanel(a, b, wallH, ribs: false, fullHeight: true);
+                continue;
+            }
+
+            foreach (var (sa, sb) in SplitSegmentAroundOpenings(a, b, openings))
+                DrawInteriorWallPanel(sa, sb, wallH, ribs: false, fullHeight: true);
+
+            // Several hatch levels share the same port/starboard wall interval.
+            // Group those horizontal cuts first, then merge their vertical clear
+            // intervals so a band for DK-1 cannot refill the DK0/DK+1 hatch.
+            var horizontalGroups = new List<List<(float t0, float t1, CadEntity Opening)>>();
+            foreach (var cut in openingCuts.OrderBy(c => c.t0))
+            {
+                if (horizontalGroups.Count == 0
+                    || cut.t0 > horizontalGroups[^1].Max(c => c.t1) + 0.01f)
+                {
+                    horizontalGroups.Add(new List<(float t0, float t1, CadEntity Opening)> { cut });
+                }
+                else
+                {
+                    horizontalGroups[^1].Add(cut);
+                }
+            }
+
+            var wallBase = a.Y;
+            var wallTop = wallBase + wallH;
+            foreach (var group in horizontalGroups)
+            {
+                var t0 = group.Min(c => c.t0);
+                var t1 = group.Max(c => c.t1);
+                var verticalCuts = new List<(float y0, float y1)>();
+
+                foreach (var cut in group)
+                {
+                    if (cut.Opening.Footprint is not { Count: >= 3 } footprint)
+                        continue;
+
+                    BoundsOf(footprint.Select(SvgCoords.FromArray).ToArray(), out var openingMin, out _);
+                    var openingBase = Math.Clamp(openingMin.Y, wallBase, wallTop);
+                    var openingHeight = Math.Max(0.05f, cut.Opening.Height > 0 ? cut.Opening.Height : 2.1f);
+                    var openingTop = Math.Clamp(openingBase + openingHeight, wallBase, wallTop);
+                    if (openingTop - openingBase > 0.05f)
+                        verticalCuts.Add((openingBase, openingTop));
+                }
+
+                verticalCuts.Sort((x, y) => x.y0.CompareTo(y.y0));
+                var mergedVerticalCuts = new List<(float y0, float y1)>();
+                foreach (var interval in verticalCuts)
+                {
+                    if (mergedVerticalCuts.Count == 0
+                        || interval.y0 > mergedVerticalCuts[^1].y1 + 0.01f)
+                    {
+                        mergedVerticalCuts.Add(interval);
+                    }
+                    else
+                    {
+                        var last = mergedVerticalCuts[^1];
+                        mergedVerticalCuts[^1] = (last.y0, Math.Max(last.y1, interval.y1));
+                    }
+                }
+
+                var bandBase = wallBase;
+                foreach (var interval in mergedVerticalCuts)
+                {
+                    if (interval.y0 - bandBase > 0.05f)
+                    {
+                        var bandA = Vector3.Lerp(a, b, t0);
+                        var bandB = Vector3.Lerp(a, b, t1);
+                        bandA.Y = bandBase;
+                        bandB.Y = bandBase;
+                        DrawInteriorWallPanel(bandA, bandB, interval.y0 - bandBase, ribs: false, fullHeight: true);
+                    }
+                    bandBase = Math.Max(bandBase, interval.y1);
+                }
+
+                if (wallTop - bandBase > 0.05f)
+                {
+                    var bandA = Vector3.Lerp(a, b, t0);
+                    var bandB = Vector3.Lerp(a, b, t1);
+                    bandA.Y = bandBase;
+                    bandB.Y = bandBase;
+                    DrawInteriorWallPanel(bandA, bandB, wallTop - bandBase, ribs: false, fullHeight: true);
+                }
+            }
         }
+
+        // The cargo bay is open internally, but it is still a pressure volume:
+        // close the top with a footprint-following inner overhead rather than
+        // leaving the renderer looking out through the hull.  This is a ceiling
+        // surface only; it does not fill the C40 bay or any hatch interface.
+        DrawHoldOverhead(ring, min, max, center, size, wallH, cutaway, cutPt, cutN);
 
         // Hold deck plate only — never fill the volume (cargo bay is a hole with walls, not a cube).
         var holdDeck = ShadeColor(Color.FromArgb(255, 52, 56, 62), 0.65f, 0.2f, Vector3.UnitY, LightDir);
@@ -1760,6 +2204,86 @@ internal sealed class CalypsoRenderer
         }
     }
 
+    private void DrawHoldCargoDoorBoundary(
+        IReadOnlyList<CadEntity> cargoDoorWalls, bool cutaway, Vector3 cutPt, Vector3 cutN)
+    {
+        // The generator emits three wall records around the stern cargo door:
+        // lower port jamb, lower starboard jamb, and the head above the clear
+        // 14 m x 8.5 m door.  Reuse those records so the renderer cannot invent
+        // a solid aft bulkhead or accidentally cap the hatch.
+        foreach (var wall in cargoDoorWalls)
+        {
+            var segments = GetBaseline(wall);
+            foreach (var (a, b) in segments)
+            {
+                var mid = (a + b) * 0.5f;
+                mid.Y += Math.Max(0.1f, wall.Height) * 0.5f;
+                if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
+                    continue;
+                DrawInteriorWallPanel(a, b, Math.Max(0.2f, wall.Height), ribs: false, fullHeight: true);
+            }
+        }
+    }
+
+    private void DrawHoldWireBoundary(
+        Vector3[] ring,
+        float floorY,
+        float overheadY,
+        List<CadEntity>? openings,
+        bool cutaway,
+        Vector3 cutPt,
+        Vector3 cutN)
+    {
+        var edge = Color.FromArgb(255, 150, 164, 176);
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var a = ring[i];
+            var b = ring[(i + 1) % ring.Length];
+            foreach (var (sa, sb) in SplitSegmentAroundOpenings(a, b, openings))
+            {
+                if (cutaway && CulledByCutPlane((sa + sb) * 0.5f, cutPt, cutN))
+                    continue;
+                _world.DrawLine(new Vector3(sa.X, floorY, sa.Z), new Vector3(sb.X, floorY, sb.Z), edge);
+                _world.DrawLine(new Vector3(sa.X, overheadY, sa.Z), new Vector3(sb.X, overheadY, sb.Z), edge);
+            }
+
+            if (!cutaway || !CulledByCutPlane(a, cutPt, cutN))
+                _world.DrawLine(new Vector3(a.X, floorY, a.Z), new Vector3(a.X, overheadY, a.Z), edge);
+        }
+    }
+
+    private void DrawHoldOverhead(
+        Vector3[] ring, Vector3 min, Vector3 max, Vector3 center, Vector3 size, float wallH,
+        bool cutaway, Vector3 cutPt, Vector3 cutN)
+    {
+        var overheadY = min.Y + wallH - 0.12f;
+        var overheadCenter = new Vector3(center.X, overheadY, center.Z);
+        if (cutaway && CulledByCutPlane(overheadCenter, cutPt, cutN))
+            return;
+
+        var overhead = ShadeColor(Color.FromArgb(255, 60, 65, 72), 0.78f, 0.12f, -Vector3.UnitY, LightDir);
+        // Use the actual HOLD ring so the overhead follows the pressure-volume
+        // footprint at the chamfered ends instead of becoming an AABB roof.
+        DrawPolygonFloor(ring, min, max, overheadY, overhead, tile: 1.1f);
+
+        var steel = ShadeColor(Steel, 0.5f, 0.4f, Vector3.UnitY, LightDir);
+        var light = ShadeColor(AccentCyan, 0.45f, 0.3f, -Vector3.UnitY, LightDir);
+        var railZ = Math.Max(2f, size.Z * 0.82f);
+        var railX = Math.Min(size.X * 0.43f, Math.Max(0.9f, size.X * 0.5f - 0.8f));
+        var serviceY = overheadY - 0.12f;
+
+        // Longitudinal overhead service rails stay in the side aisles, outside
+        // the C40 footprint, so the bay remains clear above the cargo stack.
+        _world.DrawCube(new Vector3(center.X - railX, serviceY, center.Z), 0.08f, 0.10f, railZ, steel);
+        _world.DrawCube(new Vector3(center.X + railX, serviceY, center.Z), 0.08f, 0.10f, railZ, steel);
+
+        // Recessed light strips give the hold an interior overhead instead of a
+        // featureless black cutaway, without adding low beams through containers.
+        var lightZ = center.Z + size.Z * 0.18f;
+        _world.DrawCube(new Vector3(center.X - railX * 0.5f, serviceY - 0.04f, lightZ), 0.16f, 0.05f, size.Z * 0.34f, light);
+        _world.DrawCube(new Vector3(center.X + railX * 0.5f, serviceY - 0.04f, lightZ), 0.16f, 0.05f, size.Z * 0.34f, light);
+    }
+
     private void DrawCeilingAndLightStrip(Vector3 center, Vector3 size, float h, bool cutaway, Vector3 cutPt, Vector3 cutN)
     {
         var ceilingCenter = center + new Vector3(0, h - 0.04f, 0);
@@ -1776,7 +2300,10 @@ internal sealed class CalypsoRenderer
         // Long fore-aft bars read as a hanging cyan pillar when the camera looks +Z (bridge).
         if (alongZ && size.Z > 6f)
         {
-            for (var t = 0.22f; t <= 0.78f; t += 0.28f)
+            // Keep the nearest luminaire out of the eye position.  A light
+            // directly overhead in a narrow cabin reads as a cyan wall in a
+            // perspective still, obscuring the actual compartment envelope.
+            for (var t = 0.42f; t <= 0.86f; t += 0.22f)
             {
                 var z = center.Z - size.Z * 0.5f + size.Z * t;
                 _world.DrawCube(new Vector3(center.X, coveY, z), size.X * 0.52f, 0.05f, 0.2f, cove);
@@ -1816,6 +2343,36 @@ internal sealed class CalypsoRenderer
     }
 
     /// <summary>Split wall edge into solid runs, carving out opening footprints that touch the edge.</summary>
+    private static List<(float t0, float t1, CadEntity Opening)> GetOpeningCuts(
+        Vector3 a, Vector3 b, List<CadEntity>? openings)
+    {
+        var result = new List<(float t0, float t1, CadEntity Opening)>();
+        var dir = b - a;
+        dir.Y = 0;
+        var len = dir.Length();
+        if (len < 0.05f || openings is not { Count: > 0 })
+            return result;
+        dir /= len;
+
+        foreach (var opening in openings)
+        {
+            if (opening.Footprint is not { Count: >= 3 } fp)
+                continue;
+            BoundsOf(fp.Select(SvgCoords.FromArray).ToArray(), out var omin, out var omax);
+            var oc = (omin + omax) * 0.5f;
+            if (!ClosestPointOnSegmentXZ(a, b, oc, out var onEdge, out var t))
+                continue;
+            var dist = Vector2.Distance(new Vector2(onEdge.X, onEdge.Z), new Vector2(oc.X, oc.Z));
+            var halfW = Math.Max(omax.X - omin.X, omax.Z - omin.Z) * 0.55f;
+            if (dist > halfW + 0.35f)
+                continue;
+            var ht = Math.Clamp(halfW / len, 0.02f, 0.45f);
+            result.Add((Math.Clamp(t - ht, 0f, 1f), Math.Clamp(t + ht, 0f, 1f), opening));
+        }
+
+        return result;
+    }
+
     private static List<(Vector3 A, Vector3 B)> SplitSegmentAroundOpenings(Vector3 a, Vector3 b, List<CadEntity>? openings)
     {
         var result = new List<(Vector3, Vector3)>();
@@ -1826,25 +2383,9 @@ internal sealed class CalypsoRenderer
             return result;
         dir /= len;
 
-        var cuts = new List<(float t0, float t1)>();
-        if (openings is { Count: > 0 })
-        {
-            foreach (var opening in openings)
-            {
-                if (opening.Footprint is not { Count: >= 3 } fp)
-                    continue;
-                BoundsOf(fp.Select(SvgCoords.FromArray).ToArray(), out var omin, out var omax);
-                var oc = (omin + omax) * 0.5f;
-                if (!ClosestPointOnSegmentXZ(a, b, oc, out var onEdge, out var t))
-                    continue;
-                var dist = Vector2.Distance(new Vector2(onEdge.X, onEdge.Z), new Vector2(oc.X, oc.Z));
-                var halfW = Math.Max(omax.X - omin.X, omax.Z - omin.Z) * 0.55f;
-                if (dist > halfW + 0.35f)
-                    continue;
-                var ht = Math.Clamp(halfW / len, 0.02f, 0.45f);
-                cuts.Add((Math.Clamp(t - ht, 0f, 1f), Math.Clamp(t + ht, 0f, 1f)));
-            }
-        }
+        var cuts = GetOpeningCuts(a, b, openings)
+            .Select(c => (c.t0, c.t1))
+            .ToList();
 
         if (cuts.Count == 0)
         {
@@ -1894,7 +2435,7 @@ internal sealed class CalypsoRenderer
         return true;
     }
 
-    private void DrawInteriorWallPanel(Vector3 a, Vector3 b, float h, bool ribs = true)
+    private void DrawInteriorWallPanel(Vector3 a, Vector3 b, float h, bool ribs = true, bool fullHeight = false)
     {
         var dir = b - a;
         dir.Y = 0;
@@ -1905,9 +2446,14 @@ internal sealed class CalypsoRenderer
         var normal = Vector3.Normalize(Vector3.Cross(dir, Vector3.UnitY));
         var lining = ShadeColor(Lining, 0.8f, 0.05f, normal, LightDir);
         var steel = ShadeColor(Steel, 0.45f, 0.55f, normal, LightDir);
-        // Sit on the footprint edge (slightly outward) so the room volume stays clear of the camera.
-        var mid = Vector3.Lerp(a, b, 0.5f) - normal * 0.04f;
-        var panelH = Math.Min(h, 3.55f);
+        // The space ring is the *inside face* of the finished boundary.  Put the
+        // rendered lining outward on the structural wall centreline; moving it
+        // inward would silently steal the 0.08 m wall stack from every cabin and
+        // make the rendered clear envelope smaller than the CAD authority.
+        var mid = Vector3.Lerp(a, b, 0.5f) + normal * 0.04f;
+        // Normal compartments stay human-scale; the HOLD/ENG volume path opts
+        // into its declared height so multi-deck pressure boundaries stay whole.
+        var panelH = fullHeight ? Math.Max(0.05f, h) : Math.Min(h, 3.55f);
 
         // One continuous slab — dual bands z-fought and read as floating caps.
         DrawWallSlab(mid + new Vector3(0, panelH * 0.5f, 0), dir, len, panelH * 0.98f, 0.08f, lining);
@@ -1923,7 +2469,7 @@ internal sealed class CalypsoRenderer
         }
     }
 
-    private void DrawWallRibs(Vector3 a, Vector3 b, float h, Color color)
+    private void DrawWallRibs(Vector3 a, Vector3 b, float h, Color color, bool wire = false)
     {
         var dir = b - a;
         dir.Y = 0;
@@ -1935,7 +2481,11 @@ internal sealed class CalypsoRenderer
         for (var d = 0f; d <= len + 0.01f; d += spacing)
         {
             var p = a + dir * d;
-            _world.DrawCube(p + new Vector3(0, h * 0.5f, 0), 0.07f, h, 0.07f, color);
+            var center = p + new Vector3(0, h * 0.5f, 0);
+            if (wire)
+                _world.DrawCubeWiresV(center, new Vector3(0.07f, h, 0.07f), color);
+            else
+                _world.DrawCube(center, 0.07f, h, 0.07f, color);
         }
     }
 
@@ -2095,8 +2645,10 @@ internal sealed class CalypsoRenderer
                 && (interior || cutaway || wire))
                 continue;
 
-            // Airtight passageway / compartment walls — solid panels in wire+cutaway orbit
-            // (not OML-dependent; corridor tubes must read as sealed volumes).
+            // Wire mode is an actual line presentation, including airtight
+            // partitions and full-height HOLD/ENG boundaries.  The previous
+            // exception made those walls opaque and was the source of the
+            // apparently unremovable cargo-bay slab.
             var airtightPartition = wall.Name is { } an
                 && (an.StartsWith("w-CORR", StringComparison.OrdinalIgnoreCase)
                     || an.StartsWith("w-CROSS", StringComparison.OrdinalIgnoreCase)
@@ -2107,11 +2659,11 @@ internal sealed class CalypsoRenderer
                     || an.StartsWith("w-HOLD", StringComparison.OrdinalIgnoreCase)
                     || an.StartsWith("w-ENG", StringComparison.OrdinalIgnoreCase));
 
-            if (wire && !airtightPartition)
+            if (wire)
             {
                 _world.DrawLine(a + new Vector3(0, 0.04f, 0), b + new Vector3(0, 0.04f, 0), Bulkhead);
                 _world.DrawLine(a + new Vector3(0, h, 0), b + new Vector3(0, h, 0), Bulkhead);
-                DrawWallRibs(a, b, h, Steel);
+                DrawWallRibs(a, b, h, Steel, wire: true);
                 continue;
             }
 
@@ -2287,6 +2839,13 @@ internal sealed class CalypsoRenderer
             return true;
         if (space.Properties is null)
             return false;
+        if (space.Properties.TryGetValue("volumeScope", out var scope)
+            && scope.ValueKind == System.Text.Json.JsonValueKind.String
+            && string.Equals(scope.GetString(), "vertical", StringComparison.OrdinalIgnoreCase))
+            return deck is >= -1 and <= 1;
+        if (space.Properties.TryGetValue("deckIndependent", out var independent)
+            && independent.ValueKind == System.Text.Json.JsonValueKind.True)
+            return deck is >= -1 and <= 1;
         if (space.Properties.TryGetValue("continuousVoid", out var cv) && cv.ValueKind == System.Text.Json.JsonValueKind.True)
             return deck is >= -1 and <= 1;
         if (space.Properties.TryGetValue("fullOah", out var fo) && fo.ValueKind == System.Text.Json.JsonValueKind.True)
@@ -2294,14 +2853,194 @@ internal sealed class CalypsoRenderer
         return false;
     }
 
+    private bool IsEntityInDeckScope(
+        CadEntity entity,
+        int? activeDeck,
+        HashSet<int>? wallDecks)
+    {
+        if (activeDeck is not { } deck)
+            return true;
+
+        if (string.Equals(entity.Kind, "space", StringComparison.OrdinalIgnoreCase))
+            return SpaceVisibleOnDeck(entity, deck);
+
+        if (string.Equals(entity.Kind, "wall", StringComparison.OrdinalIgnoreCase))
+            return wallDecks is null || WallVisibleOnDecks(entity, wallDecks);
+
+        if (string.Equals(entity.Kind, "opening", StringComparison.OrdinalIgnoreCase))
+        {
+            if (entity.Deck == deck)
+                return true;
+
+            // A selected vertical volume is one compartment across the three
+            // deck levels.  Its D1/D2/D3 or ENG interfaces remain in scope even
+            // when the selected deck is only the source boundary deck.
+            if (_session.ViewMode == CalypsoViewMode.Interior
+                && (_session.SelectedSpace?.Name is "ENG" or "HOLD"))
+            {
+                return OpeningConnectsToSpace(entity, _session.SelectedSpace.Name);
+            }
+
+            return false;
+        }
+
+        if (string.Equals(entity.Kind, "box", StringComparison.OrdinalIgnoreCase))
+        {
+            // Historical outfit records were emitted with Deck=0 even when
+            // their world placement belongs to DK-1 or DK+1.  In an interior
+            // view the owning compartment and the physical box placement are
+            // authoritative; otherwise a lounge cabinet can appear in a
+            // crew cabin simply because both records carry Deck=0.
+            if (entity.Name?.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase) == true
+                || entity.Name?.StartsWith("C40", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                if (_session.ViewMode == CalypsoViewMode.Interior)
+                    return IsInteriorBoxInScope(entity);
+                if (_session.ViewMode == CalypsoViewMode.Plan)
+                    return entity.Name.StartsWith("C40", StringComparison.OrdinalIgnoreCase)
+                        ? deck == 0
+                        : entity.Deck == deck;
+            }
+
+            // Functional system boxes are room-owned, despite not carrying an
+            // outfit-* prefix.  Their old unconditional visibility made DK-1
+            // utility hardware and DK+1 stores appear in unrelated deck views,
+            // and made an ENG system appear inside HOLD.  Scope them by the
+            // active plan deck or by the selected compartment footprint.
+            if (entity.Name?.StartsWith("sys-", StringComparison.OrdinalIgnoreCase) == true
+                && entity.Properties is not null
+                && entity.Properties.TryGetValue("interiorOnly", out var systemInterior)
+                && systemInterior.ValueKind == System.Text.Json.JsonValueKind.True)
+            {
+                if (_session.ViewMode == CalypsoViewMode.Interior)
+                    return IsInteriorSystemInScope(entity);
+                if (_session.ViewMode == CalypsoViewMode.Plan)
+                    return entity.Deck == deck;
+            }
+
+            // Deck sandwich entities use a canonical name tag.  Their legacy
+            // Deck field is likewise not reliable after the whole-ship deck
+            // generator has emitted all three panels into one CAD document.
+            if (_session.ViewMode != CalypsoViewMode.Interior
+                && entity.Name is { } deckBox
+                && deckBox.StartsWith("deck-sandwich-", StringComparison.OrdinalIgnoreCase))
+                return DeckSandwichMatchesFilter(deckBox, deck);
+        }
+
+        // Most outfit records were emitted before the deck field became a
+        // first-class property and therefore carry Deck=0.  Their world Y and
+        // X/Z footprint are authoritative; do not use the stale field to hide
+        // valid DK−1/DK+1 furnishing.
+        return true;
+    }
+
     private static bool WallVisibleOnDecks(CadEntity wall, HashSet<int> decks)
     {
         if (decks.Contains(wall.Deck))
             return true;
-        // Full-OAH / hold continuous walls live on deck −1 but must read when neighbouring decks are active.
-        if (wall.Height >= 8f && decks.Overlaps([-1, 0, 1]))
-            return wall.Deck == -1;
+        // ENG/HOLD are single full-height pressure volumes, anchored once in
+        // the document.  Their boundary must remain present when DK-1, DK0,
+        // or DK+1 is the active scope; they are not per-deck wall copies.
+        if (wall.Height >= 8f
+            && decks.Overlaps([-1, 0, 1])
+            && wall.Properties is not null
+            && wall.Properties.TryGetValue("volumeScope", out var scope)
+            && scope.ValueKind == System.Text.Json.JsonValueKind.String
+            && string.Equals(scope.GetString(), "vertical", StringComparison.OrdinalIgnoreCase))
+            return true;
         return false;
+    }
+
+    private bool IsInteriorBoxInScope(CadEntity box)
+    {
+        var name = box.Name ?? string.Empty;
+
+        if (name.StartsWith("C40", StringComparison.OrdinalIgnoreCase))
+        {
+            // ShowC40InInterior applies the final cargo-presentation rule;
+            // this gate only keeps cargo from leaking into ordinary rooms.
+            return _session.SelectedSpace?.Name is "HOLD"
+                   || _interiorEnsemble is "catwalk-dk0" or "catwalk-clean";
+        }
+
+        if (!name.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        var owner = _session.Spaces
+            .Select(s => s.Name)
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(n => n!.Length)
+            .FirstOrDefault(n => name.StartsWith($"outfit-{n}-", StringComparison.OrdinalIgnoreCase));
+
+        // Cargo-door outfit markers have no compartment prefix.  They belong
+        // to the opening/installation schedule; never let them decorate a
+        // room shot.  The live opening and wall records provide the visible
+        // hatch geometry.
+        if (owner is null)
+            return false;
+
+        var ownerSpaces = _session.Spaces
+            .Where(s => string.Equals(s.Name, owner, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (ownerSpaces.Count == 0)
+            return false;
+
+        var visible = ownerSpaces.Any(space =>
+            InteriorSpaceVisible(space, space.Id == _session.SelectedSpaceId));
+        if (!visible)
+            return false;
+
+        // The name identifies the intended room; confirm the emitted solid is
+        // actually inside that room's plan ring and vertical envelope.  This
+        // catches a future mis-placement even if a prefix is copied correctly.
+        if (box.Points is not { Count: >= 2 })
+            return false;
+        var center = SvgCoords.FromArray(box.Points[0]);
+        var half = SvgCoords.FromArray(box.Points[1]);
+        foreach (var space in ownerSpaces)
+        {
+            if (space.Points is not { Count: >= 3 } points)
+                continue;
+            var ring = points.Select(SvgCoords.FromArray).ToArray();
+            var floor = ring.Min(p => p.Y);
+            var roof = floor + Math.Max(0.5f, space.Height);
+            var bottom = center.Y - Math.Abs(half.Y);
+            var top = center.Y + Math.Abs(half.Y);
+            if (PointInPolygonXZ(center, ring)
+                && bottom >= floor - 0.12f
+                && top <= roof + 0.12f)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool IsInteriorSystemInScope(CadEntity box)
+    {
+        var selected = _session.SelectedSpace;
+        if (selected is null)
+            return box.Deck == (_session.DeckFilter ?? box.Deck);
+
+        return BoxOccupiesSpace(box, selected);
+    }
+
+    private static bool BoxOccupiesSpace(CadEntity box, CadEntity space)
+    {
+        if (box.Points is not { Count: >= 2 }
+            || space.Points is not { Count: >= 3 })
+            return false;
+
+        var center = SvgCoords.FromArray(box.Points[0]);
+        var half = SvgCoords.FromArray(box.Points[1]);
+        var ring = space.Points.Select(SvgCoords.FromArray).ToArray();
+        var floor = ring.Min(p => p.Y);
+        var roof = floor + Math.Max(0.5f, space.Height);
+        var bottom = center.Y - Math.Abs(half.Y);
+        var top = center.Y + Math.Abs(half.Y);
+        return PointInPolygonXZ(center, ring)
+               && bottom >= floor - 0.12f
+               && top <= roof + 0.12f;
     }
 
     private static void BoundsOf(Vector3[] ring, out Vector3 min, out Vector3 max)
@@ -2583,13 +3322,92 @@ internal sealed class CalypsoRenderer
     }
 
     private bool IsBoxLayerVisible(CadEntity box) =>
-        _session.Visibility.IsEntityEffectivelyVisible(box.Id);
+        _session.Visibility.IsEntityEffectivelyVisible(box.Id)
+        && IsVisualLayerVisible(box);
 
-    private static SortedSet<float> BulkheadWorldStations(float loa = 69f)
+    private bool IsVisualLayerVisible(CadEntity entity)
     {
+        var layers = _session.VisualLayers;
+        var name = entity.Name ?? string.Empty;
+
+        if (string.Equals(entity.Kind, "space", StringComparison.OrdinalIgnoreCase))
+            return layers.HasFlag(CalypsoVisualLayers.SpaceFinish);
+
+        if (string.Equals(entity.Kind, "wall", StringComparison.OrdinalIgnoreCase))
+        {
+            if (name.StartsWith("hull", StringComparison.OrdinalIgnoreCase))
+                return layers.HasFlag(CalypsoVisualLayers.HullShell);
+
+            // Airlock walls are pressure-boundary partitions.  They remain
+            // visible in ordinary interior shots through Partitions, while a
+            // pressure/airlock inspection can request them explicitly.
+            return layers.HasFlag(CalypsoVisualLayers.Partitions)
+                   || (name.StartsWith("w-AIRLOCK", StringComparison.OrdinalIgnoreCase)
+                       && layers.HasFlag(CalypsoVisualLayers.Airlocks));
+        }
+
+        if (string.Equals(entity.Kind, "opening", StringComparison.OrdinalIgnoreCase))
+        {
+            var airlockOpening = name is "D1-P" or "D1-S" or "D2-P" or "D2-S" or "D3-P" or "D3-S"
+                                 || name.Contains("AIRLOCK", StringComparison.OrdinalIgnoreCase);
+            return layers.HasFlag(CalypsoVisualLayers.Openings)
+                   || (airlockOpening && layers.HasFlag(CalypsoVisualLayers.Airlocks));
+        }
+
+        if (string.Equals(entity.Kind, "mesh", StringComparison.OrdinalIgnoreCase))
+        {
+            if (CalypsoExterior.IsExteriorDrawable(entity)
+                || string.Equals(name, "int-iml-hull", StringComparison.OrdinalIgnoreCase))
+                return layers.HasFlag(CalypsoVisualLayers.HullShell);
+
+            if (IsStructureMesh(entity))
+                return HasAnyVisualFlag(StructureFlagForBox(entity), layers);
+
+            return false;
+        }
+
+        if (string.Equals(entity.Kind, "box", StringComparison.OrdinalIgnoreCase))
+        {
+            if (name.StartsWith("C40", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("cargo-", StringComparison.OrdinalIgnoreCase))
+                return layers.HasFlag(CalypsoVisualLayers.Cargo);
+
+            if (IsStructureBox(entity))
+                return HasAnyVisualFlag(StructureFlagForBox(entity), layers);
+
+            if (name.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase))
+                return layers.HasFlag(CalypsoVisualLayers.Outfit);
+
+            // Unclassified exterior boxes are system/exterior hardware.  They
+            // are useful in orbit, but must not leak into a shirtsleeves room.
+            if (IsExteriorEntity(entity))
+                return layers.HasFlag(CalypsoVisualLayers.HullShell)
+                       || layers.HasFlag(CalypsoVisualLayers.Ship);
+
+            return true;
+        }
+
+        if (CalypsoExterior.IsExteriorDrawable(entity))
+            return layers.HasFlag(CalypsoVisualLayers.HullShell)
+                   || layers.HasFlag(CalypsoVisualLayers.Ship);
+
+        return true;
+    }
+
+    private static bool HasAnyVisualFlag(CalypsoVisualLayers required, CalypsoVisualLayers active) =>
+        required == CalypsoVisualLayers.None || (required & active) != 0;
+
+    private static bool IsExteriorEntity(CadEntity entity) =>
+        entity.Properties is not null
+        && entity.Properties.TryGetValue("exterior", out var exterior)
+        && exterior.ValueKind == System.Text.Json.JsonValueKind.True;
+
+    private SortedSet<float> BulkheadWorldStations()
+    {
+        var loa = ShipDocumentMetrics.GetLoaMeters(_session.Document);
         var halfLoa = loa * 0.5f;
         var stations = new SortedSet<float>();
-        foreach (var bh in CalypsoBulkheads.BuildSchedule(loa))
+        foreach (var bh in CalypsoBulkheads.BuildSchedule(loa, CadJsonStructureQuery.StationMap(_session.Document)))
             stations.Add(halfLoa - bh.ZStem);
         return stations;
     }

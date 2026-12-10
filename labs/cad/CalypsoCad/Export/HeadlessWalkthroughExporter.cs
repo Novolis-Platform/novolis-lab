@@ -1,6 +1,7 @@
 using System.Numerics;
 using CalypsoCad.Session;
 using CalypsoCad.Viewport;
+using Novolis.Cad.Primitives;
 using Novolis.Ship.Topology;
 using Novolis.Silk;
 using Novolis.Silk.Capture;
@@ -13,6 +14,59 @@ namespace CalypsoCad.Export;
 /// </summary>
 internal static class HeadlessWalkthroughExporter
 {
+    private const float WalkStepMeters = 0.55f;
+    // Hold each 0.55 m sample for 0.42 s: a deliberate ~1.3 m/s review pace.
+    private const int WalkFramesPerWaypoint = 10;
+
+    private static readonly string[] Deck0WalkSequence =
+    [
+        "ACCESS",
+        "CROSSING",
+        "CORR_P",
+        "CREW_1",
+        "CREW_2",
+        "CREW_3",
+        "INFIRMARY",
+        "GALLEY",
+        "CORR_S",
+        "CREW_4",
+        "CREW_5",
+        "ENG",
+        "HOLD",
+        "CORR_P",
+    ];
+
+    public static string? ExportClosingShot(
+        CalypsoSession session,
+        CalypsoRenderer renderer,
+        string generatedRoot,
+        int width = SilkCaptureSize.UhdWidth,
+        int height = SilkCaptureSize.UhdHeight)
+    {
+        _ = generatedRoot;
+        var exportsDir = ViewportPngExporter.ExportsDirectory(session.GeneratedDirectory);
+        Directory.CreateDirectory(exportsDir);
+        var path = Path.Combine(exportsDir, "walkthrough-walk-end.png");
+        var closingPath = BuildDeck0WalkPath(session.Document);
+        var closing = closingPath[^1];
+        var byId = session.Document.Entities.ToDictionary(e => e.Id);
+        byId.TryGetValue(closing.SpaceId, out var closingSpace);
+        session.ViewMode = CalypsoViewMode.Interior;
+        session.WireMeshMode = CalypsoWireMeshMode.None;
+        session.ShowWalkthroughHud = true;
+        session.SelectedHookId = null;
+        session.CutPlaneOffset = 0f;
+        session.CutPlaneUserDriven = false;
+        renderer.SetInteriorWalkPose(closing.Eye, closing.Look, closingSpace, cleanPresentation: true);
+        session.StatusText = "walkthrough:walk-preview";
+        var saved = SilkHeadlessCapture.CaptureSequence(
+            width,
+            height,
+            [(path, () => { })],
+            frame => renderer.DrawFrame(frame, 0f));
+        return saved.Count == 0 ? null : saved[0];
+    }
+
     public static IReadOnlyList<string> Export(
         CalypsoSession session,
         CalypsoRenderer renderer,
@@ -31,6 +85,8 @@ internal static class HeadlessWalkthroughExporter
         var previousView = session.ViewMode;
         var previousWire = session.WireMeshMode;
         var previousDeck = session.DeckFilter;
+        var previousWalkthroughHud = session.ShowWalkthroughHud;
+        session.ShowWalkthroughHud = true;
 
         var prepares = new List<Action>();
         const int orbitFrames = 60;
@@ -88,9 +144,13 @@ internal static class HeadlessWalkthroughExporter
             });
         }
 
-        var walkPath = ShipWalk.BuildDeckMinusOneAftTour(session.Document);
+        // The review walkthrough is deliberately deck-scoped.  The generic open-hatch
+        // cover tour is useful for topology acceptance, but it can enter the continuous
+        // ENG atrium from D+1/D-1 and interpolate a camera through several metres of
+        // vertical volume.  That is not a walkable shirtsleeves path, so keep this camera
+        // tour on DK0 and visit the spaces in an intentional operational order.
+        var walkPath = BuildDeck0WalkPath(session.Document);
         var byId = session.Document.Entities.ToDictionary(e => e.Id);
-        var stride = Math.Max(1, walkPath.Count / 180);
         var walkStartIndex = prepares.Count;
         if (walkPath.Count == 0)
         {
@@ -119,39 +179,49 @@ internal static class HeadlessWalkthroughExporter
         }
         else
         {
-            for (var i = 0; i < walkPath.Count; i += stride)
+            for (var i = 0; i < walkPath.Count; i++)
             {
                 var wp = walkPath[i];
-                var idx = i;
-                prepares.Add(() =>
+                for (var hold = 0; hold < WalkFramesPerWaypoint; hold++)
                 {
-                    session.WireMeshMode = CalypsoWireMeshMode.None;
-                    session.ViewMode = CalypsoViewMode.Interior;
-                    session.SelectedHookId = null;
-                    session.CutPlaneOffset = 0f;
-                    session.CutPlaneUserDriven = false;
-                    byId.TryGetValue(wp.SpaceId, out var space);
-                    if (space is not null)
-                        session.SelectedSpaceId = space.Id;
-                    renderer.SetInteriorWalkPose(wp.Eye, wp.Look, space);
-                    session.StatusText = $"walkthrough:walk:{wp.Label}:{idx + 1}/{walkPath.Count}";
-                });
+                    var idx = i;
+                    prepares.Add(() =>
+                    {
+                        session.WireMeshMode = CalypsoWireMeshMode.None;
+                        session.ViewMode = CalypsoViewMode.Interior;
+                        session.SelectedHookId = null;
+                        session.CutPlaneOffset = 0f;
+                        session.CutPlaneUserDriven = false;
+                        byId.TryGetValue(wp.SpaceId, out var space);
+                        if (space is not null)
+                            session.SelectedSpaceId = space.Id;
+                        renderer.SetInteriorWalkPose(wp.Eye, wp.Look, space);
+                        session.StatusText =
+                            $"walkthrough:walk:{wp.Label}:{idx + 1}/{walkPath.Count}";
+                    });
+                }
             }
         }
 
-        const int catFrames = 18;
+        const int catFrames = 24;
+        if (walkPath.Count == 0)
+            throw new InvalidOperationException("Walkthrough closing pose is missing.");
+        var closingWaypoint = walkPath[^1];
+        byId.TryGetValue(closingWaypoint.SpaceId, out var closingSpace);
         for (var i = 0; i < catFrames; i++)
         {
-            var t = i / (float)(catFrames - 1);
             var idx = i;
             prepares.Add(() =>
             {
-                renderer.ApplyInteriorPreset("catwalk-containers");
-                var (cEye, cLook) = renderer.GetInteriorPose();
-                var eye = cEye + new Vector3(t * 0.4f, -t * 0.3f, -t * 1.2f);
-                var look = cLook + new Vector3(0f, -0.4f * t, -1.5f * t);
-                renderer.SetInteriorPose(eye, look);
-                session.StatusText = $"walkthrough:catwalk:{idx + 1}/{catFrames}";
+                // Hold the last validated deck-0 route pose. Do not teleport into a
+                // cargo-bay preset for the closing frames: that view is an inspection
+                // pose, not a shirtsleeves continuation of the walk.
+                renderer.SetInteriorWalkPose(
+                    closingWaypoint.Eye,
+                    closingWaypoint.Look,
+                    closingSpace,
+                    cleanPresentation: true);
+                session.StatusText = $"walkthrough:walk-end:{idx + 1}/{catFrames}";
             });
         }
 
@@ -161,8 +231,9 @@ internal static class HeadlessWalkthroughExporter
             [orbitFrames / 2] = "walkthrough-orbit-mid.png",
             [orbitFrames + detailFrames / 2] = "walkthrough-ramp.png",
             [orbitFrames + detailFrames + cutFrames / 2] = "walkthrough-cutaway.png",
-            [Math.Min(walkStartIndex + 8, prepares.Count - 1)] = "walkthrough-walk-start.png",
-            [prepares.Count - 1] = "walkthrough-catwalk-end.png",
+            [Math.Min(walkStartIndex + WalkFramesPerWaypoint * 8, prepares.Count - 1)] =
+                "walkthrough-walk-start.png",
+            [prepares.Count - 1] = "walkthrough-walk-end.png",
         };
 
         var mp4 = Path.Combine(exportsDir, "walkthrough.mp4");
@@ -207,9 +278,136 @@ internal static class HeadlessWalkthroughExporter
             session.ViewMode = previousView;
             session.WireMeshMode = previousWire;
             session.DeckFilter = previousDeck;
+            session.ShowWalkthroughHud = previousWalkthroughHud;
             session.CutPlaneOffset = 0f;
             session.CutPlaneUserDriven = false;
             renderer.SyncInteriorFromSelection();
         }
+    }
+
+    private static List<ShipWalkWaypoint> BuildDeck0WalkPath(CadDocument document)
+    {
+        var byId = document.Entities.ToDictionary(e => e.Id);
+        var openings = document.Entities
+            .Where(e => e.Kind == "opening")
+            .ToDictionary(e => e.Id);
+        var spaces = document.Entities
+            .Where(e => e.Kind == "space" && e.Deck == 0 && e.Name is not null)
+            .GroupBy(e => e.Name!, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var edges = ShipWalk.BuildOpenEdges(document)
+            .Where(edge =>
+                openings.TryGetValue(edge.OpeningId, out var opening)
+                && opening.Deck == 0
+                && byId.TryGetValue(edge.FromSpaceId, out var from)
+                && byId.TryGetValue(edge.ToSpaceId, out var to)
+                && from.Deck == 0
+                && to.Deck == 0)
+            .ToList();
+
+        var adjacency = edges
+            .GroupBy(edge => edge.FromSpaceId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+
+        List<ShipWalkWaypoint> path = [];
+        var current = GetDeck0Space("BRIDGE");
+        foreach (var targetName in Deck0WalkSequence)
+        {
+            var target = GetDeck0Space(targetName);
+            if (current.Id == target.Id)
+                continue;
+
+            if (!TryFindScopedPath(current.Id, target.Id, adjacency, out var spacePath, out var usedEdges))
+            {
+                throw new InvalidOperationException(
+                    $"Deck 0 walkthrough cannot reach {targetName} from {current.Name} through open DK0 hatches.");
+            }
+
+            var segment = ShipWalk.BuildStandingPath(
+                document,
+                spacePath,
+                usedEdges,
+                eyeHeight: ShipWalk.DefaultEyeHeight,
+                stepMeters: WalkStepMeters);
+            if (segment.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    $"Deck 0 walkthrough produced no standing path for {current.Name} → {targetName}.");
+            }
+
+            if (path.Count == 0)
+                path.AddRange(segment);
+            else
+                path.AddRange(segment.Skip(1));
+            current = target;
+        }
+
+        if (path.Count == 0)
+            throw new InvalidOperationException("Deck 0 walkthrough produced no waypoints.");
+
+        if (path.Any(waypoint =>
+                !byId.TryGetValue(waypoint.SpaceId, out var space) || space.Deck != 0))
+        {
+            throw new InvalidOperationException("Deck 0 walkthrough contains a non-DK0 waypoint.");
+        }
+
+        return path;
+
+        CadEntity GetDeck0Space(string name) => spaces.TryGetValue(name, out var space)
+            ? space
+            : throw new InvalidOperationException($"Deck 0 walkthrough space '{name}' is missing.");
+    }
+
+    private static bool TryFindScopedPath(
+        Guid start,
+        Guid goal,
+        IReadOnlyDictionary<Guid, List<ShipWalkEdge>> adjacency,
+        out List<Guid> spacePath,
+        out List<ShipWalkEdge> usedEdges)
+    {
+        spacePath = [];
+        usedEdges = [];
+        var previous = new Dictionary<Guid, (Guid Previous, ShipWalkEdge Edge)>();
+        var queue = new Queue<Guid>();
+        var seen = new HashSet<Guid> { start };
+        queue.Enqueue(start);
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            if (current == goal)
+                break;
+            if (!adjacency.TryGetValue(current, out var outgoing))
+                continue;
+
+            foreach (var edge in outgoing)
+            {
+                if (!seen.Add(edge.ToSpaceId))
+                    continue;
+                previous[edge.ToSpaceId] = (current, edge);
+                queue.Enqueue(edge.ToSpaceId);
+            }
+        }
+
+        if (start != goal && !previous.ContainsKey(goal))
+            return false;
+
+        var spaces = new List<Guid> { goal };
+        var edges = new List<ShipWalkEdge>();
+        var cursor = goal;
+        while (cursor != start)
+        {
+            var step = previous[cursor];
+            edges.Add(step.Edge);
+            spaces.Add(step.Previous);
+            cursor = step.Previous;
+        }
+
+        spaces.Reverse();
+        edges.Reverse();
+        spacePath = spaces;
+        usedEdges = edges;
+        return true;
     }
 }

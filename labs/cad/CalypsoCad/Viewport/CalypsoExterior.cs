@@ -74,6 +74,59 @@ internal static class CalypsoExterior
         }
     }
 
+    /// <summary>Draw all exterior entities as linework; no exterior face is queued.</summary>
+    public static void DrawWire(SilkCadWorld world, CadDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(document);
+        foreach (var entity in document.Entities)
+        {
+            if (IsExteriorDrawable(entity))
+                DrawWireOne(world, entity);
+        }
+    }
+
+    /// <summary>Draw exterior linework with the cut plane applied.</summary>
+    public static void DrawWire(
+        SilkCadWorld world,
+        CadDocument document,
+        Vector3 cutOrigin,
+        Vector3 cutNormal)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(document);
+        if (cutNormal.LengthSquared() < 1e-8f)
+        {
+            DrawWire(world, document);
+            return;
+        }
+
+        cutNormal = Vector3.Normalize(cutNormal);
+        foreach (var entity in document.Entities)
+        {
+            if (IsExteriorDrawable(entity))
+                DrawWireOne(world, entity, cutOrigin, cutNormal);
+        }
+    }
+
+    public static void DrawWireOne(SilkCadWorld world, CadEntity entity) =>
+        DrawWireEntity(world, entity, cutaway: false, default, default);
+
+    public static void DrawWireOne(
+        SilkCadWorld world,
+        CadEntity entity,
+        Vector3 cutOrigin,
+        Vector3 cutNormal)
+    {
+        if (cutNormal.LengthSquared() < 1e-8f)
+        {
+            DrawWireOne(world, entity);
+            return;
+        }
+
+        DrawWireEntity(world, entity, cutaway: true, cutOrigin, Vector3.Normalize(cutNormal));
+    }
+
     /// <summary>
     /// OML edge guide only (boundary seams) — never filled hull. Use when HullShell is off
     /// so structure/interiors read as one ship inside a wire silhouette.
@@ -166,6 +219,122 @@ internal static class CalypsoExterior
         }
     }
 
+    private static void DrawWireEntity(
+        SilkCadWorld world, CadEntity entity, bool cutaway, Vector3 cutOrigin, Vector3 cutNormal)
+    {
+        var color = ResolveColor(entity);
+        var edge = Color.FromArgb(
+            255,
+            Math.Clamp(color.R - 24, 0, 255),
+            Math.Clamp(color.G - 24, 0, 255),
+            Math.Clamp(color.B - 24, 0, 255));
+
+        switch (entity.Kind.ToLowerInvariant())
+        {
+            case "box" when entity.Points is { Count: >= 2 }:
+            {
+                var c = SvgCoords.FromArray(entity.Points[0]);
+                var he = SvgCoords.FromArray(entity.Points[1]);
+                if (cutaway && Culled(c, cutOrigin, cutNormal))
+                    return;
+                world.DrawCubeWiresV(c,
+                    new Vector3(MathF.Abs(he.X) * 2f, MathF.Abs(he.Y) * 2f, MathF.Abs(he.Z) * 2f),
+                    edge);
+                break;
+            }
+            case "sphere" when entity.Center is not null:
+            {
+                var center = new Vector3(entity.Center[0], entity.Center[1], entity.Center[2]);
+                if (cutaway && Culled(center, cutOrigin, cutNormal))
+                    return;
+                DrawSphereWire(world, center, entity.Radius, edge, cutaway, cutOrigin, cutNormal);
+                break;
+            }
+            case "mesh":
+            case "cone":
+            case "wedge":
+            case "cylinder":
+            {
+                var mesh = CadSolidTessellator.TryTessellate(entity);
+                if (mesh is null)
+                    return;
+
+                foreach (var (i0, i1) in CollectAllEdges(mesh.Indices))
+                {
+                    var a = mesh.Vertices[i0];
+                    var b = mesh.Vertices[i1];
+                    if (cutaway && Culled(a, cutOrigin, cutNormal) && Culled(b, cutOrigin, cutNormal))
+                        continue;
+                    world.DrawLine(a, b, edge);
+                }
+
+                break;
+            }
+        }
+    }
+
+    private static void DrawSphereWire(
+        SilkCadWorld world,
+        Vector3 center,
+        float radius,
+        Color color,
+        bool cutaway,
+        Vector3 cutOrigin,
+        Vector3 cutNormal)
+    {
+        const int slices = 16;
+        const int latitudeRings = 6;
+        for (var lat = 1; lat < latitudeRings; lat++)
+        {
+            var phi = -MathF.PI * 0.5f + MathF.PI * lat / latitudeRings;
+            var y = MathF.Sin(phi) * radius;
+            var r = MathF.Cos(phi) * radius;
+            for (var i = 0; i < slices; i++)
+            {
+                var a0 = MathF.Tau * i / slices;
+                var a1 = MathF.Tau * (i + 1) / slices;
+                DrawSphereSegment(
+                    world,
+                    center + new Vector3(MathF.Cos(a0) * r, y, MathF.Sin(a0) * r),
+                    center + new Vector3(MathF.Cos(a1) * r, y, MathF.Sin(a1) * r),
+                    color, cutaway, cutOrigin, cutNormal);
+            }
+        }
+
+        for (var i = 0; i < slices; i++)
+        {
+            var theta = MathF.Tau * i / slices;
+            for (var lat = 0; lat < latitudeRings; lat++)
+            {
+                var phi0 = -MathF.PI * 0.5f + MathF.PI * lat / latitudeRings;
+                var phi1 = -MathF.PI * 0.5f + MathF.PI * (lat + 1) / latitudeRings;
+                DrawSphereSegment(
+                    world,
+                    center + new Vector3(MathF.Cos(phi0) * MathF.Cos(theta) * radius,
+                        MathF.Sin(phi0) * radius,
+                        MathF.Cos(phi0) * MathF.Sin(theta) * radius),
+                    center + new Vector3(MathF.Cos(phi1) * MathF.Cos(theta) * radius,
+                        MathF.Sin(phi1) * radius,
+                        MathF.Cos(phi1) * MathF.Sin(theta) * radius),
+                    color, cutaway, cutOrigin, cutNormal);
+            }
+        }
+    }
+
+    private static void DrawSphereSegment(
+        SilkCadWorld world,
+        Vector3 a,
+        Vector3 b,
+        Color color,
+        bool cutaway,
+        Vector3 cutOrigin,
+        Vector3 cutNormal)
+    {
+        if (cutaway && Culled(a, cutOrigin, cutNormal) && Culled(b, cutOrigin, cutNormal))
+            return;
+        world.DrawLine(a, b, color);
+    }
+
     private static bool Culled(Vector3 p, Vector3 cutOrigin, Vector3 cutNormal) =>
         Vector3.Dot(p - cutOrigin, cutNormal) > 0f;
 
@@ -187,6 +356,21 @@ internal static class CalypsoExterior
         }
 
         return counts.Where(kv => kv.Value == 1).Select(kv => kv.Key).ToList();
+    }
+
+    private static List<(int A, int B)> CollectAllEdges(IReadOnlyList<int> indices)
+    {
+        var edges = new HashSet<(int A, int B)>();
+        for (var i = 0; i + 2 < indices.Count; i += 3)
+        {
+            Add(indices[i], indices[i + 1]);
+            Add(indices[i + 1], indices[i + 2]);
+            Add(indices[i + 2], indices[i]);
+        }
+
+        return edges.ToList();
+
+        void Add(int a, int b) => edges.Add(a < b ? (a, b) : (b, a));
     }
 
     private static Color ResolveColor(CadEntity entity)

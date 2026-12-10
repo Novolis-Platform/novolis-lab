@@ -85,9 +85,13 @@ internal static class CadFabPartCollector
         }
 
         foreach (var e in doc.Entities.Where(e =>
-                     e.Name?.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase) == true))
+                     e.Name?.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase) == true
+                     || e.Name?.StartsWith("sys-", StringComparison.OrdinalIgnoreCase) == true))
         {
-            var fabId = GetFabPartId(e) ?? $"P-OUTFIT-{Sanitize(e.Name!)}";
+            var prefix = e.Name!.StartsWith("sys-", StringComparison.OrdinalIgnoreCase)
+                ? "P-SYS-"
+                : "P-OUTFIT-";
+            var fabId = GetFabPartId(e) ?? $"{prefix}{Sanitize(e.Name!)}";
             if (!seenParts.Add(fabId))
                 continue;
             ExportInstallPart(e, loa, fabId, parts, sequence, ref sequenceIndex);

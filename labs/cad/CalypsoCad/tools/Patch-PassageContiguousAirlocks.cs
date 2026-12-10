@@ -17,15 +17,15 @@ using System.Text.Json.Nodes;
 
 var lockPath = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json";
 
-const double CorrW = 3.0;
+const double CorrW = 2.0;
 const double CorrInner = 5.0;
-const double CorrOuter = 8.0;
-const double AccessHalf = CorrW * 0.5; // ±1.5
+const double CorrOuter = 7.0;
+const double AccessHalf = CorrW * 0.5; // ±1.0
 const double CrossZ0 = 19.0; // Z_CROSS_FORE — abut ACCESS
 const double CrossZ1 = 23.0; // Z_CROSS_AFT / Z_CREW_FORE — abut CORR
 const double CorrZ1 = 49.25;
 const double AlClear = 1.6; // athwart clear of each airlock tunnel
-const double AlOuter = CorrOuter + AlClear; // 9.6
+const double AlOuter = CorrOuter + AlClear; // 8.6
 const double AlZ0 = CrossZ0;
 const double AlZMid = CrossZ1;
 const double AlZ1 = 26.5; // further stern → vacuum hatch
@@ -41,6 +41,8 @@ circ["CORR_W"] = CorrW;
 circ["CORR_INNER"] = CorrInner;
 circ["CORR_OUTER"] = CorrOuter;
 circ["ACCESS_W"] = CorrW;
+circ["AIR_INNER"] = CorrOuter + 0.4;
+circ["AIR_OUTER"] = CorrOuter + AlClear + 0.4;
 circ["L_CROSS"] = CrossZ1 - CrossZ0;
 circ["note"] =
     "ACCESS + CROSSING + CORR_P/S = one contiguous passageway; BH faces get hatches/cutouts. " +
@@ -51,9 +53,9 @@ PatchComp(root, "ACCESS", -AccessHalf, AccessHalf, 13, CrossZ0,
 PatchComp(root, "CROSSING", -CorrOuter, CorrOuter, CrossZ0, CrossZ1,
     "athwart CROSS band — contiguous with ACCESS fore and CORR_P/S aft; one passageway");
 PatchComp(root, "CORR_P", -CorrOuter, -CorrInner, CrossZ1, CorrZ1,
-    "port spine corridor — contiguous with CROSSING; clear 3 m; same track −1/+1");
+    "port spine corridor — contiguous with CROSSING; clear 2 m; same track −1/+1");
 PatchComp(root, "CORR_S", CorrInner, CorrOuter, CrossZ1, CorrZ1,
-    "starboard spine corridor — contiguous with CROSSING; clear 3 m; same track −1/+1");
+    "starboard spine corridor — contiguous with CROSSING; clear 2 m; same track −1/+1");
 
 PatchAirlock(root, "AIRLOCK_A_port", -AlOuter, -CorrOuter, AlZ0, AlZMid,
     "DK0 port vestibule outboard of CROSS, parallel CORR track");
@@ -88,7 +90,7 @@ UpsertHatch(root, "D3-S", deck: 0, clearW: 1, clearH: 2.1,
 foreach (var deck in new[] { -1, 0, 1 })
 {
     var up = deck switch { -1 => 0.5 + 1.6, 1 => 8.0 + 1.6, _ => HatchUp };
-    // Portal leaf ~2 m (shirt-sleeves); corridor clear remains CORR_W = 3 m.
+    // Portal leaf ~2 m (shirt-sleeves); corridor clear is CORR_W = 2 m.
     const double PassClearW = 2.0;
     UpsertHatch(root, $"PASS-ACCESS-CROSS-D{DeckTag(deck)}", deck, PassClearW, 2.15,
         y: 0, z: CrossZ0, up: up, normal: "+Zaft",

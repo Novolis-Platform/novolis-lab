@@ -15,8 +15,8 @@ internal sealed class CompartmentLayout
     public float RoomClearH { get; init; } = 3.2f;
     public float DoorClearH { get; init; } = 2.1f;
     public float CorrInner { get; init; } = 5f;
-    public float CorrOuter { get; init; } = 8f;
-    public float CorrW { get; init; } = 3f;
+    public float CorrOuter { get; init; } = 7f;
+    public float CorrW { get; init; } = 2f;
 
     public bool ContainsStem(CompartmentBound c, float zStem) =>
         zStem > c.Z0 + 0.05f && zStem < c.Z1 - 0.05f;

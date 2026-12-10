@@ -80,13 +80,32 @@ internal sealed class CalypsoExplorerWindow : Window
         };
 
         _controller.Session.Visibility.Changed += () =>
+        {
+            _controller.Session.SaveVisibilityOverrides();
             Dispatcher.UIThread.Post(() => _objectBrowser.RebuildTree());
+        };
 
-        ApplyHierarchyPreset(VisibilityPresets.PrimaryStructure, "primary", "PrimaryStructure · rings + girders + BH");
+        // The Explorer is the functional inspection surface.  Start with the
+        // complete arrangement when no saved visibility state exists; if the
+        // user has a saved visibility setup, preserve it instead of silently
+        // replacing it with the old structure-only default on every launch.
+        if (HasSavedVisibilityState())
+        {
+            ApplyVisualLayersForPreset(_controller.Session.Visibility.ActivePresetLabel);
+            _objectBrowser.RebuildTree();
+        }
+        else
+        {
+            ApplyHierarchyPreset(VisibilityPresets.Complete, "complete", "Complete arrangement · functional ship");
+        }
 
         _statusTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(200), DispatcherPriority.Background, (_, _) => SyncUiFromSession());
         _statusTimer.Start();
-        Closed += (_, _) => _statusTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _statusTimer.Stop();
+            _controller.Session.SaveVisibilityOverrides();
+        };
         SyncUiFromSession();
     }
 
@@ -95,6 +114,7 @@ internal sealed class CalypsoExplorerWindow : Window
         _controller.SetView(CalypsoViewMode.Orbit);
         _controller.SetWire(CalypsoWireMeshMode.None);
         _controller.Session.Visibility.ApplySnapshot(build(), asPreset: id);
+        ApplyVisualLayersForPreset(id);
         if (string.Equals(id, "pressure", StringComparison.OrdinalIgnoreCase)
             || string.Equals(id, "cargo", StringComparison.OrdinalIgnoreCase))
             _controller.Session.Visibility.SetLocal("ref-oml-edge-guide", LocalVisibility.Visible, recordUndo: false);
@@ -102,6 +122,28 @@ internal sealed class CalypsoExplorerWindow : Window
         _controller.Session.Visibility.ApplyDeckFocus(null, recordUndo: false);
         _controller.Session.StatusText = $"preset:{status}";
         _objectBrowser.RebuildTree();
+    }
+
+    private void ApplyVisualLayersForPreset(string? id)
+    {
+        _controller.Session.VisualLayers = id?.ToLowerInvariant() switch
+        {
+            "primary" => CalypsoVisualLayers.PrimaryStructure,
+            "primary-decks" => CalypsoVisualLayers.PrimaryPlusDecks,
+            "pressure" => CalypsoVisualLayers.PressureStructure,
+            "cargo" => CalypsoVisualLayers.HoldCargo,
+            // The complete Explorer view is a functional arrangement.  Keep
+            // the opaque OML shell opt-in so the hierarchy can be inspected
+            // without the hull hiding the very compartments it owns.
+            _ => CalypsoVisualLayers.FunctionalArrangement,
+        };
+    }
+
+    private bool HasSavedVisibilityState()
+    {
+        var dir = _controller.Session.GeneratedDirectory;
+        return !string.IsNullOrWhiteSpace(dir)
+               && File.Exists(VisibilityPersistence.DefaultPath(dir));
     }
 
     private Control BuildChrome()
@@ -145,7 +187,7 @@ internal sealed class CalypsoExplorerWindow : Window
         panel.Children.Add(Btn("3 Pressure structure", () => ApplyHierarchyPreset(
             VisibilityPresets.PressureStructure, "pressure", "PressureStructure · shell + BH + openings")));
         panel.Children.Add(Btn("4 Complete arrangement", () => ApplyHierarchyPreset(
-            VisibilityPresets.Complete, "complete", "CompleteArrangement · full ship")));
+            VisibilityPresets.Complete, "complete", "CompleteArrangement · functional ship")));
         panel.Children.Add(Btn("HOLD cargo", () => ApplyHierarchyPreset(
             VisibilityPresets.CargoHold, "cargo", "HOLD cargo · Shaded")));
 

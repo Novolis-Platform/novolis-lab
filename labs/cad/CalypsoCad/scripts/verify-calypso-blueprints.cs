@@ -157,6 +157,7 @@ else
         {
             var name = ent.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             if (name.StartsWith("deck-sandwich-dk", StringComparison.OrdinalIgnoreCase)
+                && name.EndsWith("-face-top", StringComparison.OrdinalIgnoreCase)
                 && TryEntityBox(ent, out var cx, out var cy, out var cz, out _, out var hy, out _))
             {
                 sandwich++;
@@ -185,7 +186,7 @@ else
     if (sandwich == 0)
         Fail("cadjson has zero deck-sandwich-* entities");
     else
-        Ok($"cadjson sandwich panels={sandwich}");
+        Ok($"cadjson sandwich top faces={sandwich}");
 
     if (holdWebs != 0)
         Fail($"cadjson has {holdWebs} frame web solids in open HOLD (expect 0)");

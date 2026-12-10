@@ -43,9 +43,11 @@ Do not put generic CAD types here — extend `Novolis.Cad.Primitives` / `Novolis
 | Spec | Value |
 |------|-------|
 | Outer hull | `docs/manufacturer/CAL-HULL-CAD-001.json` OML; interiors nest in IML |
-| Envelope | **69 m LOA · 20 m beam · 12 m OAH** |
+| Envelope | **69 m LOA · 20.8 m beam · 12.4 m OAH** (Rev I working baseline) |
 | Frames | Open transverse web frames at `frames.bayM` (ring + chords); few pressure `bh-*` |
-| Hold | HILS-C40 **5×3**; aft door **14×8.5** |
+| Hold | HILS-C40 **1 deep × 5 abreast × 3 high**; aft door **14×8.5** |
+| Bridge | Rev I spatial fitout reference: **8×8×2.7 m clear**, 10×2 video wall, 2×2 station banks |
+| Systems | Functional fiction baseline: 2 main engines, 4 RCS clusters, dual radiators, reactor/battery buses, ECLSS, avionics, docking collar, service port; see `docs/internals/CAL-INT-SYS-001.md` |
 | Decks | **−1 @ 0.5 · 0 @ 4.4 · +1 @ 8.0** (lock plate tops) |
 
 ## Run

@@ -1,5 +1,5 @@
 {
-  "generatedUtc": "2026-11-08T11:48:49.4317765Z",
+  "generatedUtc": "2026-12-10T12:33:12.3033509Z",
   "loa": 69,
   "spine": "mid athwart (X=0) \u00D7 mid height (SectionAt.mid) \u00D7 stem\u2192stern",
   "tolX": 0.05,
@@ -134,11 +134,11 @@
     }
   ],
   "semanticRegistry": {
-    "partCount": 1582,
-    "assemblyCount": 77,
+    "partCount": 1589,
+    "assemblyCount": 78,
     "bulkheadPlates": 6,
     "frameAssemblies": 15,
-    "transverseParts": 302,
+    "transverseParts": 305,
     "unclassifiedCount": 0,
     "unclassified": []
   },
@@ -1248,7 +1248,19 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-chord-4,4",
+          "Name": "frame-F26.6-chord-4,4-seg0",
+          "Role": "TransverseFrame",
+          "Assembly": "frame-F26.6",
+          "IsShell": false
+        },
+        {
+          "Name": "frame-F26.6-chord-4,4-seg1",
+          "Role": "TransverseFrame",
+          "Assembly": "frame-F26.6",
+          "IsShell": false
+        },
+        {
+          "Name": "frame-F26.6-chord-4,4-seg2",
           "Role": "TransverseFrame",
           "Assembly": "frame-F26.6",
           "IsShell": false
@@ -1314,7 +1326,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-jamb-0-y-8",
+          "Name": "frame-F26.6-int-jamb-0-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1326,13 +1338,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-hdr-0-y-6,5",
+          "Name": "frame-F26.6-int-hdr-0-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-jamb-2-y-8",
+          "Name": "frame-F26.6-int-jamb-2-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1344,13 +1356,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-hdr-1-y-6,5",
+          "Name": "frame-F26.6-int-hdr-1-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-jamb-4-y-8",
+          "Name": "frame-F26.6-int-jamb-4-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1362,7 +1374,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-hdr-2-y-6,5",
+          "Name": "frame-F26.6-int-hdr-2-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1374,13 +1386,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-jamb-7-y8",
+          "Name": "frame-F26.6-int-jamb-7-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-hdr-3-y6,5",
+          "Name": "frame-F26.6-int-hdr-3-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1392,13 +1404,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-jamb-9-y8",
+          "Name": "frame-F26.6-int-jamb-9-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-hdr-4-y6,5",
+          "Name": "frame-F26.6-int-hdr-4-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1410,13 +1422,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-jamb-11-y8",
+          "Name": "frame-F26.6-int-jamb-11-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
         },
         {
-          "Name": "frame-F26.6-int-hdr-5-y6,5",
+          "Name": "frame-F26.6-int-hdr-5-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F26.6",
           "IsShell": false
@@ -1476,7 +1488,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-jamb-0-y-8",
+          "Name": "frame-F33.9-int-jamb-0-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1488,13 +1500,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-hdr-0-y-6,5",
+          "Name": "frame-F33.9-int-hdr-0-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-jamb-2-y-8",
+          "Name": "frame-F33.9-int-jamb-2-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1506,13 +1518,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-hdr-1-y-6,5",
+          "Name": "frame-F33.9-int-hdr-1-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-jamb-4-y-8",
+          "Name": "frame-F33.9-int-jamb-4-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1524,7 +1536,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-hdr-2-y-6,5",
+          "Name": "frame-F33.9-int-hdr-2-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1536,13 +1548,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-jamb-7-y8",
+          "Name": "frame-F33.9-int-jamb-7-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-hdr-3-y6,5",
+          "Name": "frame-F33.9-int-hdr-3-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1554,13 +1566,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-jamb-9-y8",
+          "Name": "frame-F33.9-int-jamb-9-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-hdr-4-y6,5",
+          "Name": "frame-F33.9-int-hdr-4-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1572,13 +1584,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-jamb-11-y8",
+          "Name": "frame-F33.9-int-jamb-11-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
         },
         {
-          "Name": "frame-F33.9-int-hdr-5-y6,5",
+          "Name": "frame-F33.9-int-hdr-5-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F33.9",
           "IsShell": false
@@ -1638,7 +1650,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-jamb-0-y-8",
+          "Name": "frame-F37.4-int-jamb-0-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1650,13 +1662,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-hdr-0-y-6,5",
+          "Name": "frame-F37.4-int-hdr-0-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-jamb-2-y-8",
+          "Name": "frame-F37.4-int-jamb-2-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1668,13 +1680,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-hdr-1-y-6,5",
+          "Name": "frame-F37.4-int-hdr-1-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-jamb-4-y-8",
+          "Name": "frame-F37.4-int-jamb-4-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1686,7 +1698,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-hdr-2-y-6,5",
+          "Name": "frame-F37.4-int-hdr-2-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1698,13 +1710,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-jamb-7-y8",
+          "Name": "frame-F37.4-int-jamb-7-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-hdr-3-y6,5",
+          "Name": "frame-F37.4-int-hdr-3-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1716,13 +1728,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-jamb-9-y8",
+          "Name": "frame-F37.4-int-jamb-9-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-hdr-4-y6,5",
+          "Name": "frame-F37.4-int-hdr-4-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1734,13 +1746,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-jamb-11-y8",
+          "Name": "frame-F37.4-int-jamb-11-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
         },
         {
-          "Name": "frame-F37.4-int-hdr-5-y6,5",
+          "Name": "frame-F37.4-int-hdr-5-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F37.4",
           "IsShell": false
@@ -1770,7 +1782,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-jamb-0-y-8",
+          "Name": "frame-F43.8-int-jamb-0-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1782,13 +1794,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-hdr-0-y-6,5",
+          "Name": "frame-F43.8-int-hdr-0-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-jamb-2-y-8",
+          "Name": "frame-F43.8-int-jamb-2-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1800,13 +1812,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-hdr-1-y-6,5",
+          "Name": "frame-F43.8-int-hdr-1-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-jamb-4-y-8",
+          "Name": "frame-F43.8-int-jamb-4-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1818,7 +1830,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-hdr-2-y-6,5",
+          "Name": "frame-F43.8-int-hdr-2-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1830,13 +1842,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-jamb-7-y8",
+          "Name": "frame-F43.8-int-jamb-7-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-hdr-3-y6,5",
+          "Name": "frame-F43.8-int-hdr-3-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1848,13 +1860,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-jamb-9-y8",
+          "Name": "frame-F43.8-int-jamb-9-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-hdr-4-y6,5",
+          "Name": "frame-F43.8-int-hdr-4-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1866,13 +1878,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-jamb-11-y8",
+          "Name": "frame-F43.8-int-jamb-11-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
         },
         {
-          "Name": "frame-F43.8-int-hdr-5-y6,5",
+          "Name": "frame-F43.8-int-hdr-5-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F43.8",
           "IsShell": false
@@ -1902,7 +1914,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-jamb-0-y-8",
+          "Name": "frame-F46.5-int-jamb-0-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -1914,13 +1926,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-hdr-0-y-6,5",
+          "Name": "frame-F46.5-int-hdr-0-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-jamb-2-y-8",
+          "Name": "frame-F46.5-int-jamb-2-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -1932,13 +1944,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-hdr-1-y-6,5",
+          "Name": "frame-F46.5-int-hdr-1-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-jamb-4-y-8",
+          "Name": "frame-F46.5-int-jamb-4-y-7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -1950,7 +1962,7 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-hdr-2-y-6,5",
+          "Name": "frame-F46.5-int-hdr-2-y-6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -1962,13 +1974,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-jamb-7-y8",
+          "Name": "frame-F46.5-int-jamb-7-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-hdr-3-y6,5",
+          "Name": "frame-F46.5-int-hdr-3-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -1980,13 +1992,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-jamb-9-y8",
+          "Name": "frame-F46.5-int-jamb-9-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-hdr-4-y6,5",
+          "Name": "frame-F46.5-int-hdr-4-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -1998,13 +2010,13 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-jamb-11-y8",
+          "Name": "frame-F46.5-int-jamb-11-y7",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
         },
         {
-          "Name": "frame-F46.5-int-hdr-5-y6,5",
+          "Name": "frame-F46.5-int-hdr-5-y6",
           "Role": "PortalFrame",
           "Assembly": "FRAME-F46.5",
           "IsShell": false
@@ -2064,19 +2076,25 @@
           "IsShell": false
         },
         {
-          "Name": "frame-F69-chord-4,4",
+          "Name": "frame-F69-chord-4,4-seg0",
           "Role": "TransverseFrame",
           "Assembly": "frame-F69",
           "IsShell": false
         },
         {
-          "Name": "frame-F69-chord-8",
+          "Name": "frame-F69-chord-4,4-seg1",
           "Role": "TransverseFrame",
           "Assembly": "frame-F69",
           "IsShell": false
         },
         {
-          "Name": "frame-F69-deckbeam-0,5",
+          "Name": "frame-F69-chord-8-seg0",
+          "Role": "TransverseFrame",
+          "Assembly": "frame-F69",
+          "IsShell": false
+        },
+        {
+          "Name": "frame-F69-chord-8-seg1",
           "Role": "TransverseFrame",
           "Assembly": "frame-F69",
           "IsShell": false
@@ -7440,13 +7458,13 @@
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk0-corrP-b70-rib-long-y-7,4",
+          "Name": "deck-sandwich-dk0-corrP-b70-rib-long-y-6,4",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk0",
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk0-corrP-b70-rib-long-y-6,2",
+          "Name": "deck-sandwich-dk0-corrP-b70-rib-long-y-5,2",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk0",
           "IsShell": false
@@ -7560,13 +7578,13 @@
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk1-corrP-b70-rib-long-y-7,4",
+          "Name": "deck-sandwich-dk1-corrP-b70-rib-long-y-6,4",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk1",
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk1-corrP-b70-rib-long-y-6,2",
+          "Name": "deck-sandwich-dk1-corrP-b70-rib-long-y-5,2",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk1",
           "IsShell": false
@@ -7812,13 +7830,13 @@
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk0-corrP-b80-rib-long-y-7,4",
+          "Name": "deck-sandwich-dk0-corrP-b80-rib-long-y-6,4",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk0",
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk0-corrP-b80-rib-long-y-6,2",
+          "Name": "deck-sandwich-dk0-corrP-b80-rib-long-y-5,2",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk0",
           "IsShell": false
@@ -7932,13 +7950,13 @@
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk1-corrP-b80-rib-long-y-7,4",
+          "Name": "deck-sandwich-dk1-corrP-b80-rib-long-y-6,4",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk1",
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk1-corrP-b80-rib-long-y-6,2",
+          "Name": "deck-sandwich-dk1-corrP-b80-rib-long-y-5,2",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk1",
           "IsShell": false
@@ -8184,13 +8202,13 @@
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk0-corrP-b90-rib-long-y-7,4",
+          "Name": "deck-sandwich-dk0-corrP-b90-rib-long-y-6,4",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk0",
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk0-corrP-b90-rib-long-y-6,2",
+          "Name": "deck-sandwich-dk0-corrP-b90-rib-long-y-5,2",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk0",
           "IsShell": false
@@ -8304,13 +8322,13 @@
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk1-corrP-b90-rib-long-y-7,4",
+          "Name": "deck-sandwich-dk1-corrP-b90-rib-long-y-6,4",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk1",
           "IsShell": false
         },
         {
-          "Name": "deck-sandwich-dk1-corrP-b90-rib-long-y-6,2",
+          "Name": "deck-sandwich-dk1-corrP-b90-rib-long-y-5,2",
           "Role": "StructuralDeck",
           "Assembly": "deck-dk1",
           "IsShell": false
@@ -9330,7 +9348,7 @@
       "GirderGaps": [],
       "Ok": true
     },
-    "RegistryParts": 1582,
+    "RegistryParts": 1589,
     "BulkheadPlates": 6,
     "FrameAssemblies": 15,
     "MissingBulkheads": [],

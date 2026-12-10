@@ -24,7 +24,7 @@ string[] curated =
 
 var psi = new ProcessStartInfo("dotnet")
 {
-    Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --headless",
+    Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --headless-export",
     UseShellExecute = false,
     RedirectStandardOutput = true,
     RedirectStandardError = true,

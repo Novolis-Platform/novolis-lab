@@ -33,6 +33,22 @@ internal static class ShipHierarchyIds
     public const string Deck0 = "PHYS-DECK-0";
     public const string DeckP1 = "PHYS-DECK-P1";
     public const string ShellStiffeners = "PHYS-HULL-SHELL-STIFFENERS";
+
+    // Functional groupings are organizational only.  Physical leaf ownership
+    // still lives in the system/deck assemblies below these branches.
+    public const string AccessGroup = "CAL-ACCESS";
+    public const string SystemsGroup = "CAL-SYSTEMS";
+    public const string HabitabilityGroup = "CAL-HABITABILITY";
+    public const string CargoGroup = "CAL-CARGO";
+
+    // Space references are grouped by actual deck.  ENG and HOLD remain in a
+    // separate deck-independent branch so the Explorer cannot imply that they
+    // are three unrelated per-deck rooms.
+    public const string SpacesDeckM1 = "REF-SPACES-M1";
+    public const string SpacesDeck0 = "REF-SPACES-0";
+    public const string SpacesDeckP1 = "REF-SPACES-P1";
+    public const string SpacesVertical = "REF-SPACES-VERTICAL";
+
     public const string Closures = "PHYS-CLOSURES";
     public const string Machinery = "PHYS-MACHINERY";
     public const string Interior = "PHYS-INTERIOR";

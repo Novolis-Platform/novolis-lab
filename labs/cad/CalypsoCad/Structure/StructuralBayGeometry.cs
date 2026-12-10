@@ -41,7 +41,9 @@ internal static class StructuralBayGeometry
             return h >= 3.5f && !n.Contains("-ring-", StringComparison.OrdinalIgnoreCase);
         });
 
-        checks.Add(new("two open frames present", rings.Count >= 16, $"ringBars={rings.Count} (expect ≥16 for 3×8)"));
+        var ringEdges = rings.Sum(e =>
+            e.Name?.Contains("-ring-annulus", StringComparison.OrdinalIgnoreCase) == true ? 8 : 1);
+        checks.Add(new("two open frames present", ringEdges >= 16, $"ringEdges={ringEdges} (expect ≥16 for 3×8)"));
         checks.Add(new("no wall-like ordinary frames / BH in bay proof", wallLike == 0, $"wallLike={wallLike}"));
         checks.Add(new("longitudinal girders present", girders.Count >= 6, $"girders={girders.Count}"));
         var knuckleStringers = entities.Count(e =>
@@ -124,6 +126,27 @@ internal static class StructuralBayGeometry
             // Bay frames use plating inset (knuckles = outer-hull plate seams).
             var expected = CalypsoShipbuildingFrames.InnerOctagonRing(
                 zStem, CalypsoShipbuildingFrames.PlatingJoinInset);
+            var annulus = group.FirstOrDefault(e =>
+                e.Name?.Contains("-ring-annulus", StringComparison.OrdinalIgnoreCase) == true);
+            if (annulus?.MeshVertices is { Count: > 0 } vertices)
+            {
+                // The current ring emitter is one connected annular plate-web. Verify every
+                // authoritative octagon knuckle is present in the mesh instead of looking for
+                // eight legacy box entities.
+                for (var i = 0; i < expected.Length; i++)
+                {
+                    var p = expected[i];
+                    var present = vertices.Any(v =>
+                        v.Length >= 2
+                        && MathF.Abs(v[0] - p.Y) <= 0.08f
+                        && MathF.Abs(v[1] - p.Up) <= 0.08f);
+                    if (!present)
+                        ringGaps++;
+                }
+
+                continue;
+            }
+
             for (var i = 0; i < expected.Length; i++)
             {
                 var a = expected[i];
@@ -210,6 +233,9 @@ internal static class StructuralBayGeometry
         var clutter = entities.Count(e =>
         {
             var n = e.Name ?? "";
+            if (n.StartsWith("frame-", StringComparison.OrdinalIgnoreCase)
+                && n.Contains("-ring-", StringComparison.OrdinalIgnoreCase))
+                return false;
             if (n.StartsWith("girder-", StringComparison.OrdinalIgnoreCase))
                 return false;
             if (n.Contains("-chord-", StringComparison.OrdinalIgnoreCase))
