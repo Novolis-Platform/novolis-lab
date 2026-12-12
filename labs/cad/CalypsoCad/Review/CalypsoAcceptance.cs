@@ -94,7 +94,7 @@ internal static class CalypsoAcceptance
                                        && HasString(e, "feedsCompartment", "FUEL")
                                        && HasBool(e, "exterior", true)
                                        && HasString(e, "boundaryInterfaceId", "PROP-SERVICE-PORT")));
-        var requiredBoundaryInterfaces = new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD" };
+        var requiredBoundaryInterfaces = new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" };
         Add("rated boundary geometry traceability",
             requiredBoundaryInterfaces.All(id => functionalSystems.Any(e => HasString(e, "boundaryInterfaceId", id))),
             $"interfaces={string.Join(",", boundaryIntegrity.ClosureIds)}");
@@ -116,6 +116,90 @@ internal static class CalypsoAcceptance
                     p[0][0], p[0][1], loa * 0.5f - p[0][2], 0f));
         Add("external propulsion/thermal hardware outside OML", propulsionOutsideHull,
             $"outside={propulsionExternal.Count(e => e.Points is { Count: >= 2 } p && !CalypsoLockGenerator.InsideHullPublic(p[0][0], p[0][1], loa * 0.5f - p[0][2], 0f))}/{propulsionExternal.Count}");
+
+        var externalAccessOpenings = ShipCad.Openings(doc)
+            .Where(e => HasBool(e, "externalAccess", true))
+            .ToList();
+        Add("external access openings", externalAccessOpenings.Count >= 3,
+            $"openings={externalAccessOpenings.Count}");
+        Add("external closure leaves", functionalSystems.Count(e => HasString(e, "subsystem", "external-closure")) >= 3,
+            $"leaves={functionalSystems.Count(e => HasString(e, "subsystem", "external-closure"))}");
+        Add("engines remain external components",
+            mainEngines.Count > 0 && mainEngines.All(e => HasBool(e, "externalComponent", true)
+                                                          && HasBool(e, "includedInInterior", false)
+                                                          && HasBool(e, "interiorOnly", false)),
+            $"engines={mainEngines.Count}");
+
+        var catwalkPlatforms = doc.Entities
+            .Where(e => e.Name is "cargo-catwalk-d0" or "cargo-catwalk-dp1")
+            .ToList();
+        Add("hold mezzanine platforms", catwalkPlatforms.Count == 2,
+            $"platforms={catwalkPlatforms.Count}");
+        Add("hold mezzanine levels", catwalkPlatforms.Select(e =>
+            e.Properties is not null && e.Properties.TryGetValue("catwalkLevel", out var level)
+                && level.ValueKind == System.Text.Json.JsonValueKind.Number
+                ? level.GetInt32()
+                : -99).OrderBy(v => v).SequenceEqual(new[] { 0, 1 }),
+            $"levels={string.Join(",", catwalkPlatforms.Select(e => e.Deck))}");
+
+        var catwalkLadders = doc.Entities
+            .Where(e => HasBool(e, "catwalkLadder", true)
+                        && HasBool(e, "ladderAssembly", true)
+                        && e.Properties is not null
+                        && e.Properties.TryGetValue("ladderId", out var ladderId)
+                        && ladderId.ValueKind == System.Text.Json.JsonValueKind.String)
+            .ToList();
+        var ladderIds = catwalkLadders
+            .Select(e => e.Properties!["ladderId"].GetString())
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        Add("hold catwalk ladders", ladderIds.Count == 4,
+            $"assemblies={ladderIds.Count}; components={catwalkLadders.Count}");
+        Add("hold catwalk ladder sides", catwalkLadders
+                .Select(e => e.Properties!["ladderSide"].GetString())
+                .Where(side => !string.IsNullOrWhiteSpace(side))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(side => side)
+                .SequenceEqual(new[] { "port", "stbd" }),
+            "port and starboard aft landings");
+        Add("hold catwalk ladder flights", catwalkLadders
+                .Select(e => e.Properties!["ladderFromDeck"].GetInt32())
+                .Distinct()
+                .OrderBy(deck => deck)
+                .SequenceEqual(new[] { 0, 1 }),
+            "D0->D-1 and D+1->D0");
+
+        var loungeSpace = ShipCad.Spaces(doc).FirstOrDefault(e =>
+            string.Equals(e.Name, "LOUNGE", StringComparison.OrdinalIgnoreCase));
+        Add("lounge bow vault", loungeSpace is not null && HasBool(loungeSpace, "vaulted", true)
+                               && HasString(loungeSpace, "vaultProfile", "manufacturer-hull-crown"),
+            loungeSpace is null ? "missing lounge" : "vault profile attached");
+        var loungeVaultWalls = doc.Entities
+            .Where(e => e.Name?.StartsWith("w-LOUNGE-vault-", StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+        var loungeMinWallHeight = loungeVaultWalls.Count == 0
+            ? 0f
+            : loungeVaultWalls.Min(e => e.Height);
+        var loungeMaxWallHeight = loungeVaultWalls.Count == 0
+            ? 0f
+            : loungeVaultWalls.Max(e => e.Height);
+        var loungeCrownBounded = loungeSpace is not null
+            && loungeVaultWalls.Count >= 8
+            && loungeVaultWalls.All(w =>
+                w.A is { Length: >= 3 } a
+                && w.B is { Length: >= 3 } b
+                && a[1] + w.Height <= CalypsoLockGenerator.MaxUpInsidePublic(
+                    loa * 0.5f - a[2],
+                    a[0],
+                    CalypsoLockGenerator.TShellPublic + CalypsoLockGenerator.WallThickness * 0.5f + 0.02f) + 0.03f
+                && b[1] + w.Height <= CalypsoLockGenerator.MaxUpInsidePublic(
+                    loa * 0.5f - b[2],
+                    b[0],
+                    CalypsoLockGenerator.TShellPublic + CalypsoLockGenerator.WallThickness * 0.5f + 0.02f) + 0.03f);
+        Add("lounge overhead stays under hull crown",
+            loungeCrownBounded && loungeMinWallHeight >= 1.0f && loungeMaxWallHeight <= (loungeSpace?.Height ?? 0f) + 0.05f,
+            $"vaultWalls={loungeVaultWalls.Count}; min={loungeMinWallHeight:0.###}m; max={loungeMaxWallHeight:0.###}m");
 
         var spacesById = ShipCad.Spaces(doc).ToDictionary(e => e.Id, e => e.Name ?? e.Id.ToString());
         var volumes = ShipCad.PressureVolumes(doc).ToList();
@@ -372,12 +456,17 @@ internal static class CalypsoAcceptance
                     || e.Name?.StartsWith("w-CROSSING-", StringComparison.OrdinalIgnoreCase) == true
                     || e.Name?.StartsWith("w-CORR_P-", StringComparison.OrdinalIgnoreCase) == true
                     || e.Name?.StartsWith("w-CORR_S-", StringComparison.OrdinalIgnoreCase) == true)));
-        foreach (var id in new[] { "BRIDGE", "CREW_1", "GALLEY", "ENG", "HOLD" })
+        foreach (var id in new[] { "BRIDGE", "CREW_1", "GALLEY", "ENG" })
         {
             Add(
                 $"outfit {id}",
                 doc.Entities.Any(e => e.Name?.StartsWith($"outfit-{id}", StringComparison.OrdinalIgnoreCase) == true));
         }
+        Add(
+            "HOLD cargo access hardware",
+            doc.Entities.Any(e => e.Name?.StartsWith("C40-c", StringComparison.OrdinalIgnoreCase) == true)
+            && doc.Entities.Any(e => HasBool(e, "catwalkLadder", true)),
+            "C40 stack plus catwalk ladder assemblies");
 
         var stubs = ShipCad.Spaces(doc).Count(space =>
         {
@@ -541,8 +630,8 @@ internal static class CalypsoAcceptance
             "outfit LOUNGE-bar",
             doc.Entities.Any(e => string.Equals(e.Name, "outfit-LOUNGE-bar", StringComparison.OrdinalIgnoreCase)));
         Add(
-            "outfit HOLD-gantry",
-            doc.Entities.Any(e => string.Equals(e.Name, "outfit-HOLD-gantry", StringComparison.OrdinalIgnoreCase)));
+            "no invented fixed HOLD cargo structure",
+            !doc.Entities.Any(e => e.Name?.Contains("gantry", StringComparison.OrdinalIgnoreCase) == true));
         var c40Count = doc.Entities.Count(e =>
             e.Name?.StartsWith("C40-c", StringComparison.OrdinalIgnoreCase) == true);
         var c40Entities = doc.Entities
@@ -626,7 +715,6 @@ internal static class CalypsoAcceptance
         {
             if (space.Points is not { Count: >= 3 })
                 continue;
-            var ceil = space.Points[0][1] + MathF.Max(0.5f, space.Height);
             foreach (var p in space.Points)
             {
                 if (p.Length < 3)
@@ -634,6 +722,10 @@ internal static class CalypsoAcceptance
                 var zStem = loa * 0.5f - p[2];
                 if (zStem > 18f)
                     continue;
+                var nominalCeil = p[1] + MathF.Max(0.5f, space.Height);
+                var ceil = HasBool(space, "vaulted", true)
+                    ? MathF.Min(nominalCeil, CalypsoLockGenerator.MaxUpInsidePublic(zStem, p[0], 0.16f))
+                    : nominalCeil;
                 if (!CalypsoLockGenerator.InsideHullPublic(p[0], p[1], zStem, 0.01f)
                     || !CalypsoLockGenerator.InsideHullPublic(p[0], ceil, zStem, 0.01f))
                     bowPoke++;

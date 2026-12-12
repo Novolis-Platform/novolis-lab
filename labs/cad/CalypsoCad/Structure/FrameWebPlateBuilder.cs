@@ -23,7 +23,15 @@ internal static class FrameWebPlateBuilder
     private const float PassagePortalClearH = 2.15f;
 
     /// <summary>Rectangular cut through a web/BH: athwart Y × elevation Up (sill/head).</summary>
-    internal readonly record struct WebPlatePortal(float Y0, float Y1, float U0, float U1);
+    internal readonly record struct WebPlatePortal(
+        float Y0,
+        float Y1,
+        float U0,
+        float U1,
+        // Bow-aligned frame webs normally mirror athwart openings about the
+        // centreline.  A port-side vertical core is not symmetric: preserve
+        // its authored side or the stair portal silently moves into the spine.
+        bool CenterOnSpine = true);
 
     /// <summary>
     /// Open transverse web frame: fab plate with large clearances; viz = perimeter ring + deck chords
@@ -585,7 +593,7 @@ internal static class FrameWebPlateBuilder
             var b = MathF.Min(p.Y1, halfY);
             if (b <= a + 0.08f || p.U1 <= p.U0 + 0.4f)
                 continue;
-            if (bowAligned)
+            if (bowAligned && p.CenterOnSpine)
             {
                 var (cy0, cy1) = CalypsoDrafting.CenterAthwartOnSpine(a, b);
                 a = cy0;

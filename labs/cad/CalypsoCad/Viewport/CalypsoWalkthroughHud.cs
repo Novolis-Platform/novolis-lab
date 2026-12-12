@@ -41,7 +41,7 @@ internal static class CalypsoWalkthroughHud
         var emittedSpaces = session.Document.Entities
             .Where(e => e.Kind == "space" && e.Points is { Count: >= 3 })
             .ToList();
-        var currentDeck = session.SelectedSpace?.Deck ?? 0;
+        var currentDeck = ResolveLiveDeck(session, emittedSpaces, eye);
 
         if (session.ViewMode == CalypsoViewMode.Plan)
         {
@@ -50,7 +50,11 @@ internal static class CalypsoWalkthroughHud
             // place the full compartment reference over the measured plan.
             // The complete labeled map lives in docs/maps beside the JSON
             // footprint source; this is only a small sheet caption.
-            DrawPlanSheetLabel(emittedSpaces, session.DeckFilter ?? currentDeck);
+            DrawPlanSheetLabel(
+                emittedSpaces,
+                session.DeckFilter ?? currentDeck,
+                session.PlanFocusSpaceId,
+                session.SelectedSpace?.Name);
         }
         else
         {
@@ -62,12 +66,17 @@ internal static class CalypsoWalkthroughHud
 
     private static void DrawPlanSheetLabel(
         IReadOnlyList<CadEntity> allSpaces,
-        int currentDeck)
+        int currentDeck,
+        Guid? focusSpaceId,
+        string? selectedSpaceName)
     {
         const int panelX = 14;
         const int panelY = 12;
-        const int panelW = 288;
-        const int panelH = 50;
+        var focusedCabin = focusSpaceId is not null
+                           && (selectedSpaceName?.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) == true
+                               || selectedSpaceName?.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) == true);
+        var panelW = focusedCabin ? 376 : 288;
+        var panelH = focusedCabin ? 90 : 50;
 
         FillRect(panelX, panelY, panelW, panelH, new Rgba32(6, 12, 18, 220));
         DrawRect(panelX, panelY, panelW, panelH, new Rgba32(148, 190, 208, 230), 1);
@@ -77,8 +86,20 @@ internal static class CalypsoWalkthroughHud
         var scoped = SpacesForDeck(allSpaces, currentDeck);
         DrawText($"{scoped.Count} SPACES + ENG/HOLD V", panelX + 10, panelY + 27, 1,
             new Rgba32(255, 222, 120));
-        DrawText("BOW +Z   PORT -X   STBD +X", panelX + 10, panelY + 38, 1,
+        DrawText("STERN <-  BOW ->", panelX + 10, panelY + 38, 1,
             new Rgba32(184, 208, 216));
+        if (focusedCabin)
+        {
+            var drawing = currentDeck == 0 ? "CAL-INT-DK0-001" : "CAL-INT-DKP1-001";
+            DrawText($"DRAWING / {drawing}", panelX + 10, panelY + 50, 1,
+                new Rgba32(138, 194, 208));
+            DrawText("C0n / O.A. 2.00 / CLR 1.92 x 7.20", panelX + 10, panelY + 61, 1,
+                new Rgba32(255, 222, 120));
+            DrawText("FORE HATCH +Z / 5 MODULES", panelX + 10, panelY + 72, 1,
+                new Rgba32(184, 208, 216));
+            DrawText("C1 PORT / C5 STBD", panelX + 10, panelY + 83, 1,
+                new Rgba32(184, 208, 216));
+        }
     }
 
     private static void DrawMinimap(
@@ -103,7 +124,11 @@ internal static class CalypsoWalkthroughHud
             new Rgba32(138, 194, 208));
         DrawText($"CURRENT / {currentLabel}", panelX + 14, panelY + 41, 1,
             new Rgba32(255, 188, 118));
-        DrawText("LIVE LOCATION + HEADING", panelX + 14, panelY + 53, 1,
+        // X is the authoritative athwartships coordinate: −X is port and +X
+        // is starboard.  Keep the sign in the HUD so the marker cannot be
+        // mistaken for a mirrored plan when the camera is close to a wall.
+        var markerWorld = session.ViewMode == CalypsoViewMode.Interior ? eye : target;
+        DrawText($"LIVE / {SideLabel(markerWorld.X)}", panelX + 14, panelY + 53, 1,
             new Rgba32(132, 164, 176));
         if (IsCabin(current))
         {
@@ -142,7 +167,6 @@ internal static class CalypsoWalkthroughHud
         DrawText("PORT", panelX + 18, mapBottom + 6, 1, new Rgba32(188, 204, 214));
         DrawText("STBD", panelX + panelW - 42, mapBottom + 6, 1, new Rgba32(188, 204, 214));
 
-        var markerWorld = session.ViewMode == CalypsoViewMode.Interior ? eye : target;
         var marker = transform.Point(markerWorld.X, markerWorld.Z);
         marker.X = Math.Clamp(marker.X, mapLeft + 4, mapRight - 4);
         marker.Y = Math.Clamp(marker.Y, mapTop + 4, mapBottom - 4);
@@ -314,6 +338,49 @@ internal static class CalypsoWalkthroughHud
             .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
+
+    private static int ResolveLiveDeck(
+        CalypsoSession session,
+        IReadOnlyList<CadEntity> allSpaces,
+        Vector3 eye)
+    {
+        var selected = session.SelectedSpace;
+        if (session.ViewMode != CalypsoViewMode.Interior
+            || selected is null
+            || !IsVerticalVolume(selected.Name))
+            return session.DeckFilter ?? selected?.Deck ?? 0;
+
+        // ENG and HOLD are emitted once as continuous pressure volumes. Their
+        // entity deck is an ownership anchor, not the deck occupied by the
+        // live camera. Compare the camera's standing elevation with the
+        // ordinary deck floors emitted in the same document.
+        var candidates = allSpaces
+            .Where(space => !IsVerticalVolume(space.Name)
+                            && space.Points is { Count: >= 3 })
+            .GroupBy(space => space.Deck)
+            .Select(group =>
+            {
+                var floor = group
+                    .SelectMany(space => space.Points ?? [])
+                    .Where(point => point.Length >= 3)
+                    .Select(point => SvgCoords.FromArray(point).Y)
+                    .DefaultIfEmpty(float.NaN)
+                    .Min();
+                return (Deck: group.Key, StandingY: floor + 1.55f);
+            })
+            .Where(candidate => float.IsFinite(candidate.StandingY))
+            .OrderBy(candidate => MathF.Abs(candidate.StandingY - eye.Y))
+            .FirstOrDefault();
+
+        return candidates == default ? selected.Deck : candidates.Deck;
+    }
+
+    private static string SideLabel(float x) => x switch
+    {
+        < -0.45f => "PORT -X",
+        > 0.45f => "STBD +X",
+        _ => "CL",
+    };
 
     private static bool IsVerticalVolume(string? name) =>
         name is "ENG" or "HOLD";

@@ -103,6 +103,14 @@ internal static class DeckSupportGenerator
                 spans = Subtract(spans, a0, a1);
         }
 
+        // Vertical circulation wells are true openings. Keep the DK−1 bearing
+        // deck, but do not carry upper-deck edge supports through a shaft.
+        foreach (var (a0, a1, floorTop) in topo.VerticalWellSpans ?? Array.Empty<(float, float, float)>())
+        {
+            if (deckUp > floorTop + 0.05f)
+                spans = Subtract(spans, a0, a1);
+        }
+
         return spans;
     }
 

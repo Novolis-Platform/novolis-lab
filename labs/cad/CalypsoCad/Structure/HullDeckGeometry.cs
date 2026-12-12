@@ -27,7 +27,8 @@ internal static class HullDeckGeometry
         IReadOnlyList<float> frameStations,
         IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans,
         float zStart,
-        float zEnd)
+        float zEnd,
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null)
     {
         var set = new SortedSet<float>();
         foreach (var z in frameStations)
@@ -41,6 +42,16 @@ internal static class HullDeckGeometry
         if (openAtriumSpans is not null)
         {
             foreach (var (z0, z1, _) in openAtriumSpans)
+            {
+                if (z0 >= zStart && z0 <= zEnd)
+                    set.Add(z0);
+                if (z1 >= zStart && z1 <= zEnd)
+                    set.Add(z1);
+            }
+        }
+        if (fullOpenSpans is not null)
+        {
+            foreach (var (z0, z1, _) in fullOpenSpans)
             {
                 if (z0 >= zStart && z0 <= zEnd)
                     set.Add(z0);
@@ -66,8 +77,18 @@ internal static class HullDeckGeometry
         float z0,
         float z1,
         float plateTop,
-        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans)
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans,
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null)
     {
+        // A vertical stair core is a true deck opening, not a corridor strip.
+        // Its lower floor remains the bearing/arrival deck; every plate above
+        // that floor is absent inside the shaft footprint.
+        foreach (var (a0, a1, floorTop) in fullOpenSpans ?? [])
+        {
+            if (Overlaps(z0, z1, a0, a1) && plateTop > floorTop + 0.15f)
+                return DeckSpanMode.Skip;
+        }
+
         if (openAtriumSpans is null || openAtriumSpans.Count == 0)
             return DeckSpanMode.FullSandwich;
 

@@ -30,6 +30,8 @@ internal sealed class CalypsoRenderer
     private static readonly Color AccentLight = Color.FromArgb(255, 210, 170, 90);
     private static readonly Color AccentCyan = Color.FromArgb(255, 90, 170, 190);
     private static readonly Color OpeningFrame = Color.FromArgb(255, 140, 120, 70);
+    private static readonly Color DrawingClear = Color.FromArgb(255, 82, 204, 142);
+    private static readonly Color DrawingModule = Color.FromArgb(255, 242, 184, 74);
     private static readonly Vector3 LightDir = Vector3.Normalize(new Vector3(-0.25f, 0.85f, 0.35f));
     private static readonly Guid LayerStruct = Guid.Parse("d1000000-0000-4000-8000-00000000000a");
 
@@ -46,6 +48,7 @@ internal sealed class CalypsoRenderer
 
     private Vector3 _interiorEye = new(0, 5.6f, 5f);
     private Vector3 _interiorTarget = new(0, 5.4f, 0f);
+    private bool _airlockReviewPose;
     private Dictionary<int, List<CadEntity>> _openingsByDeck = new();
     /// <summary>When set, interior draws an ensemble of spaces (e.g. DK0 catwalk + hold + corridors).</summary>
     private string? _interiorEnsemble;
@@ -136,6 +139,21 @@ internal sealed class CalypsoRenderer
 
     public void SetInteriorPose(Vector3 eye, Vector3 target)
     {
+        _airlockReviewPose = false;
+        _interiorEye = eye;
+        _interiorTarget = target;
+        SanitizeInteriorCamera(_session.SelectedSpace);
+    }
+
+    /// <summary>
+    /// Place a review eye at the access side of an airlock.  This is a
+    /// presentation pose only: the CAD space and hatch states remain
+    /// authoritative, but the near leaf is not allowed to hide the chamber
+    /// that is being inspected.
+    /// </summary>
+    public void SetAirlockReviewPose(Vector3 eye, Vector3 target)
+    {
+        _airlockReviewPose = true;
         _interiorEye = eye;
         _interiorTarget = target;
         SanitizeInteriorCamera(_session.SelectedSpace);
@@ -151,6 +169,7 @@ internal sealed class CalypsoRenderer
         CadEntity? space,
         bool cleanPresentation = false)
     {
+        _airlockReviewPose = false;
         _interiorEnsemble = cleanPresentation ? "walk-clean" : "walk";
         if (space is not null)
         {
@@ -280,7 +299,7 @@ internal sealed class CalypsoRenderer
         if (space?.Points is not { Count: >= 3 } pts)
             return 55f;
         if (space.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true)
-            return 52f;
+            return 60f;
         if (space.Name?.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) == true
             || space.Name?.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) == true)
             return 62f; // 1.92 m clear cabin: show the complete berth/worktop envelope
@@ -340,7 +359,12 @@ internal sealed class CalypsoRenderer
         if (space is null || space.Points is not { Count: >= 3 } pts)
             return;
 
-        var ring = pts.Select(SvgCoords.FromArray).ToArray();
+        // Some drawing-derived spaces are sampled along curved or shared
+        // boundaries at 250 mm intervals.  Those samples describe one edge,
+        // not a row of structural panels.  Collapse collinear runs before
+        // drawing the pressure lining; otherwise a narrow airlock becomes a
+        // cage of false vertical slabs in every interior review.
+        var ring = SimplifyBoundaryRing(pts.Select(SvgCoords.FromArray).ToArray());
         BoundsOf(ring, out var min, out var max);
         var center = (min + max) * 0.5f;
         var size = max - min;
@@ -365,6 +389,63 @@ internal sealed class CalypsoRenderer
 
         // Crossing is a wide, shallow junction — look along the hall (+X), stay mid-span.
         var name = space.Name ?? "";
+        if (space.Deck == -1)
+        {
+            // Deck -1 contains several non-standard volumes.  Give each a
+            // deliberate inspection pose so the live viewer reads the
+            // equipment and circulation instead of staring at a near wall.
+            if (string.Equals(name, "FUEL", StringComparison.OrdinalIgnoreCase))
+            {
+                _interiorEye = new Vector3(center.X, min.Y + 0.52f, min.Z + 1.15f);
+                _interiorTarget = new Vector3(center.X, min.Y + 0.60f, max.Z - 1.0f);
+                SanitizeInteriorCamera(space);
+                return;
+            }
+
+            if (string.Equals(name, "UTILITY_M1", StringComparison.OrdinalIgnoreCase))
+            {
+                _interiorEye = new Vector3(center.X, min.Y + 1.55f, min.Z + 1.35f);
+                _interiorTarget = new Vector3(center.X, min.Y + 1.62f, max.Z - 1.35f);
+                SanitizeInteriorCamera(space);
+                return;
+            }
+
+            if (string.Equals(name, "CROSSING", StringComparison.OrdinalIgnoreCase))
+            {
+                _interiorEye = new Vector3(min.X + 1.0f, min.Y + 1.55f, center.Z);
+                _interiorTarget = new Vector3(max.X - 1.0f, min.Y + 1.55f, center.Z);
+                SanitizeInteriorCamera(space);
+                return;
+            }
+
+            if (string.Equals(name, "ACCESS", StringComparison.OrdinalIgnoreCase))
+            {
+                _interiorEye = new Vector3(center.X, min.Y + 1.45f, min.Z + 0.75f);
+                _interiorTarget = new Vector3(center.X, min.Y + 1.45f, max.Z - 0.75f);
+                SanitizeInteriorCamera(space);
+                return;
+            }
+
+            if (string.Equals(name, "STAIRS_P", StringComparison.OrdinalIgnoreCase))
+            {
+                // Enter from the DK-1 landing and look up the flight toward
+                // DK0.  Looking the other way leaves the camera below the
+                // treads and presents only their undersides as flat plates.
+                _interiorEye = new Vector3(center.X, min.Y + 1.18f, max.Z - 0.78f);
+                _interiorTarget = new Vector3(center.X, min.Y + 3.15f, min.Z + 1.15f);
+                SanitizeInteriorCamera(space);
+                return;
+            }
+
+            if (string.Equals(name, "ELEV_S", StringComparison.OrdinalIgnoreCase))
+            {
+                _interiorEye = new Vector3(center.X, min.Y + 1.45f, min.Z + 0.85f);
+                _interiorTarget = new Vector3(center.X, min.Y + 1.45f, max.Z - 0.85f);
+                SanitizeInteriorCamera(space);
+                return;
+            }
+        }
+
         if (name.Contains("Crossing", StringComparison.OrdinalIgnoreCase))
         {
             along = Vector3.UnitX;
@@ -375,6 +456,16 @@ internal sealed class CalypsoRenderer
             // Enter from the forward bulkhead looking aft at the plant — avoid sitting inside tanks.
             along = -Vector3.UnitZ;
             halfLen = Math.Max(1.0f, size.Z * 0.32f);
+        }
+
+        // C0n cabins have one fore/bow hatch. The generic room pose entered
+        // from the aft end and looked toward that hatch, leaving the aft berth
+        // against the camera and the side bulkhead filling the review frame.
+        if (name.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase))
+        {
+            along = -Vector3.UnitZ;
+            halfLen = Math.Max(1.2f, size.Z * 0.42f);
         }
 
         var shortSide = Math.Min(size.X, size.Z);
@@ -396,7 +487,11 @@ internal sealed class CalypsoRenderer
             eye.X = center.X;
         eye.X = Math.Clamp(eye.X, min.X + inset, max.X - inset);
         eye.Z = Math.Clamp(eye.Z, min.Z + inset, max.Z - inset);
-        var look = eye + along * Math.Max(6f, halfLen * 2.2f);
+        var isCabin = name.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase)
+                      || name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase);
+        var look = isCabin
+            ? eye + along * Math.Min(3.0f, Math.Max(1.8f, size.Z * 0.32f))
+            : eye + along * Math.Max(6f, halfLen * 2.2f);
         look.Y = eyeY;
         if (Math.Abs(along.X) > 0.5f)
             look.Z = center.Z;
@@ -408,6 +503,8 @@ internal sealed class CalypsoRenderer
             PlaceCargoHoldCamera(min, max, center, size, out eye, out look);
         else if (string.Equals(name, "BRIDGE", StringComparison.OrdinalIgnoreCase))
             PlaceBridgeCamera(min, max, center, out eye, out look);
+        else if (IsStairwell(space))
+            PlaceStairwellCamera(min, max, out eye, out look);
 
         _interiorEye = eye;
         _interiorTarget = look;
@@ -417,6 +514,10 @@ internal sealed class CalypsoRenderer
     private static bool IsCargoVoidHollow(CadEntity? space) =>
         space is not null
         && string.Equals(space.Name, "HOLD", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsStairwell(CadEntity? space) =>
+        space is not null
+        && string.Equals(space.Name, "STAIRS_P", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>DK-001 airtight passageway track (not sealed by OML).</summary>
     private static bool IsAirtightPassage(CadEntity? space)
@@ -469,6 +570,19 @@ internal sealed class CalypsoRenderer
         look = new Vector3(center.X + sizeX * 0.08f, min.Y + 1.12f, min.Z + sizeZ * 0.72f);
     }
 
+    /// <summary>
+    /// Lower landing looking up the forward-to-aft flight.  The stair core is
+    /// narrow, so a centreline camera with a deliberate upward target is more
+    /// useful than the generic corridor pose, which stares into a deck plate.
+    /// </summary>
+    private static void PlaceStairwellCamera(
+        Vector3 min, Vector3 max, out Vector3 eye, out Vector3 look)
+    {
+        var cx = (min.X + max.X) * 0.5f;
+        eye = new Vector3(cx, min.Y + 1.18f, max.Z - 0.78f);
+        look = new Vector3(cx, min.Y + 3.15f, min.Z + 1.15f);
+    }
+
     /// <summary>Keep the eye outside walls, deck, ceiling, and solid C40 boxes.</summary>
     private void SanitizeInteriorCamera(CadEntity? space)
     {
@@ -478,14 +592,61 @@ internal sealed class CalypsoRenderer
         BoundsOf(pts.Select(SvgCoords.FromArray).ToArray(), out var min, out var max);
         var size = max - min;
         var shortSide = Math.Min(size.X, size.Z);
-        var wallClear = shortSide < 2.8f ? Math.Min(0.95f, shortSide * 0.4f) : 0.55f;
+        var isCabin = space.Name?.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) == true
+                      || space.Name?.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) == true;
+        var isAirlock = space.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true;
+        var airlockReview = isAirlock && _airlockReviewPose;
+        var airlockPort = space.Name?.EndsWith("_port", StringComparison.OrdinalIgnoreCase) == true;
+        var airlockStageA = space.Name?.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase) == true;
+        // A stair camera is allowed to stand on the landing near the end of
+        // the shaft.  The generic narrow-room margin would put it inside or
+        // immediately behind the first tread and make the flight look like a
+        // stack of plates.
+        var wallClear = IsStairwell(space)
+            ? 0.22f
+            // Airlocks are intentionally narrow, but the inspection eye must
+            // sit on the centreline.  The generic narrow-room margin put the
+            // camera 640 mm off-centre in a 1.6 m chamber, turning the still
+            // into a featureless side bulkhead.
+            : isAirlock ? 0.20f
+            // The C0n drawing gives each cabin a 1.92 m clear athwartship
+            // envelope.  The generic compact-room margin (0.4 × short side)
+            // would leave only 0.38 m of usable camera span and put the eye
+            // against a side bulkhead, making the room render as one giant
+            // grey wall.  A centered cabin review eye needs only the actual
+            // wall/furnishing clearance.
+            : isCabin ? 0.22f
+            : shortSide < 2.8f ? Math.Min(0.95f, shortSide * 0.4f) : 0.55f;
+        var cabinForeEntry = isCabin && _interiorEye.Z > max.Z - 0.25f;
         var floorClear = 0.35f;
         var ceilClear = 0.45f;
         var h = Math.Max(2.2f, space.Height);
 
         var eye = _interiorEye;
-        eye.X = Math.Clamp(eye.X, min.X + wallClear, max.X - wallClear);
-        eye.Z = Math.Clamp(eye.Z, min.Z + wallClear, max.Z - wallClear);
+        if (airlockReview && airlockStageA)
+        {
+            // A is entered through D1 on the inboard side.  Allow the review
+            // eye to stand in the adjacent passage, aligned with that real
+            // aperture, so the outboard service wall is visible at a useful
+            // scale instead of becoming a full-frame grey card.
+            const float reviewStandOff = 1.75f;
+            eye.X = airlockPort ? max.X + reviewStandOff : min.X - reviewStandOff;
+            eye.Z = Math.Clamp(eye.Z, min.Z + 0.24f, max.Z - 0.24f);
+        }
+        else if (airlockReview)
+        {
+            // B is entered through D2 at the interstage end.  Keep the eye
+            // outside that threshold in Z, with a slight lateral offset to
+            // reveal the suit rack and service wall.
+            eye.X = Math.Clamp(eye.X, min.X + wallClear, max.X - wallClear);
+            eye.Z = max.Z + 1.75f;
+        }
+        else
+        {
+            eye.X = Math.Clamp(eye.X, min.X + wallClear, max.X - wallClear);
+            eye.Z = Math.Clamp(eye.Z, min.Z + wallClear,
+                cabinForeEntry ? max.Z + 0.75f : max.Z - wallClear);
+        }
         eye.Y = Math.Clamp(eye.Y, min.Y + floorClear, min.Y + h - ceilClear);
 
         // Push out of any C40 AABB with a generous margin (cargo / catwalk views).
@@ -543,7 +704,8 @@ internal sealed class CalypsoRenderer
         // turn a room still into a flat colour card.  Move to the nearest valid
         // face of the offending box, then let the normal bounds clamp keep the
         // eye inside the pressure volume.
-        KeepInteriorCameraOutsideRoomBoxes(space, min, max, wallClear, floorClear, ceilClear, h, ref eye);
+        if (!cabinForeEntry && !airlockReview)
+            KeepInteriorCameraOutsideRoomBoxes(space, min, max, wallClear, floorClear, ceilClear, h, ref eye);
 
         _interiorEye = eye;
 
@@ -551,7 +713,7 @@ internal sealed class CalypsoRenderer
         if (Vector3.DistanceSquared(eye, look) < 0.25f)
             look = eye + new Vector3(0f, 0f, 6f);
         // Keep look at standing height for corridors so we don't stare into ceiling wedges.
-        if (shortSide < 3.5f && !IsCargoVoidHollow(space))
+        if (shortSide < 3.5f && !IsCargoVoidHollow(space) && !IsStairwell(space) && !isCabin)
             look.Y = eye.Y;
         _interiorTarget = look;
     }
@@ -681,15 +843,20 @@ internal sealed class CalypsoRenderer
         float fovDeg;
         if (_session.ViewMode == CalypsoViewMode.Plan)
         {
-            // Deck plans are inspected from inside the pressure volume looking
-            // down onto the deck.  Use an orthographic projection: a plan is a
-            // measured sheet, not a perspective room shot.  The camera is
-            // centred on the emitted space extents (the ship runs slightly aft
-            // of the world origin), with +Z as camera-up so bow stays at the
-            // top of the sheet.
-            eye = new Vector3(0f, 120f, -1f);
-            target = new Vector3(0f, 0f, -1f);
-            up = Vector3.UnitZ;
+            // Deck plans use the drawing orientation: stern is left, bow is
+            // right, and the port-side corridor/cabins sit at the bottom of
+            // the sheet.  World +Z is bow and world -X is port, so looking
+            // down from +Y with +X as screen-up gives the same orientation
+            // as CAL-INT-DK0-001 / CAL-INT-DKP1-001.
+            var focus = _session.PlanFocusSpaceId is { } focusId
+                ? _session.Document.Entities.FirstOrDefault(e => e.Id == focusId)
+                : null;
+            var focusCenter = focus is { Points: { Count: >= 3 } }
+                ? CalypsoSession.SpaceCentroid(focus)
+                : Vector3.Zero;
+            eye = new Vector3(focusCenter.X, 120f, focusCenter.Z);
+            target = new Vector3(focusCenter.X, 0f, focusCenter.Z);
+            up = Vector3.UnitX;
             fovDeg = 42f; // unused by the orthographic plan projection
         }
         else if (_session.ViewMode == CalypsoViewMode.Interior)
@@ -782,6 +949,18 @@ internal sealed class CalypsoRenderer
             if (!IsEntityInDeckScope(entity, deckForSpaces, deckForWalls))
                 continue;
 
+            // A focused cabin plan is a drawing-comparison sheet, not a
+            // whole-ship visibility preset.  The normal deck plan still shows
+            // every compartment; the focused sheet intentionally contains
+            // only the cabin row, its two longitudinal passage references,
+            // the fore crossing, and the associated hatch symbols.  This is
+            // what keeps the 1.92 x 7.20 clear cells legible at inspection
+            // scale instead of burying them under ENG/HOLD and deck systems.
+            if (_session.ViewMode == CalypsoViewMode.Plan
+                && _session.PlanFocusSpaceId is not null
+                && !IsPlanDrawingReviewEntityVisible(entity))
+                continue;
+
             // The hierarchy answers whether an object is available; the
             // visual-layer preset answers whether it belongs in this view.
             // Interior presets intentionally omit ship steel and exterior
@@ -810,13 +989,32 @@ internal sealed class CalypsoRenderer
                         // Interior: only doors that touch the active / ensemble spaces (not every deck door).
                         if (_session.ViewMode == CalypsoViewMode.Interior)
                         {
+                            // External closures are mounted at the OML.  The
+                            // interior hold/bridge view must not invent a
+                            // second door slab or a bar across the clear.
+                            if (IsExternalAccessOpening(entity))
+                                break;
                             // Ramp geometry is owned by the hold solid pass — skip here (reads as floating planks).
                             if (string.Equals(entity.OpeningType, "ramp", StringComparison.OrdinalIgnoreCase))
                                 break;
+                            // A stairwell opening is horizontal deck geometry;
+                            // its guard/coaming and stair assembly carry the
+                            // visible edge.  A door-frame primitive here would
+                            // stand upright across the shaft.
+                            if (string.Equals(entity.OpeningType, "vertical-stairwell", StringComparison.OrdinalIgnoreCase))
+                                break;
                             if (OpeningTouchesVisibleInterior(entity))
                             {
-                                // Narrow halls: empty doorways only — leaves/lintels read as floating pillars.
-                                if (IsNarrowInteriorSpace())
+                                // Narrow halls: open doorways stay clean so a
+                                // jamb/lintel cannot read as a floating bar in
+                                // the walking path.  A closed airlock barrier
+                                // is different: it is the pressure boundary
+                                // and must remain visible in an airlock review.
+                                var airlockBarrier = entity.Name is "D1-P" or "D1-S"
+                                    or "D2-P" or "D2-S" or "D3-P" or "D3-S";
+                                var closedAirlockBarrier = airlockBarrier
+                                    && ShipCad.GetLeafState(entity) == ShipLeafState.Closed;
+                                if (IsNarrowInteriorSpace() && !closedAirlockBarrier)
                                     break;
                                 if (!OpeningOccludesInteriorCamera(entity))
                                     DrawOpeningFrame(entity);
@@ -827,11 +1025,23 @@ internal sealed class CalypsoRenderer
                             if (deckForSpaces is null || entity.Deck == deckForSpaces)
                                 DrawOpeningPlanSymbol(entity);
                         }
+                        else if (IsExternalAccessOpening(entity))
+                            DrawExternalAccessFrame(entity);
                         else if (string.Equals(entity.OpeningType, "ramp", StringComparison.OrdinalIgnoreCase)
                                  || (entity.Name?.Contains("Armored", StringComparison.OrdinalIgnoreCase) ?? false))
                             DrawOpeningFrame(entity);
                         break;
                     case "box":
+                        // Portal jambs and headers are valid CAD structure,
+                        // but they are not furnishings and must not appear as
+                        // free-standing bars in a shirtsleeves interior view.
+                        // Keep them available in orbit, wire, and structural
+                        // inspection presets where their load path is the
+                        // subject of the render.
+                        if (_session.ViewMode == CalypsoViewMode.Interior
+                            && _session.WireMeshMode == CalypsoWireMeshMode.None
+                            && IsInteriorPortalFrameDetail(entity))
+                            break;
                         if (cutaway
                             && _session.ViewMode == CalypsoViewMode.Orbit
                             && entity.Name is { } hatchBox
@@ -935,7 +1145,11 @@ internal sealed class CalypsoRenderer
             CalypsoExterior.DrawOmlWireGuide(_world, _session.Document);
 
         if (_session.ViewMode == CalypsoViewMode.Plan)
-            DrawPlanBulkheadStations();
+        {
+            if (_session.PlanFocusSpaceId is null)
+                DrawPlanBulkheadStations();
+            DrawPlanCabinDrawingReferences();
+        }
 
         if (_session.ViewMode == CalypsoViewMode.Interior && _session.SelectedHook is { Position: { } hp } && hp.Length >= 3)
             DrawHookMarker(SvgCoords.FromArray(hp));
@@ -955,12 +1169,15 @@ internal sealed class CalypsoRenderer
             $"Calypso CAD — {_session.ViewMode} | {wire}{cutHint} | {_session.StatusText} | {spaceName}/{hookTag}");
     }
 
-    private static Matrix4x4 CreatePlanProjection(float aspect)
+    private Matrix4x4 CreatePlanProjection(float aspect)
     {
-        // Emitted space extents are approximately Z=-34.45..32.5.  The
-        // additional margin keeps the stern and bow annotations out of the
-        // crop while preserving a stable scale across all three deck sheets.
-        const float halfSheetHeight = 37.5f;
+        // In drawing orientation the vertical screen axis is beam (world X)
+        // and the horizontal screen axis is length (world Z).  Fit the full
+        // 69 m ship length on a measured sheet without wasting most of the
+        // frame on the old bow-up portrait window.
+        var halfSheetHeight = _session.PlanFocusSpaceId is not null
+            ? 6.75f
+            : MathF.Max(18.5f, 36.5f / Math.Max(0.1f, aspect));
         var halfSheetWidth = halfSheetHeight * Math.Max(0.1f, aspect);
         return Matrix4x4.CreateOrthographicOffCenter(
             -halfSheetWidth,
@@ -969,6 +1186,168 @@ internal sealed class CalypsoRenderer
             halfSheetHeight,
             0.1f,
             400f);
+    }
+
+    private void DrawPlanCabinDrawingReferences()
+    {
+        if (_session.DeckFilter is not (0 or 1))
+            return;
+
+        var prefix = _session.DeckFilter == 0 ? "CREW_" : "PAX_";
+        foreach (var cabin in _session.Spaces
+                     .Where(s => s.Deck == _session.DeckFilter
+                                 && s.Name?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true)
+                     .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            if (cabin.Points is not { Count: >= 3 })
+                continue;
+
+            var ring = cabin.Points.Select(SvgCoords.FromArray).ToArray();
+            BoundsOf(ring, out var min, out var max);
+            var floor = min.Y + 0.10f;
+            var selected = cabin.Id == _session.PlanFocusSpaceId;
+
+            // The emitted space ring is the 1.92 m × 7.2 m finished-clear
+            // cell.  The module line is the drawing's 2.0 m envelope (walls
+            // included), so the two witness rectangles cannot be confused.
+            DrawPlanRect(min.X, min.Z, max.X, max.Z, floor, DrawingClear, selected);
+            const float wallHalf = 0.04f;
+            DrawPlanRect(
+                min.X - wallHalf,
+                min.Z - wallHalf,
+                max.X + wallHalf,
+                max.Z + wallHalf,
+                floor + 0.01f,
+                DrawingModule,
+                selected);
+
+            // Fore/bow is +Z in the CAD model.  Use the emitted opening
+            // footprint for the witness, rather than a proportional shortcut:
+            // the C0n drawing calls out a 1.00 m clear hatch on each cell.
+            var hatch = _session.Document.Entities.FirstOrDefault(e =>
+                e.Kind == "opening"
+                && e.Properties is not null
+                && e.Properties.TryGetValue("connects", out var connects)
+                && connects.ValueKind == System.Text.Json.JsonValueKind.Array
+                && connects.EnumerateArray().Any(item =>
+                    string.Equals(item.GetString(), cabin.Name, StringComparison.OrdinalIgnoreCase)));
+            if (hatch?.Footprint is { Count: >= 3 } hatchFootprint)
+            {
+                var hatchRing = hatchFootprint.Select(SvgCoords.FromArray).ToArray();
+                BoundsOf(hatchRing, out var hatchMin, out var hatchMax);
+                DrawPlanRect(
+                    hatchMin.X,
+                    hatchMin.Z,
+                    hatchMax.X,
+                    hatchMax.Z,
+                    floor + 0.02f,
+                    AccentCyan,
+                    selected);
+            }
+        }
+    }
+
+    private static Vector3[] SimplifyBoundaryRing(Vector3[] ring)
+    {
+        if (ring.Length < 4)
+            return ring;
+
+        var kept = new List<Vector3>(ring.Length);
+        const float crossTolerance = 1e-4f;
+        const float duplicateTolerance = 1e-4f;
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var previous = ring[(i + ring.Length - 1) % ring.Length];
+            var current = ring[i];
+            var next = ring[(i + 1) % ring.Length];
+            var incoming = new Vector2(current.X - previous.X, current.Z - previous.Z);
+            var outgoing = new Vector2(next.X - current.X, next.Z - current.Z);
+            var incomingLength = incoming.Length();
+            var outgoingLength = outgoing.Length();
+
+            if (incomingLength < duplicateTolerance)
+                continue;
+
+            var cross = incoming.X * outgoing.Y - incoming.Y * outgoing.X;
+            var dot = incoming.X * outgoing.X + incoming.Y * outgoing.Y;
+            var collinear = outgoingLength >= duplicateTolerance
+                            && MathF.Abs(cross) <= crossTolerance * incomingLength * outgoingLength
+                            && dot > 0f;
+            if (!collinear)
+                kept.Add(current);
+        }
+
+        return kept.Count >= 3 ? kept.ToArray() : ring;
+    }
+
+    private void DrawPlanRect(float x0, float z0, float x1, float z1, float y, Color color, bool selected)
+    {
+        var a = new Vector3(x0, y, z0);
+        var b = new Vector3(x1, y, z0);
+        var c = new Vector3(x1, y, z1);
+        var d = new Vector3(x0, y, z1);
+        _ = selected;
+        _world.DrawLine(a, b, color);
+        _world.DrawLine(b, c, color);
+        _world.DrawLine(c, d, color);
+        _world.DrawLine(d, a, color);
+    }
+
+    private bool IsPlanDrawingReviewEntityVisible(CadEntity entity)
+    {
+        if (_session.PlanFocusSpaceId is null)
+            return true;
+
+        var deck = _session.DeckFilter;
+        if (deck is not (0 or 1))
+            return false;
+
+        var cabinPrefix = deck == 0 ? "CREW_" : "PAX_";
+        var name = entity.Name ?? string.Empty;
+
+        if (string.Equals(entity.Kind, "space", StringComparison.OrdinalIgnoreCase))
+        {
+            return name.StartsWith(cabinPrefix, StringComparison.OrdinalIgnoreCase)
+                   || name is "CORR_P" or "CORR_S" or "CROSSING";
+        }
+
+        if (string.Equals(entity.Kind, "wall", StringComparison.OrdinalIgnoreCase))
+        {
+            if (name.StartsWith($"w-{cabinPrefix}", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // Shared wall records carry the adjacent compartment names rather
+            // than a single room owner.  Keep only the cabin-row boundaries.
+            return name.StartsWith("shared-compartment-wall", StringComparison.OrdinalIgnoreCase)
+                   && name.Contains(cabinPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (string.Equals(entity.Kind, "opening", StringComparison.OrdinalIgnoreCase))
+        {
+            if (entity.Deck != deck)
+                return false;
+
+            if (entity.Properties is not null
+                && entity.Properties.TryGetValue("connects", out var connects)
+                && connects.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                foreach (var item in connects.EnumerateArray())
+                {
+                    var connected = item.GetString();
+                    if (connected is not null
+                        && (connected.StartsWith(cabinPrefix, StringComparison.OrdinalIgnoreCase)
+                            || connected is "CORR_P" or "CORR_S" or "CROSSING"))
+                        return true;
+                }
+            }
+
+            return name.StartsWith(deck == 0 ? "CREW" : "PAX", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Furniture, cargo, structure and hull surfaces are deliberately
+        // absent from a measured compartment plan.  They have their own
+        // inspection renders and would only obscure the drawing footprint.
+        return false;
     }
 
     private void DrawGrid()
@@ -1022,11 +1401,12 @@ internal sealed class CalypsoRenderer
         if (selected && !interior)
             floorColor = Color.FromArgb(255, Math.Min(255, floorColor.R + 30), Math.Min(255, floorColor.G + 30), Math.Min(255, floorColor.B + 18));
 
-        var ring = pts.Select(SvgCoords.FromArray).ToArray();
+        var ring = SimplifyBoundaryRing(pts.Select(SvgCoords.FromArray).ToArray());
         BoundsOf(ring, out var min, out var max);
         var center = (min + max) * 0.5f;
         var size = max - min;
         var h = Math.Max(0.5f, space.Height);
+        var vaulted = IsVaultedSpace(space);
         // HOLD and ENG are continuous multi-deck volumes.  Their boundary is
         // the full declared height; do not turn either one into a stack of
         // per-deck room caps in the interior renderer.
@@ -1077,6 +1457,17 @@ internal sealed class CalypsoRenderer
                 if (interior && selected)
                     _world.DrawLine(a + new Vector3(0, h, 0), b + new Vector3(0, h, 0), Bulkhead);
             }
+        }
+
+        // STAIRS_P is an open vertical shaft.  Do not put the generic room
+        // floor or ceiling back into it; the generated landing/tread solids,
+        // full-height boundary walls, and deck-plate structural cuts are the
+        // authoritative enclosure.
+        if (IsStairwell(space))
+        {
+            if (interior && !InteriorSpaceVisible(space, selected))
+                return;
+            return;
         }
 
         // HOLD: open cargo bay — never a solid yellow cube (Orbit solid used to fall through to fill).
@@ -1163,10 +1554,16 @@ internal sealed class CalypsoRenderer
         {
             if (showFinish)
             {
-                DrawCeilingAndLightStrip(center, size, encloseH, cutaway, cutPt, cutN);
+                if (vaulted)
+                    DrawVaultedLoungeCeiling(space, ring, min, max, cutaway, cutPt, cutN);
+                else
+                    DrawCeilingAndLightStrip(center, size, encloseH, cutaway, cutPt, cutN);
             }
 
-            DrawPerimeterBulkheads(ring, encloseH, openings, cutaway, cutPt, cutN);
+            if (vaulted)
+                DrawVaultedPerimeterBulkheads(space, ring, openings, cutaway, cutPt, cutN);
+            else
+                DrawPerimeterBulkheads(ring, encloseH, openings, cutaway, cutPt, cutN);
             if (showFinish && InteriorSpaceVisible(space, selected))
                 DrawCompartmentProps(space, center, size, min, max, encloseH);
         }
@@ -1185,6 +1582,16 @@ internal sealed class CalypsoRenderer
     {
         if (_session.ViewMode != CalypsoViewMode.Interior)
             return false;
+        if (_airlockReviewPose
+            && _session.SelectedSpace?.Name is { } selected
+            && selected.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase))
+        {
+            var port = selected.EndsWith("_port", StringComparison.OrdinalIgnoreCase);
+            var entry = selected.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase) ? "D1" : "D2";
+            var suffix = port ? "-P" : "-S";
+            if (string.Equals(opening.Name, entry + suffix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
         if (opening.Footprint is not { Count: >= 3 } fp)
             return false;
         BoundsOf(fp.Select(SvgCoords.FromArray).ToArray(), out var omin, out var omax);
@@ -1830,6 +2237,7 @@ internal sealed class CalypsoRenderer
             return;
         var c = SvgCoords.FromArray(box.Points[0]);
         var he = SvgCoords.FromArray(box.Points[1]);
+
         var isC40 = box.Name?.StartsWith("C40", StringComparison.OrdinalIgnoreCase) == true;
         var isNacelle = box.Name?.Contains("nacelle", StringComparison.OrdinalIgnoreCase) == true;
         // Nacelles: exterior-only.
@@ -2164,20 +2572,7 @@ internal sealed class CalypsoRenderer
         var holdDeck = ShadeColor(Color.FromArgb(255, 52, 56, 62), 0.65f, 0.2f, Vector3.UnitY, LightDir);
         _world.DrawCube(new Vector3(center.X, min.Y + 0.04f, center.Z), Math.Max(1f, size.X * 0.98f), 0.1f, Math.Max(1f, size.Z * 0.98f), holdDeck);
 
-        var steel = ShadeColor(Steel, 0.5f, 0.4f, Vector3.UnitY, LightDir);
         var amber = ShadeColor(Color.FromArgb(255, 120, 100, 55), 0.55f, 0.25f, Vector3.UnitY, LightDir);
-
-        // Overhead gantry ONLY above clear height of C40 stack (~7.8 m) — no beams through containers.
-        var gantryY = min.Y + Math.Min(wallH * 0.92f, 8.4f);
-        _world.DrawCube(new Vector3(center.X, gantryY, center.Z), Math.Max(2f, size.X * 0.85f), 0.14f, 0.14f, steel);
-        _world.DrawCube(new Vector3(center.X, gantryY, center.Z), 0.14f, 0.14f, Math.Max(2f, size.Z * 0.85f), steel);
-
-        // Fore catwalk band (DK0 plate height) — clear of C40 aft stack.
-        var catZ = max.Z - 1.2f;
-        var catW = Math.Max(1f, size.X * 0.7f);
-        _world.DrawCube(new Vector3(center.X, min.Y + 4.05f, catZ), catW, 0.1f, 2.2f, steel);
-        _world.DrawCube(new Vector3(center.X - catW * 0.5f, min.Y + 4.55f, catZ), 0.06f, 0.9f, 2.0f, steel);
-        _world.DrawCube(new Vector3(center.X + catW * 0.5f, min.Y + 4.55f, catZ), 0.06f, 0.9f, 2.0f, steel);
 
         // Tie-downs only in the side aisles (not under the container footprint).
         if (!cutaway)
@@ -2325,9 +2720,139 @@ internal sealed class CalypsoRenderer
             _world.DrawLine(new Vector3(min.X, h, z), new Vector3(max.X, h, z), line);
     }
 
+    private static bool IsVaultedSpace(CadEntity space) =>
+        space.Properties is not null
+        && space.Properties.TryGetValue("vaulted", out var vaulted)
+        && vaulted.ValueKind == System.Text.Json.JsonValueKind.True;
+
+    private float VaultedCeilingAt(CadEntity space, Vector3 point, float floorY)
+    {
+        var loa = ShipDocumentMetrics.GetLoaMeters(_session.Document);
+        var nominal = floorY + Math.Max(0.5f, space.Height);
+        var crown = CalypsoLockGenerator.MaxUpInsidePublic(
+            loa * 0.5f - point.Z,
+            point.X,
+            0.16f);
+        return Math.Min(nominal, crown);
+    }
+
+    private void DrawVaultedLoungeCeiling(
+        CadEntity space,
+        Vector3[] ring,
+        Vector3 min,
+        Vector3 max,
+        bool cutaway,
+        Vector3 cutPt,
+        Vector3 cutN)
+    {
+        var floorY = min.Y;
+        var loa = ShipDocumentMetrics.GetLoaMeters(_session.Document);
+        var roof = ShadeColor(Color.FromArgb(255, 64, 68, 74), 0.8f, 0.08f, -Vector3.UnitY, LightDir);
+        var rib = ShadeColor(Steel, 0.45f, 0.45f, Vector3.UnitY, LightDir);
+        var span = Math.Max(0.5f, max.Z - min.Z);
+        const int samples = 18;
+        var previousSections = Array.Empty<Vector3>();
+        for (var i = 0; i <= samples; i++)
+        {
+            var t = i / (float)samples;
+            var z = min.Z + span * t;
+            var zStem = loa * 0.5f - z;
+            var halfWidth = Math.Min(
+                Math.Max(0.8f, (max.X - min.X) * 0.5f),
+                Math.Max(0.8f, CalypsoLockGenerator.HalfBeamInsidePublic(zStem, floorY + 0.4f, 0.16f)));
+            var xSections = new[]
+            {
+                -halfWidth,
+                -halfWidth * 0.46f,
+                halfWidth * 0.46f,
+                halfWidth,
+            };
+            var currentSections = xSections
+                .Select(x =>
+                {
+                    var p = new Vector3(x, floorY, z);
+                    // The manufacturer hull crown is the hard upper limit.
+                    // Do not lift a flat ceiling through the tapered bow just
+                    // to preserve a nominal passenger-room height.
+                    p.Y = VaultedCeilingAt(space, p, floorY);
+                    return p;
+                })
+                .ToArray();
+
+            if (previousSections.Length == currentSections.Length
+                && (!cutaway || !CulledByCutPlane((previousSections[0] + currentSections[^1]) * 0.5f, cutPt, cutN)))
+            {
+                for (var section = 0; section < currentSections.Length - 1; section++)
+                {
+                    _world.DrawTriangle(previousSections[section], currentSections[section], currentSections[section + 1], roof);
+                    _world.DrawTriangle(previousSections[section], currentSections[section + 1], previousSections[section + 1], roof);
+                }
+            }
+
+            if (i > 0 && (!cutaway || !CulledByCutPlane(currentSections[1], cutPt, cutN)))
+            {
+                for (var section = 0; section < currentSections.Length; section++)
+                    _world.DrawLine(previousSections[section], currentSections[section], rib);
+            }
+
+            previousSections = currentSections;
+        }
+
+        // Recessed longitudinal light strips follow the center of the vault;
+        // they make the changing headroom legible without introducing a flat
+        // rectangular ceiling into the bow taper.
+        for (var i = 2; i < samples; i += 3)
+        {
+            var t = i / (float)samples;
+            var z = min.Z + span * t;
+            var p = new Vector3(0f, floorY, z);
+            var top = VaultedCeilingAt(space, p, floorY);
+            if (!cutaway || !CulledByCutPlane(new Vector3(0f, top, z), cutPt, cutN))
+                _world.DrawCube(new Vector3(0f, top - 0.08f, z), 0.10f, 0.04f, Math.Max(0.35f, span / samples * 1.2f), AccentCyan);
+        }
+    }
+
+    private void DrawVaultedPerimeterBulkheads(
+        CadEntity space,
+        Vector3[] ring,
+        List<CadEntity>? openings,
+        bool cutaway,
+        Vector3 cutPt,
+        Vector3 cutN)
+    {
+        var floorY = ring.Length > 0 ? ring[0].Y : 0f;
+        foreach (var (a, b) in ring.Select((p, i) => (p, ring[(i + 1) % ring.Length])))
+        {
+            var mid = (a + b) * 0.5f;
+            if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
+                continue;
+            foreach (var (sa, sb) in SplitSegmentAroundOpenings(a, b, openings))
+            {
+                var panelFloor = Math.Max(floorY, Math.Min(sa.Y, sb.Y));
+                var topA = VaultedCeilingAt(space, sa, panelFloor);
+                var topB = VaultedCeilingAt(space, sb, panelFloor);
+                var panelH = Math.Min(topA, topB) - panelFloor;
+                if (panelH > 0.45f)
+                {
+                    var panelMid = (sa + sb) * 0.5f + new Vector3(0f, panelH * 0.5f, 0f);
+                    if (!cutaway || !CulledByCutPlane(panelMid, cutPt, cutN))
+                        DrawInteriorWallPanel(
+                            new Vector3(sa.X, panelFloor, sa.Z),
+                            new Vector3(sb.X, panelFloor, sb.Z),
+                            panelH,
+                            ribs: false,
+                            fullHeight: true);
+                }
+            }
+        }
+    }
+
     private void DrawPerimeterBulkheads(
         Vector3[] ring, float h, List<CadEntity>? openings, bool cutaway, Vector3 cutPt, Vector3 cutN)
     {
+        var airlockReview = _airlockReviewPose
+                            && _session.SelectedSpace?.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true;
+        var airlockPort = _session.SelectedSpace?.Name?.EndsWith("_port", StringComparison.OrdinalIgnoreCase) == true;
         for (var i = 0; i < ring.Length; i++)
         {
             var a = ring[i];
@@ -2336,10 +2861,50 @@ internal sealed class CalypsoRenderer
             if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
                 continue;
 
+            // The dedicated airlock still is a controlled maintenance
+            // cutaway.  Remove only the outboard service lining from the
+            // presentation so the rack, controls, handhold, floor route, and
+            // far pressure leaf can be inspected together.  This does not
+            // change the CAD boundary or the normal live interior view.
+            if (airlockReview && IsAirlockServiceWallEdge(a, b, airlockPort))
+            {
+                DrawAirlockReviewBackplane(a, b, h);
+                continue;
+            }
+
             // Carve door clearances so leaves sit in gaps (avoids z-fight pillars in hallways).
             foreach (var (sa, sb) in SplitSegmentAroundOpenings(a, b, openings))
                 DrawInteriorWallPanel(sa, sb, h);
         }
+    }
+
+    private static bool IsAirlockServiceWallEdge(Vector3 a, Vector3 b, bool port)
+    {
+        var outboardX = port ? MathF.Min(a.X, b.X) : MathF.Max(a.X, b.X);
+        var sameOutboardWall = MathF.Abs(a.X - outboardX) < 0.02f
+                               && MathF.Abs(b.X - outboardX) < 0.02f;
+        return sameOutboardWall && MathF.Abs(a.Z - b.Z) > 1.0f;
+    }
+
+    private void DrawAirlockReviewBackplane(Vector3 a, Vector3 b, float h)
+    {
+        var dir = b - a;
+        dir.Y = 0f;
+        var length = dir.Length();
+        if (length < 0.05f)
+            return;
+        dir /= length;
+        var cue = Color.FromArgb(210, 92, 108, 120);
+        var lowA = a + new Vector3(0f, 0.05f, 0f);
+        var lowB = b + new Vector3(0f, 0.05f, 0f);
+        var highA = a + new Vector3(0f, h * 0.98f, 0f);
+        var highB = b + new Vector3(0f, h * 0.98f, 0f);
+        // Outline only: a solid review backplane can win the depth test over
+        // the wall-mounted fit-out in the compact airlock projection.
+        _world.DrawLine(lowA, lowB, cue);
+        _world.DrawLine(highA, highB, cue);
+        _world.DrawLine(lowA, highA, cue);
+        _world.DrawLine(lowB, highB, cue);
     }
 
     /// <summary>Split wall edge into solid runs, carving out opening footprints that touch the edge.</summary>
@@ -2443,6 +3008,12 @@ internal sealed class CalypsoRenderer
         if (len < 0.05f)
             return;
         dir /= len;
+        // Space rings are stored on the finished clear face.  The rendered
+        // lining therefore belongs on the *outside* of that boundary.  The
+        // canonical X/Z rings are clockwise when viewed from +Y; for that
+        // winding, edge × Up points out of the clear volume.  Reversing this
+        // cross product puts the lining into the room and makes every compact
+        // cabin render smaller than the drawing authority.
         var normal = Vector3.Normalize(Vector3.Cross(dir, Vector3.UnitY));
         var lining = ShadeColor(Lining, 0.8f, 0.05f, normal, LightDir);
         var steel = ShadeColor(Steel, 0.45f, 0.55f, normal, LightDir);
@@ -2518,6 +3089,28 @@ internal sealed class CalypsoRenderer
         _world.DrawCube(c + new Vector3(0, 0.04f, 0), sx * 0.35f, 0.02f, sz * 0.12f, leaf);
     }
 
+    private static bool IsExternalAccessOpening(CadEntity opening) =>
+        opening.Properties is not null
+        && opening.Properties.TryGetValue("externalAccess", out var external)
+        && external.ValueKind == System.Text.Json.JsonValueKind.True;
+
+    private void DrawExternalAccessFrame(CadEntity opening)
+    {
+        if (opening.Footprint is not { Count: >= 3 } fp)
+            return;
+        var ring = fp.Select(SvgCoords.FromArray).ToArray();
+        var h = Math.Max(0.2f, opening.Height);
+        var frame = ShadeColor(Steel, 0.45f, 0.4f, Vector3.UnitY, LightDir);
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var a = ring[i];
+            var b = ring[(i + 1) % ring.Length];
+            _world.DrawLine(a, b, frame);
+            _world.DrawLine(a + new Vector3(0f, h, 0f), b + new Vector3(0f, h, 0f), frame);
+            _world.DrawLine(a, a + new Vector3(0f, h, 0f), frame);
+        }
+    }
+
     private void DrawOpeningFrame(CadEntity opening)
     {
         // Entity already hierarchy-gated in the draw loop.
@@ -2535,10 +3128,21 @@ internal sealed class CalypsoRenderer
         var frame = ShadeColor(Steel, 0.45f, 0.4f, Vector3.UnitY, LightDir);
         var sx = Math.Max(0.4f, size.X);
         var sz = Math.Max(0.2f, size.Z);
+        var isAirlockPressureDoor = opening.Name is "D1-P" or "D1-S"
+            or "D2-P" or "D2-S" or "D3-P" or "D3-S";
         if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
             _world.DrawCubeWiresV(c + new Vector3(0, h * 0.5f, 0), new Vector3(sx, h, sz), frame);
-        // Lintel flush to leaf top (steel — OpeningFrame amber reads as floating candy)
-        _world.DrawCube(c + new Vector3(0, h * 0.95f, 0), sx * 1.02f, 0.1f, Math.Max(sx, sz) * 0.15f, frame);
+        // Airlock pressure doors already have their pressure boundary and
+        // closed leaf.  The generic lintel is a presentation-only bar that
+        // sits across the clear opening in an interior review, especially
+        // when the near leaf is intentionally hidden to show the chamber.
+        // Keep the perimeter outline in wire mode and keep generic lintels in
+        // orbit, but do not put a bar across a D1/D2/D3 interior opening.
+        if (!isAirlockPressureDoor || _session.ViewMode != CalypsoViewMode.Interior)
+        {
+            // Lintel flush to leaf top (steel — OpeningFrame amber reads as floating candy)
+            _world.DrawCube(c + new Vector3(0, h * 0.95f, 0), sx * 1.02f, 0.1f, Math.Max(sx, sz) * 0.15f, frame);
+        }
 
         var kind = opening.OpeningType ?? "door";
         var tag = opening.Properties is not null &&
@@ -2600,6 +3204,18 @@ internal sealed class CalypsoRenderer
     private void DrawWall(CadEntity wall)
     {
         // Entity already hierarchy-gated in the draw loop.
+        if (_session.ViewMode == CalypsoViewMode.Interior
+            && _session.SelectedSpace?.Name is { } selectedName
+            && selectedName.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase)
+            && (wall.Name?.StartsWith("w-AIRLOCK", StringComparison.OrdinalIgnoreCase) == true
+                || wall.Name?.StartsWith("shared-compartment-wall-d0-AIRLOCK", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            // The selected airlock's ring is the authoritative pressure
+            // boundary in an interior review.  Drawing the split wall
+            // entities as well duplicates the lining slab and can cover the
+            // narrow chamber from an access-side camera.
+            return;
+        }
         var segments = GetBaseline(wall);
         if (segments.Count == 0)
             return;
@@ -2954,6 +3570,19 @@ internal sealed class CalypsoRenderer
     private bool IsInteriorBoxInScope(CadEntity box)
     {
         var name = box.Name ?? string.Empty;
+
+        // Stair flights span more than the selected room's nominal 3.2 m
+        // envelope.  Their explicit vertical-core tag is authoritative, so
+        // do not reject an upper flight just because it lives above the
+        // DK−1 source-space copy.
+        if (box.Properties is not null
+            && box.Properties.TryGetValue("verticalCore", out var core)
+            && core.ValueKind == System.Text.Json.JsonValueKind.String
+            && string.Equals(core.GetString(), "STAIRS_P", StringComparison.OrdinalIgnoreCase))
+        {
+            return _session.ViewMode == CalypsoViewMode.Interior
+                   && string.Equals(_session.SelectedSpace?.Name, "STAIRS_P", StringComparison.OrdinalIgnoreCase);
+        }
 
         if (name.StartsWith("C40", StringComparison.OrdinalIgnoreCase))
         {
@@ -3401,6 +4030,22 @@ internal sealed class CalypsoRenderer
         entity.Properties is not null
         && entity.Properties.TryGetValue("exterior", out var exterior)
         && exterior.ValueKind == System.Text.Json.JsonValueKind.True;
+
+    private static bool IsInteriorPortalFrameDetail(CadEntity entity)
+    {
+        if (entity.Kind is not "box")
+            return false;
+
+        var name = entity.Name ?? string.Empty;
+        if (name.Contains("-int-jamb-", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-int-hdr-", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return entity.Properties is not null
+               && entity.Properties.TryGetValue("cadPartKind", out var kind)
+               && kind.ValueKind == System.Text.Json.JsonValueKind.String
+               && kind.GetString() is "PortalJamb" or "PortalHeader";
+    }
 
     private SortedSet<float> BulkheadWorldStations()
     {

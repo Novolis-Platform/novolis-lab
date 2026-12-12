@@ -52,11 +52,11 @@ The longitudinal sketch is a reading aid. The tables below carry the emitted foo
 | `AIRLOCK_A_stbd` | `7 .. 8.6` | `11.5 .. 15.5` | `3.2` | airlock chamber |
 | `AIRLOCK_B_port` | `-8.6 .. -7` | `8 .. 11.5` | `3.2` | airlock chamber |
 | `AIRLOCK_B_stbd` | `7 .. 8.6` | `8 .. 11.5` | `3.2` | airlock chamber |
-| `CREW_1` | `-4.96 .. -3.04` | `4.26 .. 11.46` | `3.2` | crew cabin |
-| `CREW_2` | `-2.96 .. -1.04` | `4.26 .. 11.46` | `3.2` | crew cabin |
-| `CREW_3` | `-0.96 .. 0.96` | `4.26 .. 11.46` | `3.2` | crew cabin |
-| `CREW_4` | `1.04 .. 2.96` | `4.26 .. 11.46` | `3.2` | crew cabin |
-| `CREW_5` | `3.04 .. 4.96` | `4.26 .. 11.46` | `3.2` | crew cabin |
+| `CREW_1` | `-4.96 .. -3.04` | `4.26 .. 11.46` | `2.1` | crew cabin |
+| `CREW_2` | `-2.96 .. -1.04` | `4.26 .. 11.46` | `2.1` | crew cabin |
+| `CREW_3` | `-0.96 .. 0.96` | `4.26 .. 11.46` | `2.1` | crew cabin |
+| `CREW_4` | `1.04 .. 2.96` | `4.26 .. 11.46` | `2.1` | crew cabin |
+| `CREW_5` | `3.04 .. 4.96` | `4.26 .. 11.46` | `2.1` | crew cabin |
 | `INFIRMARY` | `-4.96 .. -0.04` | `-6.46 .. 4.18` | `3.2` | medical |
 | `GALLEY` | `0.04 .. 4.96` | `-6.46 .. 4.18` | `3.2` | food preparation |
 | `CORR_P` | `-7 .. -5` | `-14.75 .. 11.5` | `3.2` | passageway |
@@ -68,16 +68,16 @@ The longitudinal sketch is a reading aid. The tables below carry the emitted foo
 
 | Compartment | X port→starboard (m) | Z stern→bow (m) | Height (m) | Notes |
 |---|---:|---:|---:|---|
-| `LOUNGE` | `-4 .. 4` | `21.575 .. 24.989` | `2.4` | crew common room |
+| `LOUNGE` | `-3.872 .. 3.872` | `21.575 .. 32.5` | `2.4` | crew common room |
 | `STAIRS_P` | `-4.4 .. -1.5` | `15.5 .. 21.5` | `3.2` | stairs / vertical circulation |
 | `ACCESS` | `-1 .. 1` | `15.5 .. 21.5` | `3.2` | access spine |
 | `ELEV_S` | `1.5 .. 4.4` | `15.5 .. 21.5` | `3.2` | elevator / vertical circulation |
 | `CROSSING` | `-7 .. 7` | `11.5 .. 15.5` | `3.2` | cross-deck passage |
-| `PAX_1` | `-4.96 .. -3.04` | `4.26 .. 11.46` | `3.2` | passenger cabin |
-| `PAX_2` | `-2.96 .. -1.04` | `4.26 .. 11.46` | `3.2` | passenger cabin |
-| `PAX_3` | `-0.96 .. 0.96` | `4.26 .. 11.46` | `3.2` | passenger cabin |
-| `PAX_4` | `1.04 .. 2.96` | `4.26 .. 11.46` | `3.2` | passenger cabin |
-| `PAX_5` | `3.04 .. 4.96` | `4.26 .. 11.46` | `3.2` | passenger cabin |
+| `PAX_1` | `-4.96 .. -3.04` | `4.26 .. 11.46` | `2.1` | passenger cabin |
+| `PAX_2` | `-2.96 .. -1.04` | `4.26 .. 11.46` | `2.1` | passenger cabin |
+| `PAX_3` | `-0.96 .. 0.96` | `4.26 .. 11.46` | `2.1` | passenger cabin |
+| `PAX_4` | `1.04 .. 2.96` | `4.26 .. 11.46` | `2.1` | passenger cabin |
+| `PAX_5` | `3.04 .. 4.96` | `4.26 .. 11.46` | `2.1` | passenger cabin |
 | `STORE_P1` | `-4.96 .. 4.96` | `-6.46 .. 4.18` | `3.2` | stores |
 | `CORR_P` | `-7 .. -5` | `-14.75 .. 11.5` | `3.2` | passageway |
 | `CORR_S` | `5 .. 7` | `-14.75 .. 11.5` | `3.2` | passageway |

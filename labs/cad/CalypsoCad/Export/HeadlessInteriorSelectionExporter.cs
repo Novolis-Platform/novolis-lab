@@ -55,6 +55,10 @@ internal static class HeadlessInteriorSelectionExporter
         new("11-engineering-down", "ENG", 0, -Vector3.UnitY),
         new("engineering-forward", "ENG", 0, Vector3.UnitZ),
         new("engineering-aft", "ENG", 0, -Vector3.UnitZ),
+        // The technical volumes are inspected down their service routes.  A
+        // centered fore/aft pose shows both equipment banks without putting
+        // the camera against a rack face; FUEL is deliberately low and
+        // crouched because it is a crawl/service void, not a standing room.
         new("14-utility-m1-forward", "UTILITY_M1", -1, Vector3.UnitZ),
         new("utility-m1-aft", "UTILITY_M1", -1, -Vector3.UnitZ),
         new("15-fuel-service", "FUEL", -1, Vector3.UnitZ),
@@ -62,6 +66,9 @@ internal static class HeadlessInteriorSelectionExporter
         new("m1-access-forward", "ACCESS", -1, Vector3.UnitZ),
         new("m1-crossing-aft", "CROSSING", -1, -Vector3.UnitZ),
         new("m1-stairs-port", "STAIRS_P", -1, Vector3.UnitZ),
+        new("m1-stairs-oblique", "STAIRS_P", -1, -Vector3.UnitX),
+        new("m1-elevator-starboard", "ELEV_S", -1, Vector3.UnitZ),
+        new("deck0-elevator-car", "ELEV_S", 0, Vector3.UnitZ),
         // LOUNGE is a broad athwartship common room.  Keep the paired
         // cross-room views so both sofa banks and the centre table are read;
         // the earlier fore/aft aim only showed a close bulkhead/ceiling plane.
@@ -95,6 +102,7 @@ internal static class HeadlessInteriorSelectionExporter
         Directory.CreateDirectory(outputDirectory);
 
         var previousSelected = session.SelectedSpaceId;
+        var previousPlanFocus = session.PlanFocusSpaceId;
         var previousView = session.ViewMode;
         var previousWire = session.WireMeshMode;
         var previousDeck = session.DeckFilter;
@@ -125,6 +133,13 @@ internal static class HeadlessInteriorSelectionExporter
                 Path.Combine(deckPlansDirectory, $"plan-{DeckLabel(capturedDeck)}.png"),
                 () => PrepareDeckPlan(session, capturedDeck)));
         }
+
+        jobs.Add((
+            Path.Combine(deckPlansDirectory, "cabins-dk0-drawing-review.png"),
+            () => PrepareCabinPlan(session, 0, "CREW_3")));
+        jobs.Add((
+            Path.Combine(deckPlansDirectory, "cabins-dkp1-drawing-review.png"),
+            () => PrepareCabinPlan(session, 1, "PAX_3")));
 
         jobs.Add((
             Path.Combine(outputDirectory, "12-hold-c40-aisle-aft.png"),
@@ -172,6 +187,7 @@ internal static class HeadlessInteriorSelectionExporter
         finally
         {
             session.SelectedSpaceId = previousSelected;
+            session.PlanFocusSpaceId = previousPlanFocus;
             session.ViewMode = previousView;
             session.WireMeshMode = previousWire;
             session.DeckFilter = previousDeck;
@@ -198,6 +214,10 @@ internal static class HeadlessInteriorSelectionExporter
                 $"Interior selection space '{view.SpaceName}' on deck {view.Deck} is missing.");
 
         session.ViewMode = CalypsoViewMode.Interior;
+        // Keep perspective stills physically honest.  The drawing comparison
+        // is exported as a separate orthographic plan below; using a cutaway
+        // in the room still leaked distant structural objects into the cabin
+        // and made a correct pressure boundary look like a different layout.
         session.WireMeshMode = CalypsoWireMeshMode.None;
         session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
         session.ShowWalkthroughHud = true;
@@ -210,6 +230,152 @@ internal static class HeadlessInteriorSelectionExporter
         var size = max - min;
         var direction = Vector3.Normalize(view.Direction);
         var center = (min + max) * 0.5f;
+
+        // Deck -1 has deliberately different room types: a low propellant
+        // service volume, a broad transverse junction, a stair, and a tall
+        // utility bay.  Use inspection poses that reveal their fit-out and
+        // preserve the clear route, rather than applying one generic corridor
+        // camera to all of them.
+        if (view.Deck == -1)
+        {
+            var floorY = min.Y;
+            var roomName = view.SpaceName;
+            if (string.Equals(roomName, "FUEL", StringComparison.OrdinalIgnoreCase))
+            {
+                var sign = direction.Z >= 0f ? 1f : -1f;
+                // Stay in the narrow clear slot between the paired main
+                // tanks.  The fore pose clears the RCS tank; the aft pose
+                // clears both tank end caps and looks back toward the
+                // isolation/service end of the bay.
+                renderer.SetInteriorPose(
+                    new Vector3(center.X, floorY + 0.42f,
+                        sign > 0f ? min.Z + 4.65f : max.Z - 0.72f),
+                    new Vector3(center.X, floorY + 0.50f,
+                        sign > 0f ? max.Z - 2.10f : min.Z + 5.00f));
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+
+            if (string.Equals(roomName, "UTILITY_M1", StringComparison.OrdinalIgnoreCase))
+            {
+                var sign = direction.Z >= 0f ? 1f : -1f;
+                // The centered route is intentionally well clear of the aft
+                // manifold and the nearest fore/aft rack, while still making
+                // both port and starboard banks readable in perspective.
+                renderer.SetInteriorPose(
+                    new Vector3(center.X, floorY + 1.55f,
+                        sign > 0f ? min.Z + 3.20f : max.Z - 3.20f),
+                    new Vector3(center.X, floorY + 1.62f,
+                        sign > 0f ? max.Z - 3.10f : min.Z + 3.10f));
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+
+            if (string.Equals(roomName, "CROSSING", StringComparison.OrdinalIgnoreCase))
+            {
+                renderer.SetInteriorPose(
+                    new Vector3(min.X + 1.0f, floorY + 1.55f, center.Z),
+                    new Vector3(max.X - 1.0f, floorY + 1.55f, center.Z));
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+
+            if (string.Equals(roomName, "ACCESS", StringComparison.OrdinalIgnoreCase))
+            {
+                renderer.SetInteriorPose(
+                    new Vector3(center.X, floorY + 1.45f, min.Z + 0.75f),
+                    new Vector3(center.X, floorY + 1.45f, max.Z - 0.75f));
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+
+            if (string.Equals(roomName, "STAIRS_P", StringComparison.OrdinalIgnoreCase))
+            {
+                // Match the live viewer: enter from the DK-1 landing and aim
+                // uphill toward DK0 so the tread surfaces, risers, landing,
+                // and handrails are visible instead of their undersides.
+                if (MathF.Abs(direction.X) > 0.5f)
+                {
+                    renderer.SetInteriorPose(
+                        new Vector3(max.X - 0.48f, floorY + 1.48f, center.Z + 0.35f),
+                        new Vector3(min.X + 0.62f, floorY + 1.70f, center.Z + 0.35f));
+                    session.StatusText = $"interior-selection:{view.FileStem}";
+                    return;
+                }
+                var stairX = min.X + 0.66f;
+                renderer.SetInteriorPose(
+                    new Vector3(stairX, floorY + 1.18f, max.Z - 0.78f),
+                    new Vector3(stairX, floorY + 2.35f, min.Z + 1.15f));
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+
+            if (string.Equals(roomName, "ELEV_S", StringComparison.OrdinalIgnoreCase))
+            {
+                // The landing door is on the aft end of the shaft. Look from
+                // the fore side toward it so the sill, split leaves, jambs,
+                // and call panel are visible in the still.
+                renderer.SetInteriorPose(
+                    new Vector3(center.X, floorY + 1.35f, max.Z - 0.85f),
+                    new Vector3(center.X, floorY + 1.35f, min.Z + 0.85f));
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+        }
+
+        if (view.Deck == 0
+            && string.Equals(view.SpaceName, "ELEV_S", StringComparison.OrdinalIgnoreCase))
+        {
+            // D0 is the review position for the actual car shell. Approach
+            // from the fore side so the cab front, split car doors, guides,
+            // ceiling, and aft landing are all legible.
+            var floorY = min.Y;
+            renderer.SetInteriorPose(
+                new Vector3(center.X, floorY + 1.25f, max.Z - 0.90f),
+                new Vector3(center.X, floorY + 1.25f, min.Z + 0.90f));
+            session.StatusText = $"interior-selection:{view.FileStem}";
+            return;
+        }
+
+        if (view.SpaceName.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase))
+        {
+            // Review from the actual access interface, not straight down the
+            // tunnel at the next closed pressure leaf.  A is approached from
+            // D1 on the inboard side; B is approached from D2 at its fore
+            // end.  The review pose leaves the far D2/D3 barrier visible.
+            var port = view.SpaceName.EndsWith("_port", StringComparison.OrdinalIgnoreCase);
+            var stageA = view.SpaceName.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase);
+            Vector3 airlockEye;
+            Vector3 look;
+            if (stageA)
+            {
+                var inboardX = port ? max.X : min.X;
+                airlockEye = new Vector3(
+                    inboardX + (port ? 1.75f : -1.75f),
+                    min.Y + 1.48f,
+                    min.Z + size.Z * 0.58f);
+                look = new Vector3(
+                    center.X,
+                    min.Y + 1.35f,
+                    min.Z + MathF.Min(0.95f, size.Z * 0.24f));
+            }
+            else
+            {
+                var outboardOffset = port ? -0.24f : 0.24f;
+                airlockEye = new Vector3(
+                    center.X + (port ? 0.12f : -0.12f),
+                    min.Y + 1.48f,
+                    max.Z + 1.75f);
+                look = new Vector3(
+                    center.X + outboardOffset,
+                    min.Y + 1.35f,
+                    min.Z + MathF.Min(0.90f, size.Z * 0.25f));
+            }
+            renderer.SetAirlockReviewPose(airlockEye, look);
+            session.StatusText = $"interior-selection:{view.FileStem}";
+            return;
+        }
+
         var eyeY = min.Y + Math.Clamp(space.Height * 0.55f, 0.65f, 1.95f);
         var eye = new Vector3(center.X, eyeY, center.Z);
         var span = MathF.Abs(direction.X) > MathF.Abs(direction.Z) ? size.X : size.Z;
@@ -224,7 +390,7 @@ internal static class HeadlessInteriorSelectionExporter
             // 7.2 m clear length; keep the eye a little deeper in the cell so
             // the berth, worktop, and locker read together instead of letting the
             // entry bulkhead dominate the still.
-            ? MathF.Min(1.35f, MathF.Max(0.9f, span * 0.19f))
+            ? MathF.Min(0.95f, MathF.Max(0.80f, span * 0.13f))
             : MathF.Min(
                 MathF.Max(0.45f, span * (isBroadCommonRoom ? 0.30f : 0.20f)),
                 MathF.Max(0.45f, span * 0.42f));
@@ -241,7 +407,27 @@ internal static class HeadlessInteriorSelectionExporter
         }
         else
         {
-            eye -= direction * eyeOffset;
+            if (isCabin)
+            {
+                // Cabin drawings place the sole access hatch on the fore/bow
+                // boundary. Put the forward review eye in the crossing, on
+                // the hatch centreline, and look through the real opening at
+                // the complete clear cell.  The earlier eye-inside pose made
+                // the 1.92 m athwartship walls dominate the perspective and
+                // made a correctly sized cabin look like a bulkhead.  The
+                // reverse shot remains an in-room aft inspection.
+                eye.Z = direction.Z > 0f
+                    ? max.Z + 0.80f
+                    : min.Z + eyeOffset;
+                // Stay on the hatch/cabin centreline.  The drawing's 1.92 m
+                // clear span is tight enough that a lateral bias makes the
+                // near side bulkhead dominate the perspective.
+                eye.X = center.X;
+            }
+            else
+            {
+                eye -= direction * eyeOffset;
+            }
             // Keep ordinary room shots aimed into the useful interior volume,
             // not through it into the far bulkhead. Long passageways and the
             // two technical volumes can use a longer sight line.
@@ -252,8 +438,13 @@ internal static class HeadlessInteriorSelectionExporter
                     : isBroadCommonRoom
                         ? MathF.Min(2.6f, MathF.Max(1.35f, span * 0.30f))
                         : MathF.Min(1.2f, MathF.Max(0.65f, span * 0.16f));
-            var look = center + direction * lookDistance;
-            look.Y = eye.Y;
+            var look = isCabin
+                // A drawing-faithful cabin view is centred on the room rather
+                // than aimed at the floor-side aft furniture.  This exposes
+                // the full 7.2 m F–A run and keeps the fore hatch in the shot.
+                ? center
+                : center + direction * lookDistance;
+            look.Y = isCabin ? min.Y + 1.35f : eye.Y;
             renderer.SetInteriorPose(eye, look);
         }
 
@@ -281,6 +472,7 @@ internal static class HeadlessInteriorSelectionExporter
     {
         session.ViewMode = CalypsoViewMode.Plan;
         session.WireMeshMode = CalypsoWireMeshMode.None;
+        session.PlanFocusSpaceId = null;
         session.VisualLayers = CalypsoVisualLayers.Dk001Plan;
         // Plan outputs are dedicated measured reference sheets.  The HUD is
         // limited to the small deck caption; the complete compartment map is
@@ -289,6 +481,25 @@ internal static class HeadlessInteriorSelectionExporter
         session.SelectedSpaceId = null;
         session.DeckFilter = deck;
         session.StatusText = $"deck-plan:{DeckLabel(deck)}";
+    }
+
+    private static void PrepareCabinPlan(CalypsoSession session, int deck, string spaceName)
+    {
+        var space = session.Spaces.FirstOrDefault(candidate =>
+            candidate.Deck == deck
+            && string.Equals(candidate.Name, spaceName, StringComparison.OrdinalIgnoreCase));
+        if (space is null)
+            throw new InvalidOperationException($"Cabin drawing review space '{spaceName}' on deck {deck} is missing.");
+
+        session.ViewMode = CalypsoViewMode.Plan;
+        session.WireMeshMode = CalypsoWireMeshMode.None;
+        session.VisualLayers = CalypsoVisualLayers.Dk001Plan;
+        session.ShowWalkthroughHud = true;
+        session.SelectedHookId = null;
+        session.SelectedSpaceId = space.Id;
+        session.PlanFocusSpaceId = space.Id;
+        session.DeckFilter = deck;
+        session.StatusText = $"cabin-drawing-review:{spaceName}:CAL-INT-DK{(deck == 0 ? "0" : "P1")}-001";
     }
 
     private static string DeckLabel(int deck) => deck switch

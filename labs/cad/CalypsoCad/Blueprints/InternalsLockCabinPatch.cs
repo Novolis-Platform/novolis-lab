@@ -7,6 +7,8 @@ namespace CalypsoCad.Blueprints;
 /// <summary>
 /// Type C0n survival cells abreast (port→stbd) on DK0 (CREW_n) and DK+1 (PAX_n).
 /// Module pitch athwart = 2.0 m including walls → clear 1.92 m. Clear F–A = 7.2 m.
+/// Cabin clear height is a separate datum from the general deck-room height: 2.10 m
+/// above the finished deck, with a 1.90 m cabin hatch clear height.
 /// Leftover of the former 12 m crew band extends INFIRMARY / GALLEY (DK0) and STORE_P1 (DK+1).
 /// Mid stack ±5 m = exactly 5 × 2.0 m so spine corridors keep their clear width.
 /// </summary>
@@ -32,11 +34,12 @@ internal static class InternalsLockCabinPatch
     public const double ZCrewFore = 23.0;
     public const double ZMedAft = 41.0;
     public const double DoorPass = 1.0;
-    public const double DoorHPass = 2.1;
+    public const double CabinDoorClearH = 1.9;
     /// <summary>Must match lock decks.d0 (finished floor = DK0 plate top; room centred on OAH/2).</summary>
     public const double Dk0 = 4.4;
     public const double Dk1 = 8.0;
-    public const double RoomH = 3.2;
+    /// <summary>Finished-deck to cabin ceiling; intentionally independent of decks.roomH.</summary>
+    public const double CabinClearH = 2.1;
 
     public static double CabinClearZ0 => ZCrewFore + WallT / 2;
     public static double CabinClearZ1 => CabinClearZ0 + ClearD;
@@ -91,6 +94,8 @@ internal static class InternalsLockCabinPatch
             st["CABIN_MODULE_W"] = ModuleW;
             st["CABIN_CLEAR_W"] = ClearW;
             st["CABIN_CLEAR_D"] = ClearD;
+            st["CABIN_CLEAR_H"] = CabinClearH;
+            st["CABIN_DOOR_CLEAR_H"] = CabinDoorClearH;
             st["CABIN_WALL_T"] = Math.Round(WallT, 4);
         }
 
@@ -121,12 +126,12 @@ internal static class InternalsLockCabinPatch
         var list = new List<JsonObject>();
         foreach (var (n, y0, y1, z0, z1) in Slots())
         {
-            list.Add(Room($"CREW_{n}", 0, z0, z1, y0, y1, Dk0, Dk0 + RoomH,
+            list.Add(Room($"CREW_{n}", 0, z0, z1, y0, y1, Dk0, Dk0 + CabinClearH,
                 FormattableString.Invariant(
-                    $"C0n crew cell {n}/{CabinCount}: clear {ClearW}×{ClearD} m; module {ModuleW} m with walls; entrance fore")));
-            list.Add(Room($"PAX_{n}", 1, z0, z1, y0, y1, Dk1, Dk1 + RoomH,
+                    $"C0n crew cell {n}/{CabinCount}: clear {ClearW}×{ClearD}×{CabinClearH} m; module {ModuleW} m with walls; entrance fore")));
+            list.Add(Room($"PAX_{n}", 1, z0, z1, y0, y1, Dk1, Dk1 + CabinClearH,
                 FormattableString.Invariant(
-                    $"C0n pax cell {n}/{CabinCount} — same footprint as CREW_{n}; denser bunks")));
+                    $"C0n pax cell {n}/{CabinCount} — same footprint and {CabinClearH} m clear height as CREW_{n}; denser bunks")));
         }
 
         return list;
@@ -195,9 +200,9 @@ internal static class InternalsLockCabinPatch
         foreach (var (n, y0, y1, z0, _) in Slots())
         {
             var yMid = (y0 + y1) * 0.5;
-            list.Add(Hatch($"CREW{n}-F", 0, yMid, z0, Dk0 + DoorHPass / 2,
+            list.Add(Hatch($"CREW{n}-F", 0, yMid, z0, Dk0 + CabinDoorClearH / 2,
                 "-Zfore", "CROSSING", $"CREW_{n}", "fore"));
-            list.Add(Hatch($"PAX{n}-F", 1, yMid, z0, Dk1 + DoorHPass / 2,
+            list.Add(Hatch($"PAX{n}-F", 1, yMid, z0, Dk1 + CabinDoorClearH / 2,
                 "-Zfore", "CROSSING", $"PAX_{n}", "fore"));
         }
 
@@ -216,6 +221,11 @@ internal static class InternalsLockCabinPatch
         ["up0"] = up0,
         ["up1"] = up1,
         ["note"] = note,
+        // Keep both the generic deck-plan association and the sheet that
+        // owns this particular cabin row.  Downstream review tools can now
+        // distinguish a DK0 C1-C5 footprint from a DK+1 P1-P5 footprint
+        // without guessing from the entity name.
+        ["drawingDetail"] = deck == 0 ? "CAL-INT-DK0-001" : "CAL-INT-DKP1-001",
         ["planRing"] = PlanRing(y0, y1, z0, z1),
     };
 
@@ -225,7 +235,7 @@ internal static class InternalsLockCabinPatch
         ["id"] = id,
         ["deck"] = deck,
         ["clearW"] = DoorPass,
-        ["clearH"] = DoorHPass,
+        ["clearH"] = CabinDoorClearH,
         ["y"] = Math.Round(y, 4),
         ["z"] = Math.Round(z, 4),
         ["up"] = up,

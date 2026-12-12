@@ -15,6 +15,12 @@ internal sealed class StructuralTopology
     public required IReadOnlyList<float> DeckUps { get; init; }
     public required IReadOnlyList<(string Id, float ZStem, bool BowAligned)> FrameStations { get; init; }
     public required IReadOnlyList<(float Z0, float Z1, float FloorTop)> OpenAtriumSpans { get; init; }
+    /// <summary>
+    /// Full deck openings for vertical circulation cores. Unlike an ENG/HOLD
+    /// open cell, each core keeps its DK−1 bearing floor; upper deck plates and
+    /// their beam bands are omitted inside these bounds.
+    /// </summary>
+    public required IReadOnlyList<(float Z0, float Z1, float FloorTop)> VerticalWellSpans { get; init; }
     public required float HoldFore { get; init; }
     public required float HoldAft { get; init; }
     public required float HoldDoorBand { get; init; }

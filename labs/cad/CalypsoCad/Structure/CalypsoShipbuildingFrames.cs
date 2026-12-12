@@ -387,7 +387,8 @@ internal static class CalypsoShipbuildingFrames
         IReadOnlyList<(float Y0, float Y1)> athwartGaps,
         float tPlate = 0.1f,
         IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans = null,
-        IReadOnlyList<FrameWebPlateBuilder.WebPlatePortal>? hatchPortals = null)
+        IReadOnlyList<FrameWebPlateBuilder.WebPlatePortal>? hatchPortals = null,
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null)
     {
         // Passage clears live in the web/BH plate, but a real vertical hatch portal also
         // owns the deck-beam band at that frame.  Keep the beam continuous outside the
@@ -395,7 +396,7 @@ internal static class CalypsoShipbuildingFrames
         _ = athwartGaps;
         foreach (var deckUp in deckUps)
         {
-            if (IsOpenAtriumDeck(zStem, deckUp, openAtriumSpans))
+            if (IsOpenAtriumDeck(zStem, deckUp, openAtriumSpans, fullOpenSpans))
                 continue;
 
             var deckInset = DefaultSkinInset + 0.28f;
@@ -478,7 +479,8 @@ internal static class CalypsoShipbuildingFrames
         IReadOnlyList<(string Id, float ZStem, bool BowAligned)>? frameStations = null,
         IReadOnlyList<(string Id, float ZStem)>? bulkheadStations = null,
         float corrInner = 5f,
-        float corrOuter = 7f)
+        float corrOuter = 7f,
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null)
     {
         if (zEnd <= zStart + 0.5f || decks.Count == 0 || tPlate < 0.02f)
             return;
@@ -486,7 +488,8 @@ internal static class CalypsoShipbuildingFrames
         var frameZs = frameStations is { Count: >= 2 }
             ? frameStations.Select(f => f.ZStem).OrderBy(z => z).ToList()
             : BuildUniformBayEdges(zStart, zEnd, frameBay);
-        var stations = HullDeckGeometry.BuildDeckCutStations(frameZs, openAtriumSpans, zStart, zEnd);
+        var stations = HullDeckGeometry.BuildDeckCutStations(
+            frameZs, openAtriumSpans, zStart, zEnd, fullOpenSpans);
 
         var panelIndex = 0;
         for (var i = 0; i < stations.Count - 1; i++)
@@ -504,7 +507,8 @@ internal static class CalypsoShipbuildingFrames
             {
                 var tag = deckNum < 0 ? "m1" : deckNum.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 var deckAsm = $"deck-dk{tag}";
-                var mode = HullDeckGeometry.ClassifySpan(z0, z1, plateTop, openAtriumSpans);
+                var mode = HullDeckGeometry.ClassifySpan(
+                    z0, z1, plateTop, openAtriumSpans, fullOpenSpans);
                 if (mode == HullDeckGeometry.DeckSpanMode.Skip)
                     continue;
 
@@ -959,8 +963,16 @@ internal static class CalypsoShipbuildingFrames
     internal static bool IsOpenAtriumDeck(
         float zStem,
         float plateTop,
-        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans)
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? openAtriumSpans,
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null)
     {
+        foreach (var (z0, z1, floorTop) in fullOpenSpans ?? [])
+        {
+            if (zStem > z0 + 0.05f && zStem < z1 - 0.05f
+                && plateTop > floorTop + 0.15f)
+                return true;
+        }
+
         if (openAtriumSpans is null || openAtriumSpans.Count == 0)
             return false;
         foreach (var (z0, z1, floorTop) in openAtriumSpans)

@@ -26,6 +26,11 @@ internal sealed class CalypsoSession
     public CalypsoViewMode ViewMode { get; set; } = CalypsoViewMode.Orbit;
     public int? DeckFilter { get; set; } // null = all
     public Guid? SelectedSpaceId { get; set; }
+    /// <summary>
+    /// Optional measured-plan focus.  This is presentation state only: it
+    /// changes the plan camera window, never the physical deck scope.
+    /// </summary>
+    public Guid? PlanFocusSpaceId { get; set; }
     public Guid? SelectedHookId { get; set; }
     public CalypsoWireMeshMode WireMeshMode { get; set; } = CalypsoWireMeshMode.CutawayPartial;
     /// <summary>Emit the deck-plan/heading HUD while a walkthrough is being captured.</summary>

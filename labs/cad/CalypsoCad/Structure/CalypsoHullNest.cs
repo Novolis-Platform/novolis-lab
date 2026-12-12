@@ -16,9 +16,12 @@ internal static class CalypsoHullNest
 
             var floor = space.Points[0].Length > 1 ? space.Points[0][1] : 0f;
             var ceil = floor + MathF.Max(0.5f, space.Height);
+            var vaulted = space.Properties is not null
+                          && space.Properties.TryGetValue("vaulted", out var vaultedEl)
+                          && vaultedEl.ValueKind == System.Text.Json.JsonValueKind.True;
             var moved = false;
-            var ring = space.Points.Select(p => ClipVertex(p, loa, floor, ceil, ref moved)).ToList();
-            ring = DensifyAndClip(ring, loa, floor, ceil, ref moved);
+            var ring = space.Points.Select(p => ClipVertex(p, loa, floor, ceil, vaulted, ref moved)).ToList();
+            ring = DensifyAndClip(ring, loa, floor, ceil, vaulted, ref moved);
             if (ring.Count >= 3)
                 space.Points = ring;
             if (moved)
@@ -30,13 +33,16 @@ internal static class CalypsoHullNest
         }
     }
 
-    private static float[] ClipVertex(float[] p, float loa, float floor, float ceil, ref bool moved)
+    private static float[] ClipVertex(float[] p, float loa, float floor, float nominalCeil, bool vaulted, ref bool moved)
     {
         if (p.Length < 3)
             return p;
         var y = p[0];
         var up = p[1];
         var zStem = loa * 0.5f - p[2];
+        var ceil = vaulted
+            ? MathF.Min(nominalCeil, CalypsoLockGenerator.MaxUpInsidePublic(zStem, y, Inset))
+            : nominalCeil;
         var (cy, cUp, cStem) = NestPoint(y, up, zStem, floor, ceil);
         if (MathF.Abs(cy - y) > 1e-3f || MathF.Abs(cUp - up) > 1e-3f || MathF.Abs(cStem - zStem) > 1e-3f)
             moved = true;
@@ -44,7 +50,7 @@ internal static class CalypsoHullNest
         return [w.X, cUp, w.Z];
     }
 
-    private static List<float[]> DensifyAndClip(List<float[]> ring, float loa, float floor, float ceil, ref bool moved)
+    private static List<float[]> DensifyAndClip(List<float[]> ring, float loa, float floor, float nominalCeil, bool vaulted, ref bool moved)
     {
         const int passes = 2;
         for (var pass = 0; pass < passes; pass++)
@@ -64,10 +70,13 @@ internal static class CalypsoHullNest
                     (a[2] + b[2]) * 0.5f,
                 };
                 var zStem = loa * 0.5f - mid[2];
+                var midCeil = vaulted
+                    ? MathF.Min(nominalCeil, CalypsoLockGenerator.MaxUpInsidePublic(zStem, mid[0], Inset))
+                    : nominalCeil;
                 if (!CalypsoLockGenerator.InsideHullPublic(mid[0], floor, zStem, Inset)
-                    || !CalypsoLockGenerator.InsideHullPublic(mid[0], ceil, zStem, Inset))
+                    || !CalypsoLockGenerator.InsideHullPublic(mid[0], midCeil, zStem, Inset))
                 {
-                    var clipped = ClipVertex(mid, loa, floor, ceil, ref moved);
+                    var clipped = ClipVertex(mid, loa, floor, nominalCeil, vaulted, ref moved);
                     next.Add(clipped);
                 }
             }

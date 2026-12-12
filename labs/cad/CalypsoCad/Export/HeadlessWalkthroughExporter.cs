@@ -53,6 +53,12 @@ internal static class HeadlessWalkthroughExporter
         byId.TryGetValue(closing.SpaceId, out var closingSpace);
         session.ViewMode = CalypsoViewMode.Interior;
         session.WireMeshMode = CalypsoWireMeshMode.None;
+        // Headless sessions start in the structural review layer. That layer
+        // intentionally hides spaces, partitions, and openings; leaving it in
+        // place makes a valid walk pose render as an empty/black frame. The
+        // closing still is a shirtsleeves view, so select the interior layer
+        // explicitly rather than relying on the Explorer's last preset.
+        session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
         session.ShowWalkthroughHud = true;
         session.SelectedHookId = null;
         session.CutPlaneOffset = 0f;
@@ -85,6 +91,7 @@ internal static class HeadlessWalkthroughExporter
         var previousView = session.ViewMode;
         var previousWire = session.WireMeshMode;
         var previousDeck = session.DeckFilter;
+        var previousLayers = session.VisualLayers;
         var previousWalkthroughHud = session.ShowWalkthroughHud;
         session.ShowWalkthroughHud = true;
 
@@ -101,6 +108,7 @@ internal static class HeadlessWalkthroughExporter
             {
                 session.ViewMode = CalypsoViewMode.Orbit;
                 session.WireMeshMode = CalypsoWireMeshMode.None;
+                session.VisualLayers = CalypsoVisualLayers.FunctionalArrangement;
                 session.DeckFilter = null;
                 session.CutPlaneLongitudinal = true;
                 renderer.SetOrbitPose(new Vector3(0f, 3.8f, 0f), dist, yaw, pitch);
@@ -120,6 +128,7 @@ internal static class HeadlessWalkthroughExporter
             {
                 session.ViewMode = CalypsoViewMode.Orbit;
                 session.WireMeshMode = CalypsoWireMeshMode.None;
+                session.VisualLayers = CalypsoVisualLayers.FunctionalArrangement;
                 renderer.SetOrbitPose(new Vector3(0f, 2.8f, -20f), dist, yaw, pitch);
                 session.StatusText = $"walkthrough:ramp:{idx + 1}/{detailFrames}";
             });
@@ -136,6 +145,7 @@ internal static class HeadlessWalkthroughExporter
             {
                 session.ViewMode = CalypsoViewMode.Orbit;
                 session.WireMeshMode = CalypsoWireMeshMode.CutawayPartial;
+                session.VisualLayers = CalypsoVisualLayers.FunctionalArrangement;
                 session.CutPlaneLongitudinal = true;
                 session.CutPlaneUserDriven = true;
                 session.CutPlaneOffset = offset;
@@ -161,6 +171,7 @@ internal static class HeadlessWalkthroughExporter
                 {
                     session.WireMeshMode = CalypsoWireMeshMode.None;
                     session.ViewMode = CalypsoViewMode.Interior;
+                    session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
                     session.SelectedHookId = null;
                     session.CutPlaneOffset = 0f;
                     session.CutPlaneUserDriven = false;
@@ -189,6 +200,7 @@ internal static class HeadlessWalkthroughExporter
                     {
                         session.WireMeshMode = CalypsoWireMeshMode.None;
                         session.ViewMode = CalypsoViewMode.Interior;
+                        session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
                         session.SelectedHookId = null;
                         session.CutPlaneOffset = 0f;
                         session.CutPlaneUserDriven = false;
@@ -216,6 +228,7 @@ internal static class HeadlessWalkthroughExporter
                 // Hold the last validated deck-0 route pose. Do not teleport into a
                 // cargo-bay preset for the closing frames: that view is an inspection
                 // pose, not a shirtsleeves continuation of the walk.
+                session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
                 renderer.SetInteriorWalkPose(
                     closingWaypoint.Eye,
                     closingWaypoint.Look,
@@ -278,6 +291,7 @@ internal static class HeadlessWalkthroughExporter
             session.ViewMode = previousView;
             session.WireMeshMode = previousWire;
             session.DeckFilter = previousDeck;
+            session.VisualLayers = previousLayers;
             session.ShowWalkthroughHud = previousWalkthroughHud;
             session.CutPlaneOffset = 0f;
             session.CutPlaneUserDriven = false;

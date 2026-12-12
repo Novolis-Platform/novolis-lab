@@ -2845,7 +2845,7 @@
           "sourceDeck": 0,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": -4.96,
           "xMaxM": -3.04,
           "zMinM": 4.26,
@@ -2930,7 +2930,7 @@
           "sourceDeck": 0,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": -2.96,
           "xMaxM": -1.04,
           "zMinM": 4.26,
@@ -3015,7 +3015,7 @@
           "sourceDeck": 0,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": -0.96,
           "xMaxM": 0.96,
           "zMinM": 4.26,
@@ -3100,7 +3100,7 @@
           "sourceDeck": 0,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": 1.04,
           "xMaxM": 2.96,
           "zMinM": 4.26,
@@ -3185,7 +3185,7 @@
           "sourceDeck": 0,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": 3.04,
           "xMaxM": 4.96,
           "zMinM": 4.26,
@@ -4043,58 +4043,146 @@
           "projectedOnPlan": false,
           "fullHeight": false,
           "heightM": 2.4,
-          "xMinM": -4,
-          "xMaxM": 4,
+          "xMinM": -3.872,
+          "xMaxM": 3.872,
           "zMinM": 21.575,
-          "zMaxM": 24.989,
+          "zMaxM": 32.5,
           "footprint": [
             {
-              "xM": 4,
+              "xM": 3.722,
+              "zM": 32.5
+            },
+            {
+              "xM": 3.872,
+              "zM": 31.817
+            },
+            {
+              "xM": 3.872,
+              "zM": 31.134
+            },
+            {
+              "xM": 3.872,
+              "zM": 30.452
+            },
+            {
+              "xM": 3.872,
+              "zM": 29.769
+            },
+            {
+              "xM": 3.872,
+              "zM": 29.086
+            },
+            {
+              "xM": 3.872,
+              "zM": 28.403
+            },
+            {
+              "xM": 3.872,
+              "zM": 27.72
+            },
+            {
+              "xM": 3.872,
+              "zM": 27.038
+            },
+            {
+              "xM": 3.872,
+              "zM": 26.355
+            },
+            {
+              "xM": 3.872,
+              "zM": 25.672
+            },
+            {
+              "xM": 3.872,
               "zM": 24.989
             },
             {
-              "xM": 4,
+              "xM": 3.872,
               "zM": 24.306
             },
             {
-              "xM": 4,
+              "xM": 3.872,
               "zM": 23.623
             },
             {
-              "xM": 4,
+              "xM": 3.872,
               "zM": 22.941
             },
             {
-              "xM": 4,
+              "xM": 3.872,
               "zM": 22.258
             },
             {
-              "xM": 4,
+              "xM": 3.872,
               "zM": 21.575
             },
             {
-              "xM": -4,
+              "xM": -3.872,
               "zM": 21.575
             },
             {
-              "xM": -4,
+              "xM": -3.872,
               "zM": 22.258
             },
             {
-              "xM": -4,
+              "xM": -3.872,
               "zM": 22.941
             },
             {
-              "xM": -4,
+              "xM": -3.872,
               "zM": 23.623
             },
             {
-              "xM": -4,
+              "xM": -3.872,
               "zM": 24.306
             },
             {
-              "xM": -4,
+              "xM": -3.872,
               "zM": 24.989
+            },
+            {
+              "xM": -3.872,
+              "zM": 25.672
+            },
+            {
+              "xM": -3.872,
+              "zM": 26.355
+            },
+            {
+              "xM": -3.872,
+              "zM": 27.038
+            },
+            {
+              "xM": -3.872,
+              "zM": 27.72
+            },
+            {
+              "xM": -3.872,
+              "zM": 28.403
+            },
+            {
+              "xM": -3.872,
+              "zM": 29.086
+            },
+            {
+              "xM": -3.872,
+              "zM": 29.769
+            },
+            {
+              "xM": -3.872,
+              "zM": 30.452
+            },
+            {
+              "xM": -3.872,
+              "zM": 31.134
+            },
+            {
+              "xM": -3.872,
+              "zM": 31.817
+            },
+            {
+              "xM": -3.722,
+              "zM": 32.5
             }
           ]
         },
@@ -4699,7 +4787,7 @@
           "sourceDeck": 1,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": -4.96,
           "xMaxM": -3.04,
           "zMinM": 4.26,
@@ -4784,7 +4872,7 @@
           "sourceDeck": 1,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": -2.96,
           "xMaxM": -1.04,
           "zMinM": 4.26,
@@ -4869,7 +4957,7 @@
           "sourceDeck": 1,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": -0.96,
           "xMaxM": 0.96,
           "zMinM": 4.26,
@@ -4954,7 +5042,7 @@
           "sourceDeck": 1,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": 1.04,
           "xMaxM": 2.96,
           "zMinM": 4.26,
@@ -5039,7 +5127,7 @@
           "sourceDeck": 1,
           "projectedOnPlan": false,
           "fullHeight": false,
-          "heightM": 3.2,
+          "heightM": 2.1,
           "xMinM": 3.04,
           "xMaxM": 4.96,
           "zMinM": 4.26,

@@ -21,7 +21,7 @@
     "d1": 8,
     "roomH": 3.2,
     "tPlate": 0.1,
-    "note": "m1/d0/d1 are finished-floor elevations = TOP of sandwich deckplates. tPlate=0.1 m (100 mm: ~10 mm steel faces over hollow core). DK0 compartment clear is centered on OAH/2 with the DK0 plate beneath the floor. HOLD volume bottom = top of DK\u22121 plate."
+    "note": "m1/d0/d1 are finished-floor elevations = TOP of sandwich deckplates. tPlate=0.1 m (100 mm: ~10 mm steel faces over hollow core). DK0 compartment clear is centered on OAH/2 with the DK0 plate beneath the floor. HOLD volume bottom = top of DK\u22121 plate. roomH=3.2 m remains the general passage/room envelope; C0n crew and passenger cabins use the dedicated 2.1 m clear-height datum below."
   },
   "structure": {
     "T_BH": 0.15,
@@ -40,6 +40,24 @@
     "L_CROSS": 4,
     "L_AIR_JOG": 2.5,
     "note": "ACCESS \u002B CROSSING \u002B CORR_P/S = one contiguous passageway; BH faces get hatches/cutouts. Airlocks DK0 outboard of CROSS, parallel CORR, three hatches to SPACE further stern.",
+    "verticalAccess": {
+      "stairs": {
+        "core": "STAIRS_P",
+        "arrangement": "two-flight switchback per deck rise with shared intermediate landing",
+        "clearWidth": 1.25,
+        "riserTarget": 0.19,
+        "treadTarget": 0.28,
+        "deckOpenings": [0, 1]
+      },
+      "elevator": {
+        "core": "ELEV_S",
+        "shaft": "full-height m1 through d1; m1 is the bearing floor",
+        "landingAccess": "CROSSING through aft-facing landing doors",
+        "doorClearWidth": 1.0,
+        "doorClearHeight": 2.1,
+        "deckLandings": [-1, 0, 1]
+      }
+    },
     "shirtsleeves": {
       "pressureKPa": 101.3,
       "routes": {
@@ -421,7 +439,16 @@
       "y1": 4,
       "up0": 8,
       "up1": 10.4,
-      "note": "over bridge; 2.4 m clear ceiling in the bow taper",
+      "note": "over bridge; passenger lounge follows the bow taper under the manufacturer hull crown",
+      "vault": {
+        "mode": "bow-taper-following",
+        "forwardZ": 2,
+        "aftZ": 12.925,
+        "nominalClearHeight": 2.4,
+        "forwardClearHeight": 1.2,
+        "profile": "manufacturer-hull-crown",
+        "note": "Lounge continues into the bow taper; ceiling and side headroom follow the non-rectangular pressure-hull crown."
+      },
       "planRing": [
         [
           3.722,
@@ -1463,8 +1490,8 @@
       "y0": -4.96,
       "y1": -3.04,
       "up0": 4.4,
-      "up1": 7.6,
-      "note": "C0n crew cell 1/5: clear 1.92\u00D77.2 m; module 2 m with walls; entrance fore",
+      "up1": 6.5,
+      "note": "C0n crew cell 1/5: clear 1.92\u00D77.2\u00D72.1 m; module 2 m with walls; entrance fore",
       "planRing": [
         [
           -3.04,
@@ -1548,8 +1575,8 @@
       "y0": -4.96,
       "y1": -3.04,
       "up0": 8,
-      "up1": 11.2,
-      "note": "C0n pax cell 1/5 \u2014 same footprint as CREW_1; denser bunks",
+      "up1": 10.1,
+      "note": "C0n pax cell 1/5 \u2014 same footprint and 2.1 m clear height as CREW_1; denser bunks",
       "planRing": [
         [
           -3.04,
@@ -1633,8 +1660,8 @@
       "y0": -2.96,
       "y1": -1.04,
       "up0": 4.4,
-      "up1": 7.6,
-      "note": "C0n crew cell 2/5: clear 1.92\u00D77.2 m; module 2 m with walls; entrance fore",
+      "up1": 6.5,
+      "note": "C0n crew cell 2/5: clear 1.92\u00D77.2\u00D72.1 m; module 2 m with walls; entrance fore",
       "planRing": [
         [
           -1.04,
@@ -1718,8 +1745,8 @@
       "y0": -2.96,
       "y1": -1.04,
       "up0": 8,
-      "up1": 11.2,
-      "note": "C0n pax cell 2/5 \u2014 same footprint as CREW_2; denser bunks",
+      "up1": 10.1,
+      "note": "C0n pax cell 2/5 \u2014 same footprint and 2.1 m clear height as CREW_2; denser bunks",
       "planRing": [
         [
           -1.04,
@@ -1803,8 +1830,8 @@
       "y0": -0.96,
       "y1": 0.96,
       "up0": 4.4,
-      "up1": 7.6,
-      "note": "C0n crew cell 3/5: clear 1.92\u00D77.2 m; module 2 m with walls; entrance fore",
+      "up1": 6.5,
+      "note": "C0n crew cell 3/5: clear 1.92\u00D77.2\u00D72.1 m; module 2 m with walls; entrance fore",
       "planRing": [
         [
           0.96,
@@ -1888,8 +1915,8 @@
       "y0": -0.96,
       "y1": 0.96,
       "up0": 8,
-      "up1": 11.2,
-      "note": "C0n pax cell 3/5 \u2014 same footprint as CREW_3; denser bunks",
+      "up1": 10.1,
+      "note": "C0n pax cell 3/5 \u2014 same footprint and 2.1 m clear height as CREW_3; denser bunks",
       "planRing": [
         [
           0.96,
@@ -1973,8 +2000,8 @@
       "y0": 1.04,
       "y1": 2.96,
       "up0": 4.4,
-      "up1": 7.6,
-      "note": "C0n crew cell 4/5: clear 1.92\u00D77.2 m; module 2 m with walls; entrance fore",
+      "up1": 6.5,
+      "note": "C0n crew cell 4/5: clear 1.92\u00D77.2\u00D72.1 m; module 2 m with walls; entrance fore",
       "planRing": [
         [
           2.96,
@@ -2058,8 +2085,8 @@
       "y0": 1.04,
       "y1": 2.96,
       "up0": 8,
-      "up1": 11.2,
-      "note": "C0n pax cell 4/5 \u2014 same footprint as CREW_4; denser bunks",
+      "up1": 10.1,
+      "note": "C0n pax cell 4/5 \u2014 same footprint and 2.1 m clear height as CREW_4; denser bunks",
       "planRing": [
         [
           2.96,
@@ -2143,8 +2170,8 @@
       "y0": 3.04,
       "y1": 4.96,
       "up0": 4.4,
-      "up1": 7.6,
-      "note": "C0n crew cell 5/5: clear 1.92\u00D77.2 m; module 2 m with walls; entrance fore",
+      "up1": 6.5,
+      "note": "C0n crew cell 5/5: clear 1.92\u00D77.2\u00D72.1 m; module 2 m with walls; entrance fore",
       "planRing": [
         [
           4.96,
@@ -2228,8 +2255,8 @@
       "y0": 3.04,
       "y1": 4.96,
       "up0": 8,
-      "up1": 11.2,
-      "note": "C0n pax cell 5/5 \u2014 same footprint as CREW_5; denser bunks",
+      "up1": 10.1,
+      "note": "C0n pax cell 5/5 \u2014 same footprint and 2.1 m clear height as CREW_5; denser bunks",
       "planRing": [
         [
           4.96,
@@ -3943,7 +3970,7 @@
       "id": "CREW1-F",
       "deck": 0,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": -4,
       "z": 23.04,
       "up": 6,
@@ -3956,7 +3983,7 @@
       "id": "PAX1-F",
       "deck": 1,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": -4,
       "z": 23.04,
       "up": 9.05,
@@ -3969,7 +3996,7 @@
       "id": "CREW2-F",
       "deck": 0,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": -2,
       "z": 23.04,
       "up": 6,
@@ -3982,7 +4009,7 @@
       "id": "PAX2-F",
       "deck": 1,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": -2,
       "z": 23.04,
       "up": 9.05,
@@ -3995,7 +4022,7 @@
       "id": "CREW3-F",
       "deck": 0,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": 0,
       "z": 23.04,
       "up": 6,
@@ -4008,7 +4035,7 @@
       "id": "PAX3-F",
       "deck": 1,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": 0,
       "z": 23.04,
       "up": 9.05,
@@ -4021,7 +4048,7 @@
       "id": "CREW4-F",
       "deck": 0,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": 2,
       "z": 23.04,
       "up": 6,
@@ -4034,7 +4061,7 @@
       "id": "PAX4-F",
       "deck": 1,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": 2,
       "z": 23.04,
       "up": 9.05,
@@ -4047,7 +4074,7 @@
       "id": "CREW5-F",
       "deck": 0,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": 4,
       "z": 23.04,
       "up": 6,
@@ -4060,7 +4087,7 @@
       "id": "PAX5-F",
       "deck": 1,
       "clearW": 1,
-      "clearH": 2.1,
+      "clearH": 1.9,
       "y": 4,
       "z": 23.04,
       "up": 9.05,
@@ -4557,6 +4584,57 @@
         "halfZ": 1.1
       }
     ],
+    "externalAccesses": [
+      {
+        "id": "CARGO-AFT",
+        "type": "cargo-door",
+        "sourceId": "ext-aft-cargo-door",
+        "from": "HOLD",
+        "to": "VACUUM",
+        "y": 0,
+        "up": 4.5,
+        "zFromStem": 69,
+        "clearW": 14,
+        "clearH": 8.5,
+        "normal": "aft",
+        "normalState": "closed",
+        "pressureClass": "cargo-pressure-boundary",
+        "leafThickness": 0.2
+      },
+      {
+        "id": "DOCK-FWD",
+        "type": "docking-hatch",
+        "sourceId": "forward-docking-collar",
+        "from": "BRIDGE",
+        "to": "DOCKING-PARTNER",
+        "y": 0,
+        "up": 6.2,
+        "zFromStem": 1.5,
+        "clearW": 2,
+        "clearH": 2,
+        "normal": "fore",
+        "normalState": "closed",
+        "pressureClass": "pressure-tight",
+        "leafThickness": 0.1
+      },
+      {
+        "id": "PROP-SERVICE-PORT",
+        "type": "service-hatch",
+        "sourceId": "propellant-service-port",
+        "from": "FUEL",
+        "to": "VACUUM",
+        "y": 9.5,
+        "up": 2.6,
+        "zFromStem": 7.5,
+        "clearW": 0.7,
+        "clearH": 0.7,
+        "normal": "stbd",
+        "normalState": "closed",
+        "pressureClass": "hazardous-fluid-isolated",
+        "leafThickness": 0.08
+      }
+    ],
+    "note": "Main engines are external modules mounted outside the pressure hull. FTL nacelles are an external-component reservation and are intentionally not included in this interior baseline.",
     "c40": {
       "fore": 55.808,
       "depth": 1,
@@ -4813,7 +4891,7 @@
         "habitable",
         "technical",
         "propellant-service",
-        "cargo-vacuum"
+        "cargo-pressurized"
       ],
       "fireZones": [
         "forward-hab",
@@ -4867,6 +4945,16 @@
         "pressureClass": "pressure-hull-penetration",
         "normalState": "open",
         "isolation": "starboard-loop-isolation-valves"
+      },
+      {
+        "id": "CARGO-AFT",
+        "type": "armored-cargo-door",
+        "from": "HOLD",
+        "to": "VACUUM",
+        "clearDiameterM": 14.0,
+        "pressureClass": "cargo-pressure-boundary",
+        "normalState": "closed",
+        "isolation": "double-perimeter-seal-and-remote-latch"
       }
     ],
     "penetrations": [
@@ -4935,8 +5023,7 @@
     "turnaroundDays": 4,
     "cargoHandling": {
       "holdArrangement": "fixed one-deep five-abreast three-high C40 stack",
-      "transferBoundary": "aft cargo door and internal hatch pair",
-      "gantry": "lock-defined aft hold gantry"
+      "transferBoundary": "aft cargo door and internal hatch pair"
     },
     "propellantHandling": {
       "transferBoundary": "external propellant service port feeds FUEL service zone",
@@ -4971,6 +5058,8 @@
     "CABIN_MODULE_W": 2,
     "CABIN_CLEAR_W": 1.92,
     "CABIN_CLEAR_D": 7.2,
+    "CABIN_CLEAR_H": 2.1,
+    "CABIN_DOOR_CLEAR_H": 1.9,
     "CABIN_WALL_T": 0.08
   },
   "frames": {
@@ -5076,26 +5165,44 @@
   },
   "livingFitout": {
     "crewCabin": {
-      "berths": 1,
-      "berthWidth": 0.78,
-      "berthLength": 2.05,
+      "cabinClearHeight": 2.1,
+      "berths": 2,
+      "berthWidth": 0.80,
+      "berthLength": 2.00,
       "berthDeckUp": 0.55,
-      "lockerWidth": 0.42,
-      "lockerDepth": 0.44,
-      "deskWidth": 0.60,
-      "deskDepth": 0.42,
-      "doorClear": 1.10
+      "lockerWidth": 0.50,
+      "lockerDepth": 1.60,
+      "lockerHeight": 3.00,
+      "deskWidth": 1.20,
+      "deskDepth": 0.60,
+      "doorClear": 1.10,
+      "wetUnit": true,
+      "wetUnitSize": 1.20,
+      "wetUnitSide": "port",
+      "emergencyUtilityBox": true,
+      "emergencyUtilityBoxWidth": 0.44,
+      "emergencyUtilityBoxDepth": 1.20,
+      "emergencyUtilityBoxHeight": 2.20,
+      "emergencyUtilityBoxGap": 0.06,
+      "clearPath": 0.70,
+      "bookLayoutReference": "References/ships/calypso/Assets/images/calypso-deckplans_revG_details_extended.svg"
     },
     "passengerCabin": {
+      "cabinClearHeight": 2.1,
       "berths": 1,
-      "berthWidth": 0.72,
-      "berthLength": 2.05,
+      "berthWidth": 0.80,
+      "berthLength": 2.00,
       "berthDeckUp": 0.55,
-      "lockerWidth": 0.42,
-      "lockerDepth": 0.44,
-      "deskWidth": 0.60,
-      "deskDepth": 0.42,
-      "doorClear": 1.10
+      "lockerWidth": 0.50,
+      "lockerDepth": 1.60,
+      "lockerHeight": 3.00,
+      "deskWidth": 1.20,
+      "deskDepth": 0.60,
+      "doorClear": 1.10,
+      "wetUnit": false,
+      "wetUnitSize": 1.20,
+      "clearPath": 0.70,
+      "bookLayoutReference": "References/ships/calypso/Assets/images/calypso-deckplans_revG_details_extended.svg"
     },
     "galley": {
       "counterDepth": 0.64,
@@ -5149,16 +5256,6 @@
       "sx": 0.7,
       "sy": 1.6,
       "sz": 0.7
-    },
-    {
-      "compartment": "HOLD",
-      "role": "gantry",
-      "dx": 0,
-      "dy": 6.0,
-      "dz": 0,
-      "sx": 8.0,
-      "sy": 0.2,
-      "sz": 0.25
     },
     {
       "compartment": "CORR_P",

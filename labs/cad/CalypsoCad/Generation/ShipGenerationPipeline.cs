@@ -123,7 +123,7 @@ internal static class ShipGenerationPipeline
             {
                 CalypsoShipbuildingFrames.AddTransverseDeckBeams(
                     entities, loa, z, frameName, topo.Web, halfDepthZ, topo.DeckUps, gaps, topo.TPlate,
-                    topo.OpenAtriumSpans, hatchPortals);
+                    topo.OpenAtriumSpans, hatchPortals, topo.VerticalWellSpans);
             }
 
             // Secondary interior supports from compartment layout (not solid webs).
