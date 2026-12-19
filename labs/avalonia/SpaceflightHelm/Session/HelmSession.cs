@@ -167,6 +167,12 @@ public sealed class HelmSession
             _chase = chase;
     }
 
+    public void SetSas(bool rotational, bool translational)
+    {
+        lock (_gate)
+            _driver.SetSas(rotational, translational);
+    }
+
     public void SetPanelTranslation(float fwd, float port, float up, bool verticalEnable, bool analogZ)
     {
         lock (_gate)
@@ -257,6 +263,24 @@ public sealed class HelmSession
         {
             lock (_gate)
                 return _driver.RotationGain;
+        }
+    }
+
+    public bool SasRotational
+    {
+        get
+        {
+            lock (_gate)
+                return _driver.SasRotational;
+        }
+    }
+
+    public bool SasTranslational
+    {
+        get
+        {
+            lock (_gate)
+                return _driver.SasTranslational;
         }
     }
 }

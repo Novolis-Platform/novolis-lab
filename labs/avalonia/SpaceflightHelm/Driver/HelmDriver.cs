@@ -18,6 +18,8 @@ public sealed class HelmDriver
     private Vector3 _agentRotation;
     private bool _agentVerticalEnable;
     private bool _agentActive;
+    private bool _sasRotational;
+    private bool _sasTranslational;
     private bool _paused;
     private bool _resumeArmed;
     private bool _focusLost;
@@ -29,6 +31,14 @@ public sealed class HelmDriver
     public double EngineGain => _engineGain;
     public double TranslationGain => _translationGain;
     public double RotationGain => _rotationGain;
+    public bool SasRotational => _sasRotational;
+    public bool SasTranslational => _sasTranslational;
+
+    public void SetSas(bool rotational, bool translational)
+    {
+        _sasRotational = rotational;
+        _sasTranslational = translational;
+    }
 
     public void SetKey(string key, bool down)
     {
@@ -143,6 +153,8 @@ public sealed class HelmDriver
         _engineGain = 1;
         _translationGain = 1;
         _rotationGain = 1;
+        _sasRotational = false;
+        _sasTranslational = false;
         _paused = false;
         _resumeArmed = false;
         _focusLost = false;
@@ -198,7 +210,9 @@ public sealed class HelmDriver
             _engineThrottle,
             _engineGain,
             _translationGain,
-            _rotationGain).Clamp();
+            _rotationGain,
+            _sasRotational,
+            _sasTranslational).Clamp();
     }
 
     private void ClearMomentary()

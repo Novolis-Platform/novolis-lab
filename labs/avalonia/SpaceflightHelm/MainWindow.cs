@@ -26,6 +26,9 @@ internal sealed class MainWindow : Window
     private readonly AxisSlider _rhcYaw = new();
     private readonly ThrottleSlider _throttle = new();
     private readonly ToggleButton _zEnable = new() { Content = "Z ENABLE" };
+    private readonly ToggleButton _sasRot = new() { Content = "SAS ROT" };
+    private readonly ToggleButton _sasTrans = new() { Content = "SAS TRANS" };
+    private bool _syncingSas;
     private readonly TextBlock _header = new();
     private readonly TextBlock _flight = new();
     private readonly TextBlock _demand = new();
@@ -65,6 +68,8 @@ internal sealed class MainWindow : Window
         _thcZ.Changed += _ => PushPanel();
         _rhcYaw.Changed += _ => PushPanel();
         _zEnable.IsCheckedChanged += (_, _) => PushPanel();
+        _sasRot.IsCheckedChanged += (_, _) => PushSas();
+        _sasTrans.IsCheckedChanged += (_, _) => PushSas();
         _throttle.Changed += value =>
         {
             _session.SetEngineThrottle(value);
@@ -121,6 +126,7 @@ internal sealed class MainWindow : Window
         {
             _session.Reset();
             ResetMomentaryUi();
+            RefreshSasToggles();
             _throttle.SetValue(0);
         };
 
@@ -129,7 +135,7 @@ internal sealed class MainWindow : Window
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Children = { camFwd, camChase, pause, resume, reset },
+            Children = { _sasRot, _sasTrans, camFwd, camChase, pause, resume, reset },
         };
         DockPanel.SetDock(buttons, Dock.Right);
         headerBar.Children.Add(buttons);
@@ -231,6 +237,21 @@ internal sealed class MainWindow : Window
         _session.SetPanelRotation(_rhcPad.X, -_rhcPad.Y, _rhcYaw.Value);
     }
 
+    private void PushSas()
+    {
+        if (_syncingSas)
+            return;
+        _session.SetSas(_sasRot.IsChecked == true, _sasTrans.IsChecked == true);
+    }
+
+    private void RefreshSasToggles()
+    {
+        _syncingSas = true;
+        _sasRot.IsChecked = _session.SasRotational;
+        _sasTrans.IsChecked = _session.SasTranslational;
+        _syncingSas = false;
+    }
+
     private void ResetMomentaryUi()
     {
         _thcPad.Reset();
@@ -255,6 +276,7 @@ internal sealed class MainWindow : Window
         _engGain.Refresh();
         _transGain.Refresh();
         _rotGain.Refresh();
+        RefreshSasToggles();
         RefreshReadouts(snap);
     }
 
@@ -263,7 +285,8 @@ internal sealed class MainWindow : Window
         var status = snap.Paused ? "PAUSED" : "RUNNING";
         var cam = _session.ChaseCamera ? "CHASE" : "FWD";
         var source = _session.AgentActive ? "AGENT" : "MANUAL";
-        _header.Text = $"HELM DART    {source}    CAM {cam}    {status}    TICK {snap.Tick}";
+        var sas = SasLabel(snap.LastInput);
+        _header.Text = $"HELM DART    {source}    {sas}    CAM {cam}    {status}    TICK {snap.Tick}";
         _flight.Text =
             $"BODY VELOCITY  m/s{Environment.NewLine}" +
             $"  FWD  {snap.BodyVelocity.X,7:0.00}{Environment.NewLine}" +
@@ -333,6 +356,17 @@ internal sealed class MainWindow : Window
             Key.Escape => "Escape",
             _ => null,
         };
+
+    private static string SasLabel(HelmInput input)
+    {
+        if (input.SasRotational && input.SasTranslational)
+            return "SAS ROT+TRANS";
+        if (input.SasRotational)
+            return "SAS ROT";
+        if (input.SasTranslational)
+            return "SAS TRANS";
+        return "SAS OFF";
+    }
 
     private static float RadToDeg(float radians) => radians * (180f / MathF.PI);
 

@@ -10,7 +10,9 @@ public sealed record HelmInput(
     double EngineThrottle,
     double EngineGain,
     double TranslationGain,
-    double RotationGain)
+    double RotationGain,
+    bool SasRotational = false,
+    bool SasTranslational = false)
 {
     public static HelmInput Neutral { get; } = new(
         Vector3.Zero,
@@ -35,7 +37,9 @@ public sealed record HelmInput(
             Math.Clamp(EngineThrottle, 0, 1),
             Math.Clamp(EngineGain, 0, 1),
             Math.Clamp(TranslationGain, 0, 1),
-            Math.Clamp(RotationGain, 0, 1));
+            Math.Clamp(RotationGain, 0, 1),
+            SasRotational,
+            SasTranslational);
 
     private static float ClampAxis(float value) => Math.Clamp(value, -1f, 1f);
 }

@@ -49,6 +49,8 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 ["paused"] = snap.Paused ? "true" : "false",
                 ["camera"] = view.ChaseCamera ? "chase" : "fwd",
                 ["agent"] = view.AgentActive ? "true" : "false",
+                ["sasRot"] = _session.SasRotational ? "true" : "false",
+                ["sasTrans"] = _session.SasTranslational ? "true" : "false",
                 ["pos"] = Vec(snap.Position),
                 ["vel"] = Vec(snap.BodyVelocity),
                 ["rate"] = Vec(snap.BodyAngularRate),
@@ -79,6 +81,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             new AgentAction { Id = SpaceflightHelmActionIds.Resume, Label = "Resume", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.Reset, Label = "Reset", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetCamera, Label = "Set camera", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.SetSas, Label = "Set SAS", Enabled = true },
         ],
     };
 
@@ -102,6 +105,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 SpaceflightHelmActionIds.Resume => DoResume(),
                 SpaceflightHelmActionIds.Reset => DoReset(),
                 SpaceflightHelmActionIds.SetCamera => DoSetCamera(command),
+                SpaceflightHelmActionIds.SetSas => DoSetSas(command),
                 _ => Fail(id, $"Unknown action '{id}'."),
             };
         }
@@ -179,6 +183,16 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
 
         _session.SetChaseCamera(chase);
         return Ok(SpaceflightHelmActionIds.SetCamera, chase ? "chase" : "fwd");
+    }
+
+    private AgentCommandResult DoSetSas(AgentCommand command)
+    {
+        var rotational = command.TryGetBool("rotational", out var rot) ? rot : _session.SasRotational;
+        var translational = command.TryGetBool("translational", out var trans) ? trans : _session.SasTranslational;
+        _session.SetSas(rotational, translational);
+        return Ok(
+            SpaceflightHelmActionIds.SetSas,
+            $"rot={(rotational ? "on" : "off")}; trans={(translational ? "on" : "off")}");
     }
 
     private AgentCommandResult Ok(string id, string message) =>

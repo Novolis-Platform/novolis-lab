@@ -59,6 +59,14 @@ public sealed class HelmSimulation
 
         _lastInput = input.Clamp();
         HelmCommandShaper.Shape(_craft, _lastInput, out _requestedForce, out _requestedTorque, out _engineCmd);
+        var bodyVelocity = QuaternionAngularInverseRotate(_body.Velocity, _body.Orientation);
+        HelmSasAssist.Apply(
+            _craft,
+            bodyVelocity,
+            _body.AngularVelocityBody,
+            _lastInput,
+            ref _requestedForce,
+            ref _requestedTorque);
         HelmAllocator.Allocate(
             _craft,
             _requestedForce,

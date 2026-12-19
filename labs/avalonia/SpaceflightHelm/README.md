@@ -16,6 +16,8 @@ dotnet test d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm.Tests\Spaceflig
 
 Keyboard: WASD translation, R/F vertical, arrows pitch/roll, Q/E yaw, PageUp/PageDown engine, Escape pause.
 
+SAS ROT damps angular rates on axes with a neutral RHC. SAS TRANS damps residual body velocity on axes with a neutral THC. Both start off and stay independent.
+
 ## Agent
 
 HTTP `http://127.0.0.1:18799`. Snapshot is craft state; commands hold a separate agent helm so the panel loop does not overwrite it.
@@ -28,6 +30,7 @@ curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"pause\"}"
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"resume\"}"
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"camera.set\",\"params\":{\"mode\":\"chase\"}}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"sas.set\",\"params\":{\"rotational\":\"true\",\"translational\":\"true\"}}"
 ```
 
-Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`.
+Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`, `sas.set`.

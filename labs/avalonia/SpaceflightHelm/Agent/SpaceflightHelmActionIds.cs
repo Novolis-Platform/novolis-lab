@@ -8,4 +8,5 @@ public static class SpaceflightHelmActionIds
     public const string Resume = "resume";
     public const string Reset = "reset";
     public const string SetCamera = "camera.set";
+    public const string SetSas = "sas.set";
 }

@@ -15,4 +15,5 @@ namespace SpaceflightHelm.Agent;
 [AgentAction("resume", Summary = "Resume the helm clock")]
 [AgentAction("reset", Summary = "Reset craft, controls, and camera")]
 [AgentAction("camera.set", Summary = "FWD or CHASE camera", Params = "chase?; mode|fwd,chase")]
+[AgentAction("sas.set", Summary = "Toggle rotational and translational SAS smoothing", Params = "rotational?; translational?")]
 public interface ISpaceflightHelmSession : IAgentHost;
