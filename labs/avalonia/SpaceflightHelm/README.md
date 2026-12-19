@@ -22,6 +22,8 @@ SAS ROT damps angular rates on axes with a neutral RHC. SAS TRANS damps residual
 
 HTTP `http://127.0.0.1:18799`. Snapshot is craft state; commands hold a separate agent helm so the panel loop does not overwrite it.
 
+Avalonia UI agent pipe: `novolis-avalonia-agent-spaceflighthelm`. Drive chrome with `ui.tree` / `ui.click` (`helm.sasRot`, `helm.sasTrans`, `helm.pause`, …).
+
 ```powershell
 curl http://127.0.0.1:18799/agent/snapshot
 curl http://127.0.0.1:18799/agent/actions

@@ -6,6 +6,8 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Novolis.Avalonia.Agent;
+using Novolis.Avalonia.Agent.Protocol;
 using Novolis.Avalonia.GraphicalProfile;
 using SpaceflightHelm.Driver;
 using SpaceflightHelm.HelmPanel;
@@ -70,6 +72,12 @@ internal sealed class MainWindow : Window
         _zEnable.IsCheckedChanged += (_, _) => PushPanel();
         _sasRot.IsCheckedChanged += (_, _) => PushSas();
         _sasTrans.IsCheckedChanged += (_, _) => PushSas();
+        AgentProperties.SetId(_header, "helm.header");
+        AgentProperties.SetId(_flight, "helm.flight");
+        AgentProperties.SetId(_demand, "helm.demand");
+        AgentProperties.SetId(_sasRot, "helm.sasRot", AgentRoleNames.Toggle);
+        AgentProperties.SetId(_sasTrans, "helm.sasTrans", AgentRoleNames.Toggle);
+        AgentProperties.SetId(_zEnable, "helm.zEnable", AgentRoleNames.Toggle);
         _throttle.Changed += value =>
         {
             _session.SetEngineThrottle(value);
@@ -114,6 +122,11 @@ internal sealed class MainWindow : Window
         var pause = new Button { Content = "PAUSE" };
         var resume = new Button { Content = "RESUME" };
         var reset = new Button { Content = "RESET" };
+        AgentProperties.SetId(camFwd, "helm.camFwd", AgentRoleNames.Button);
+        AgentProperties.SetId(camChase, "helm.camChase", AgentRoleNames.Button);
+        AgentProperties.SetId(pause, "helm.pause", AgentRoleNames.Button);
+        AgentProperties.SetId(resume, "helm.resume", AgentRoleNames.Button);
+        AgentProperties.SetId(reset, "helm.reset", AgentRoleNames.Button);
         camFwd.Click += (_, _) => SetChase(false);
         camChase.Click += (_, _) => SetChase(true);
         pause.Click += (_, _) =>

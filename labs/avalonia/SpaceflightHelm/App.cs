@@ -2,12 +2,15 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Themes.Fluent;
 using Microsoft.Extensions.DependencyInjection;
+using Novolis.Avalonia.Agent;
 using Novolis.Avalonia.GraphicalProfile;
 
 namespace SpaceflightHelm;
 
 public sealed class App : Application
 {
+    internal static AgentHost? UiAgent { get; private set; }
+
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
@@ -17,7 +20,11 @@ public sealed class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = Program.ApplicationHost.Services.GetRequiredService<MainWindow>();
+        {
+            var window = Program.ApplicationHost.Services.GetRequiredService<MainWindow>();
+            desktop.MainWindow = window;
+            UiAgent = AgentHost.Attach(window, "novolis-avalonia-agent-spaceflighthelm");
+        }
 
         base.OnFrameworkInitializationCompleted();
     }
