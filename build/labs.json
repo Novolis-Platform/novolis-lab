@@ -185,6 +185,21 @@
       ]
     },
     {
+      "Key": "avalonia-SpaceflightHelm",
+      "DisplayName": "avalonia Spaceflight Helm",
+      "Projects": [
+        "labs/avalonia/SpaceflightHelm/SpaceflightHelm.csproj"
+      ],
+      "Tests": [
+        "labs/avalonia/SpaceflightHelm.Tests/SpaceflightHelm.Tests.csproj"
+      ],
+      "ChangedPathGlobs": [
+        "labs/avalonia/SpaceflightHelm/**",
+        "labs/avalonia/SpaceflightHelm.Tests/**",
+        "labs/shared/**"
+      ]
+    },
+    {
       "Key": "avalonia-MacroPadLab",
       "DisplayName": "avalonia Macro Pad Lab",
       "Projects": [

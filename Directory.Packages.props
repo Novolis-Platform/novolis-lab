@@ -221,6 +221,7 @@
     <PackageVersion Include="Novolis.Physics.Collision.Simple" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Physics.Cloth" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Physics.Joints" Version="2027.0.*" />
+    <PackageVersion Include="Novolis.Physics.Motion" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Raylib" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Raylib.Abstractions" Version="2027.0.*" />
     <PackageVersion Include="Novolis.Raylib.Bindings" Version="2027.0.*" />

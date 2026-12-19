@@ -35,6 +35,15 @@ Freehand integration host for `Novolis.Avalonia.Controls` `SketchControl`. Clipb
 dotnet run --project labs/avalonia/SketchLab -p:NovolisUseProjectReferences=true
 ```
 
+## Spaceflight Helm
+
+v0 virtual helm: panel, keyboard/panel driver, and a simplified 6DOF view of Helm Dart.
+
+```powershell
+dotnet run --project d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm\SpaceflightHelm.csproj -p:NovolisUseProjectReferences=true
+dotnet test d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm.Tests\SpaceflightHelm.Tests.csproj -p:NovolisUseProjectReferences=true
+```
+
 ## ViewportBench
 
 Same CAD wireframe on OpenGL / CPU / Vulkan / Raylib with one shared orbit camera and present-time HUD (idle + orbit motion).

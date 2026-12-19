@@ -110,6 +110,8 @@
     <Project Path="labs/avalonia/CharacterLab/CharacterLab.csproj" />
     <Project Path="labs/avalonia/KatoriLab/KatoriLab.csproj" />
     <Project Path="labs/avalonia/KatoriLab.Tests/KatoriLab.Tests.csproj" />
+    <Project Path="labs/avalonia/SpaceflightHelm/SpaceflightHelm.csproj" />
+    <Project Path="labs/avalonia/SpaceflightHelm.Tests/SpaceflightHelm.Tests.csproj" />
     <Project Path="labs/avalonia/MacroPadLab/MacroPadLab.csproj" />
 
 
