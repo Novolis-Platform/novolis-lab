@@ -2,19 +2,20 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Novolis.Avalonia.GraphicalProfile;
 using SpaceflightHelm.Driver;
+using SpaceflightHelm.Session;
 
 namespace SpaceflightHelm.HelmPanel;
 
 internal sealed class GainControl : StackPanel
 {
     private readonly GainChannel _channel;
-    private readonly HelmDriver _driver;
+    private readonly HelmSession _session;
     private readonly TextBlock _value;
 
-    public GainControl(string label, GainChannel channel, HelmDriver driver)
+    public GainControl(string label, GainChannel channel, HelmSession session)
     {
         _channel = channel;
-        _driver = driver;
+        _session = session;
         Orientation = Orientation.Horizontal;
         Spacing = 6;
         var caption = new TextBlock
@@ -35,12 +36,12 @@ internal sealed class GainControl : StackPanel
         var plus = new Button { Content = "+", MinWidth = 32 };
         minus.Click += (_, _) =>
         {
-            _driver.NudgeGain(_channel, -0.01);
+            _session.NudgeGain(_channel, -0.01);
             Refresh();
         };
         plus.Click += (_, _) =>
         {
-            _driver.NudgeGain(_channel, 0.01);
+            _session.NudgeGain(_channel, 0.01);
             Refresh();
         };
         Children.Add(caption);
@@ -54,9 +55,9 @@ internal sealed class GainControl : StackPanel
     {
         var gain = _channel switch
         {
-            GainChannel.Engine => _driver.EngineGain,
-            GainChannel.Rotation => _driver.RotationGain,
-            _ => _driver.TranslationGain,
+            GainChannel.Engine => _session.EngineGain,
+            GainChannel.Rotation => _session.RotationGain,
+            _ => _session.TranslationGain,
         };
         _value.Text = $"{gain * 100:0}%";
     }

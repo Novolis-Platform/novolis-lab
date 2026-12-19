@@ -1,0 +1,202 @@
+using System.Globalization;
+using Novolis.Agent.Core;
+using SpaceflightHelm.Session;
+
+namespace SpaceflightHelm.Agent;
+
+internal sealed class SpaceflightHelmAgentHost : IAgentHost
+{
+    private readonly HelmSession _session;
+
+    public SpaceflightHelmAgentHost(HelmSession session) =>
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+
+#pragma warning disable CS0067
+    public event Action<AgentDecisionEvent>? Decision;
+    public event Action<AgentChangedEvent>? Changed;
+    public event Action<AgentActionResultEvent>? ActionResult;
+#pragma warning restore CS0067
+
+    public AgentHello Hello() => new()
+    {
+        ProtocolVersion = "1.0",
+        AppId = "spaceflighthelm",
+        AppTitle = "Spaceflight Helm v0",
+        ProcessId = Environment.ProcessId,
+        Capabilities =
+        [
+            AgentMethodNames.Hello,
+            AgentMethodNames.Snapshot,
+            AgentMethodNames.Actions,
+            AgentMethodNames.Command,
+            AgentMethodNames.Continue,
+            AgentMethodNames.Subscribe,
+        ],
+    };
+
+    public AgentSnapshot Snapshot()
+    {
+        var view = _session.CaptureAgentView();
+        var snap = view.Snapshot;
+        var input = view.Input;
+        return new AgentSnapshot
+        {
+            Sequence = snap.Tick,
+            PauseReason = snap.Paused ? "Paused" : "Running",
+            StatusLines =
+            {
+                ["tick"] = snap.Tick.ToString(CultureInfo.InvariantCulture),
+                ["paused"] = snap.Paused ? "true" : "false",
+                ["camera"] = view.ChaseCamera ? "chase" : "fwd",
+                ["agent"] = view.AgentActive ? "true" : "false",
+                ["pos"] = Vec(snap.Position),
+                ["vel"] = Vec(snap.BodyVelocity),
+                ["rate"] = Vec(snap.BodyAngularRate),
+                ["thc"] = Vec(input.Translation),
+                ["rhc"] = Vec(input.Rotation),
+                ["zEnable"] = input.VerticalEnable ? "true" : "false",
+                ["throttle"] = view.EngineThrottle.ToString("0.###", CultureInfo.InvariantCulture),
+                ["engineCmd"] = snap.EngineCmd.ToString("0.###", CultureInfo.InvariantCulture),
+                ["engineAct"] = snap.EngineAct.ToString("0.###", CultureInfo.InvariantCulture),
+                ["engineGain"] = view.EngineGain.ToString("0.###", CultureInfo.InvariantCulture),
+                ["translationGain"] = view.TranslationGain.ToString("0.###", CultureInfo.InvariantCulture),
+                ["rotationGain"] = view.RotationGain.ToString("0.###", CultureInfo.InvariantCulture),
+                ["forceReq"] = Vec(snap.RequestedForce),
+                ["forceDel"] = Vec(snap.DeliveredForce),
+                ["torqueReq"] = Vec(snap.RequestedTorque),
+                ["torqueDel"] = Vec(snap.DeliveredTorque),
+            },
+        };
+    }
+
+    public AgentActionsResponse Actions() => new()
+    {
+        Actions =
+        [
+            new AgentAction { Id = SpaceflightHelmActionIds.SetHelm, Label = "Set helm", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.ClearHelm, Label = "Clear helm", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.Pause, Label = "Pause", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.Resume, Label = "Resume", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.Reset, Label = "Reset", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.SetCamera, Label = "Set camera", Enabled = true },
+        ],
+    };
+
+    public AgentCommandResult Continue() =>
+        new() { Ok = true, ActionId = AgentActionIds.Continue, Message = "no gate", Snapshot = Snapshot() };
+
+    public void Subscribe()
+    {
+    }
+
+    public AgentCommandResult Execute(AgentCommand command)
+    {
+        var id = command.ActionId?.Trim() ?? "";
+        try
+        {
+            return id switch
+            {
+                SpaceflightHelmActionIds.SetHelm => DoSetHelm(command),
+                SpaceflightHelmActionIds.ClearHelm => DoClearHelm(),
+                SpaceflightHelmActionIds.Pause => DoPause(),
+                SpaceflightHelmActionIds.Resume => DoResume(),
+                SpaceflightHelmActionIds.Reset => DoReset(),
+                SpaceflightHelmActionIds.SetCamera => DoSetCamera(command),
+                _ => Fail(id, $"Unknown action '{id}'."),
+            };
+        }
+        catch (Exception ex)
+        {
+            return Fail(id, ex.Message);
+        }
+    }
+
+    private AgentCommandResult DoSetHelm(AgentCommand command)
+    {
+        var fwd = Axis(command, "fwd");
+        var port = Axis(command, "port");
+        var up = Axis(command, "up");
+        var roll = Axis(command, "roll");
+        var pitch = Axis(command, "pitch");
+        var yaw = Axis(command, "yaw");
+        var verticalEnable = command.TryGetBool("verticalEnable", out var z)
+            ? z
+            : Math.Abs(up) > 1e-4f;
+        _session.SetAgentHelm(
+            fwd,
+            port,
+            up,
+            roll,
+            pitch,
+            yaw,
+            verticalEnable,
+            Optional(command, "throttle"),
+            Optional(command, "engineGain"),
+            Optional(command, "translationGain"),
+            Optional(command, "rotationGain"));
+        return Ok(SpaceflightHelmActionIds.SetHelm, "helm held");
+    }
+
+    private AgentCommandResult DoClearHelm()
+    {
+        _session.ClearAgentHelm();
+        return Ok(SpaceflightHelmActionIds.ClearHelm, "helm released");
+    }
+
+    private AgentCommandResult DoPause()
+    {
+        _session.Pause();
+        return Ok(SpaceflightHelmActionIds.Pause, "paused");
+    }
+
+    private AgentCommandResult DoResume()
+    {
+        _session.Resume();
+        return Ok(SpaceflightHelmActionIds.Resume, "resumed");
+    }
+
+    private AgentCommandResult DoReset()
+    {
+        _session.Reset();
+        return Ok(SpaceflightHelmActionIds.Reset, "reset");
+    }
+
+    private AgentCommandResult DoSetCamera(AgentCommand command)
+    {
+        bool chase;
+        if (command.TryGetBool("chase", out var flag))
+            chase = flag;
+        else
+        {
+            var mode = command.Get("mode")?.Trim() ?? "";
+            if (mode.Equals("chase", StringComparison.OrdinalIgnoreCase))
+                chase = true;
+            else if (mode.Equals("fwd", StringComparison.OrdinalIgnoreCase) || mode.Length == 0)
+                chase = false;
+            else
+                return Fail(SpaceflightHelmActionIds.SetCamera, "mode must be fwd or chase.");
+        }
+
+        _session.SetChaseCamera(chase);
+        return Ok(SpaceflightHelmActionIds.SetCamera, chase ? "chase" : "fwd");
+    }
+
+    private AgentCommandResult Ok(string id, string message) =>
+        new() { Ok = true, ActionId = id, Message = message, Snapshot = Snapshot() };
+
+    private static AgentCommandResult Fail(string id, string message) =>
+        new() { Ok = false, ActionId = id, Message = message, ErrorCode = "error" };
+
+    private static float Axis(AgentCommand command, string key)
+    {
+        if (!command.TryGetDouble(key, out var value))
+            return 0f;
+        return (float)Math.Clamp(value, -1, 1);
+    }
+
+    private static double? Optional(AgentCommand command, string key) =>
+        command.TryGetDouble(key, out var value) ? value : null;
+
+    private static string Vec(System.Numerics.Vector3 value) =>
+        string.Create(CultureInfo.InvariantCulture, $"{value.X:0.###},{value.Y:0.###},{value.Z:0.###}");
+}

@@ -37,7 +37,7 @@ dotnet run --project labs/avalonia/SketchLab -p:NovolisUseProjectReferences=true
 
 ## Spaceflight Helm
 
-v0 virtual helm: panel, keyboard/panel driver, and a simplified 6DOF view of Helm Dart.
+v0 virtual helm: panel, keyboard/panel driver, and a simplified 6DOF view of Helm Dart. Agent HTTP `http://127.0.0.1:18799`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm\SpaceflightHelm.csproj -p:NovolisUseProjectReferences=true

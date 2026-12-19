@@ -17,7 +17,8 @@ namespace SpaceflightHelm;
 
 internal sealed class MainWindow : Window
 {
-    private readonly HelmSession _session = new();
+    private readonly HelmSession _session;
+    private readonly bool _agentAttached;
     private readonly HelmViewport _viewport = new();
     private readonly StickPad _thcPad = new();
     private readonly StickPad _rhcPad = new();
@@ -35,8 +36,10 @@ internal sealed class MainWindow : Window
     private DateTime _lastTick = DateTime.UtcNow;
     private bool _chase;
 
-    public MainWindow()
+    public MainWindow(HelmSession session, bool agentAttached = false)
     {
+        _session = session ?? throw new ArgumentNullException(nameof(session));
+        _agentAttached = agentAttached;
         Title = "Spaceflight Helm v0";
         Width = 1440;
         Height = 900;
@@ -45,9 +48,9 @@ internal sealed class MainWindow : Window
         Focusable = true;
         GraphicalProfile.ApplyWindowChrome(this);
 
-        _engGain = new GainControl("ENG GAIN", GainChannel.Engine, _session.Driver);
-        _transGain = new GainControl("TRANS GAIN", GainChannel.Translation, _session.Driver);
-        _rotGain = new GainControl("ROT GAIN", GainChannel.Rotation, _session.Driver);
+        _engGain = new GainControl("ENG GAIN", GainChannel.Engine, _session);
+        _transGain = new GainControl("TRANS GAIN", GainChannel.Translation, _session);
+        _rotGain = new GainControl("ROT GAIN", GainChannel.Rotation, _session);
 
         _header.FontFamily = GraphicalProfile.BodyFont;
         _header.FontSize = 16;
@@ -64,7 +67,7 @@ internal sealed class MainWindow : Window
         _zEnable.IsCheckedChanged += (_, _) => PushPanel();
         _throttle.Changed += value =>
         {
-            _session.Driver.SetEngineThrottle(value);
+            _session.SetEngineThrottle(value);
             PushPanel();
         };
 
@@ -73,10 +76,16 @@ internal sealed class MainWindow : Window
         KeyUp += OnKeyUp;
         Deactivated += (_, _) =>
         {
-            _session.Driver.NotifyFocusLost();
+            if (_agentAttached)
+                return;
+            _session.NotifyFocusLost();
             ResetMomentaryUi();
         };
-        Activated += (_, _) => _session.Driver.NotifyFocusRestored();
+        Activated += (_, _) =>
+        {
+            if (!_agentAttached)
+                _session.NotifyFocusRestored();
+        };
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
         _timer.Tick += (_, _) => OnFrame();
@@ -104,10 +113,10 @@ internal sealed class MainWindow : Window
         camChase.Click += (_, _) => SetChase(true);
         pause.Click += (_, _) =>
         {
-            _session.Driver.Pause();
+            _session.Pause();
             ResetMomentaryUi();
         };
-        resume.Click += (_, _) => _session.Driver.TryResume();
+        resume.Click += (_, _) => _session.TryResume();
         reset.Click += (_, _) =>
         {
             _session.Reset();
@@ -212,13 +221,14 @@ internal sealed class MainWindow : Window
     private void SetChase(bool chase)
     {
         _chase = chase;
+        _session.SetChaseCamera(chase);
         _viewport.SetChase(chase);
     }
 
     private void PushPanel()
     {
-        _session.Driver.SetPanelTranslation(_thcPad.Y, -_thcPad.X, _thcZ.Value, _zEnable.IsChecked == true, analogZ: true);
-        _session.Driver.SetPanelRotation(_rhcPad.X, -_rhcPad.Y, _rhcYaw.Value);
+        _session.SetPanelTranslation(_thcPad.Y, -_thcPad.X, _thcZ.Value, _zEnable.IsChecked == true, analogZ: true);
+        _session.SetPanelRotation(_rhcPad.X, -_rhcPad.Y, _rhcYaw.Value);
     }
 
     private void ResetMomentaryUi()
@@ -238,9 +248,10 @@ internal sealed class MainWindow : Window
         _lastTick = now;
         PushPanel();
         _session.Advance(elapsed);
-        var snap = _session.Snapshot;
+        var snap = _session.Capture();
+        _viewport.SetChase(_session.ChaseCamera);
         _viewport.Apply(snap);
-        _throttle.SetValue(_session.Driver.EngineThrottle);
+        _throttle.SetValue(_session.EngineThrottle);
         _engGain.Refresh();
         _transGain.Refresh();
         _rotGain.Refresh();
@@ -250,8 +261,9 @@ internal sealed class MainWindow : Window
     private void RefreshReadouts(HelmSnapshot snap)
     {
         var status = snap.Paused ? "PAUSED" : "RUNNING";
-        var cam = _chase ? "CHASE" : "FWD";
-        _header.Text = $"HELM DART    MANUAL    CAM {cam}    {status}    TICK {snap.Tick}";
+        var cam = _session.ChaseCamera ? "CHASE" : "FWD";
+        var source = _session.AgentActive ? "AGENT" : "MANUAL";
+        _header.Text = $"HELM DART    {source}    CAM {cam}    {status}    TICK {snap.Tick}";
         _flight.Text =
             $"BODY VELOCITY  m/s{Environment.NewLine}" +
             $"  FWD  {snap.BodyVelocity.X,7:0.00}{Environment.NewLine}" +
@@ -276,11 +288,11 @@ internal sealed class MainWindow : Window
             return;
         if (e.Key == Key.Escape)
         {
-            if (_session.Driver.Paused)
-                _session.Driver.TryResume();
+            if (_session.Paused)
+                _session.TryResume();
             else
             {
-                _session.Driver.Pause();
+                _session.Pause();
                 ResetMomentaryUi();
             }
 
@@ -288,7 +300,7 @@ internal sealed class MainWindow : Window
             return;
         }
 
-        _session.Driver.SetKey(name, true);
+        _session.SetKey(name, true);
         e.Handled = true;
     }
 
@@ -297,7 +309,7 @@ internal sealed class MainWindow : Window
         var name = KeyName(e.Key);
         if (name is null)
             return;
-        _session.Driver.SetKey(name, false);
+        _session.SetKey(name, false);
         e.Handled = true;
     }
 

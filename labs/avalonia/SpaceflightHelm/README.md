@@ -15,3 +15,19 @@ dotnet test d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm.Tests\Spaceflig
 ```
 
 Keyboard: WASD translation, R/F vertical, arrows pitch/roll, Q/E yaw, PageUp/PageDown engine, Escape pause.
+
+## Agent
+
+HTTP `http://127.0.0.1:18799`. Snapshot is craft state; commands hold a separate agent helm so the panel loop does not overwrite it.
+
+```powershell
+curl http://127.0.0.1:18799/agent/snapshot
+curl http://127.0.0.1:18799/agent/actions
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"helm.set\",\"params\":{\"fwd\":\"1\",\"throttle\":\"0.4\"}}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"helm.clear\"}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"pause\"}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"resume\"}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"camera.set\",\"params\":{\"mode\":\"chase\"}}"
+```
+
+Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`.

@@ -14,12 +14,17 @@ public sealed class HelmDriver
     private double _engineGain = 1;
     private double _translationGain = 1;
     private double _rotationGain = 1;
+    private Vector3 _agentTranslation;
+    private Vector3 _agentRotation;
+    private bool _agentVerticalEnable;
+    private bool _agentActive;
     private bool _paused;
     private bool _resumeArmed;
     private bool _focusLost;
 
     public bool Paused => _paused;
     public bool ResumeArmed => _resumeArmed;
+    public bool AgentActive => _agentActive;
     public double EngineThrottle => _engineThrottle;
     public double EngineGain => _engineGain;
     public double TranslationGain => _translationGain;
@@ -44,6 +49,37 @@ public sealed class HelmDriver
 
     public void SetPanelRotation(float roll, float pitch, float yaw) =>
         _panelRotation = new Vector3(roll, pitch, yaw);
+
+    public void SetAgentHelm(
+        float fwd,
+        float port,
+        float up,
+        float roll,
+        float pitch,
+        float yaw,
+        bool verticalEnable)
+    {
+        _agentTranslation = new Vector3(fwd, port, up);
+        _agentRotation = new Vector3(roll, pitch, yaw);
+        _agentVerticalEnable = verticalEnable;
+        _agentActive = true;
+    }
+
+    public void ClearAgentHelm()
+    {
+        _agentTranslation = Vector3.Zero;
+        _agentRotation = Vector3.Zero;
+        _agentVerticalEnable = false;
+        _agentActive = false;
+    }
+
+    public void ResumeFromAgent()
+    {
+        _focusLost = false;
+        _resumeArmed = true;
+        _paused = false;
+        _resumeArmed = false;
+    }
 
     public void NudgeEngine(double delta) =>
         _engineThrottle = Math.Clamp(_engineThrottle + delta, 0, 1);
@@ -102,6 +138,7 @@ public sealed class HelmDriver
     public void ResetControls()
     {
         ClearMomentary();
+        ClearAgentHelm();
         _engineThrottle = 0;
         _engineGain = 1;
         _translationGain = 1;
@@ -130,18 +167,22 @@ public sealed class HelmDriver
         var keyYaw = Axis("Q", "E");
 
         var translation = new Vector3(
-            Larger(_panelTranslation.X, keyFwd),
-            Larger(_panelTranslation.Y, keyPort),
+            Larger(Larger(_panelTranslation.X, keyFwd), _agentActive ? _agentTranslation.X : 0f),
+            Larger(Larger(_panelTranslation.Y, keyPort), _agentActive ? _agentTranslation.Y : 0f),
             0);
         var rotation = new Vector3(
-            Larger(_panelRotation.X, keyRoll),
-            Larger(_panelRotation.Y, keyPitch),
-            Larger(_panelRotation.Z, keyYaw));
+            Larger(Larger(_panelRotation.X, keyRoll), _agentActive ? _agentRotation.X : 0f),
+            Larger(Larger(_panelRotation.Y, keyPitch), _agentActive ? _agentRotation.Y : 0f),
+            Larger(Larger(_panelRotation.Z, keyYaw), _agentActive ? _agentRotation.Z : 0f));
 
         var analogZ = _panelAnalogZ ? _panelTranslation.Z : 0f;
         var gatedPanelZ = _panelVerticalEnable ? analogZ : 0f;
-        translation.Z = Larger(gatedPanelZ, keyUp);
-        var verticalEnable = keyZEnable || _panelVerticalEnable || Math.Abs(translation.Z) < 1e-4f;
+        var agentZ = _agentActive && _agentVerticalEnable ? _agentTranslation.Z : 0f;
+        translation.Z = Larger(Larger(gatedPanelZ, keyUp), agentZ);
+        var verticalEnable = keyZEnable
+            || _panelVerticalEnable
+            || (_agentActive && _agentVerticalEnable)
+            || Math.Abs(translation.Z) < 1e-4f;
 
         if (_paused)
         {
