@@ -25,6 +25,8 @@ public sealed class HelmSimulation
     private HelmDockContact _contact = HelmDockContact.None;
     private HelmDockContact _touch = HelmDockContact.None;
     private HelmScenarioKind _scenario = HelmScenarioKind.Dock;
+    private double _propellantKg;
+    private double _propellantUsedKg;
 
     public HelmSimulation(HelmDartDefinition? craft = null)
     {
@@ -39,8 +41,13 @@ public sealed class HelmSimulation
     public HelmScenarioKind Scenario => _scenario;
     public HelmMassKind MassKind => _craft.MassKind;
     public bool Docked => _docked;
+    public double PropellantKg => _propellantKg;
 
-    public void SetMass(HelmMassKind kind) => _craft.ApplyMass(kind);
+    public void SetMass(HelmMassKind kind)
+    {
+        _craft.ApplyMass(kind);
+        RefillPropellant();
+    }
 
     public void SetScenario(HelmScenarioKind scenario)
     {
@@ -76,6 +83,13 @@ public sealed class HelmSimulation
         _contact = HelmDockContact.None;
         _touch = HelmDockContact.None;
         Array.Clear(_thrusts);
+        RefillPropellant();
+    }
+
+    private void RefillPropellant()
+    {
+        _propellantKg = _craft.PropellantCapacityKg;
+        _propellantUsedKg = 0;
     }
 
     public bool TryEngageClamps()
@@ -156,6 +170,7 @@ public sealed class HelmSimulation
             out _deliveredForce,
             out _deliveredTorque,
             out _engineAct);
+        BurnPropellant();
         HelmIntegrator.Step(_body, _craft, _deliveredForce, _deliveredTorque, PhysicsDt);
         var incoming = MeasureContact(frozen: false);
         var hit = HelmStationCollision.Resolve(_body);
@@ -206,7 +221,46 @@ public sealed class HelmSimulation
             CaptureThrusters(),
             worldVelocity,
             InertialEulerDeg(orientation),
-            ContactSample());
+            ContactSample(),
+            _propellantKg,
+            _craft.PropellantCapacityKg,
+            _propellantUsedKg);
+    }
+
+    private void BurnPropellant()
+    {
+        var thrustN = 0.0;
+        for (var i = 0; i < _thrusts.Length; i++)
+            thrustN += _thrusts[i];
+
+        if (thrustN <= 0)
+            return;
+
+        var exhaust = HelmDartDefinition.IspSeconds * 9.80665;
+        var needKg = thrustN * PhysicsDt / exhaust;
+        if (_propellantKg <= 1e-6)
+        {
+            Array.Clear(_thrusts);
+            _deliveredForce = Vector3.Zero;
+            _deliveredTorque = Vector3.Zero;
+            _engineAct = 0;
+            _propellantKg = 0;
+            return;
+        }
+
+        if (needKg > _propellantKg)
+        {
+            var scale = _propellantKg / needKg;
+            for (var i = 0; i < _thrusts.Length; i++)
+                _thrusts[i] *= scale;
+            _deliveredForce *= (float)scale;
+            _deliveredTorque *= (float)scale;
+            _engineAct *= scale;
+            needKg = _propellantKg;
+        }
+
+        _propellantKg -= needKg;
+        _propellantUsedKg += needKg;
     }
 
     private HelmDockContact ContactSample()

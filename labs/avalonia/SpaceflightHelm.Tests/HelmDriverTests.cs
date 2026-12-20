@@ -28,9 +28,13 @@ public sealed class HelmDriverTests
     public async Task Analog_z_requires_enable_and_is_order_independent()
     {
         var driver = new HelmDriver();
+        var rest = driver.Sample();
+        await Assert.That(rest.VerticalEnable).IsFalse();
+
         driver.SetPanelTranslation(0, 0, 1, verticalEnable: false, analogZ: true);
         var gated = driver.Sample();
         await Assert.That(gated.Translation.Z).IsEqualTo(0);
+        await Assert.That(gated.VerticalEnable).IsFalse();
 
         driver.SetPanelTranslation(0, 0, 1, verticalEnable: true, analogZ: true);
         var enabled = driver.Sample();

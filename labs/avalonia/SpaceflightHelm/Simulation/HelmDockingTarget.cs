@@ -24,11 +24,12 @@ public static class HelmDockingTarget
     public const float CollarProtrusionM = 1.2f;
     public const float CollarClearDiameterM = 2.0f;
     public const float CaptureRangeM = 4f;
-    public const float CaptureClosingMps = 0.50f;
-    public const float CaptureLateralMps = 0.30f;
-    public const float CaptureOffsetM = 2.0f;
-    public const float CaptureAlign = 0.98f;
-    public const float CaptureRateRad = 3f * MathF.PI / 180f;
+    public const float CaptureClosingMps = 0.15f;
+    public const float CaptureLateralMps = 0.08f;
+    public const float CaptureOffsetM = 0.40f;
+    public const float CaptureAlign = 0.995f;
+    public const float CaptureRateRad = 1.5f * MathF.PI / 180f;
+    public const float RatingReferenceMps = 0.50f;
     public const float ReleasePushMps = 0.25f;
 
     public static Vector3 ApproachAxis { get; } = Vector3.UnitY;
@@ -53,6 +54,19 @@ public static class HelmDockingTarget
 
     public static Vector3 StarboardCollarCenterBody { get; } =
         StarboardCollarFaceBody + (CollarNormalBody * (CollarLengthM * 0.5f));
+
+    /// <summary>Hull camera above the Deck 0 port collar, looking outboard.</summary>
+    public static Vector3 PortDockCameraBody { get; } =
+        new(CollarFaceBody.X, HullHalfBeamM - 0.25f, CollarFaceBody.Z + CollarHalfUpM + 0.55f);
+
+    public static Vector3 StarboardDockCameraBody { get; } =
+        new(StarboardCollarFaceBody.X, -(HullHalfBeamM - 0.25f), StarboardCollarFaceBody.Z + CollarHalfUpM + 0.55f);
+
+    public static Vector3 PortDockCameraEyeBody { get; } =
+        PortDockCameraBody + new Vector3(0f, 0.45f, 0f);
+
+    public static Vector3 PortDockCameraLookBody { get; } =
+        PortDockCameraEyeBody + new Vector3(0f, 5f, -3.0f);
 
     public static Vector3 DockedPosition { get; } = PortPosition - CollarFaceBody;
 
@@ -81,18 +95,31 @@ public static class HelmDockingTarget
         var lateralOffset = (toPort - (Vector3.Dot(toPort, ApproachAxis) * ApproachAxis)).Length();
         var collarNormal = Vector3.Transform(CollarNormalBody, Quaternion.Normalize(orientation));
         var align = Vector3.Dot(Vector3.Normalize(collarNormal), ApproachAxis);
-        var ready = !locked
-            && range <= CaptureRangeM
-            && MathF.Abs(closing) <= CaptureClosingMps
-            && lateral <= CaptureLateralMps
-            && lateralOffset <= CaptureOffsetM
-            && align >= CaptureAlign
-            && bodyAngularRate.Length() <= CaptureRateRad;
+        var inhibit = HelmCaptureInhibit.None;
+        if (locked)
+            inhibit |= HelmCaptureInhibit.Locked;
+        if (range > CaptureRangeM)
+            inhibit |= HelmCaptureInhibit.Range;
+        if (MathF.Abs(closing) > CaptureClosingMps)
+            inhibit |= HelmCaptureInhibit.Closing;
+        if (lateral > CaptureLateralMps)
+            inhibit |= HelmCaptureInhibit.Lateral;
+        if (lateralOffset > CaptureOffsetM)
+            inhibit |= HelmCaptureInhibit.Offset;
+        if (align < CaptureAlign)
+            inhibit |= HelmCaptureInhibit.Align;
+        if (bodyAngularRate.Length() > CaptureRateRad)
+            inhibit |= HelmCaptureInhibit.Rate;
+
+        var ready = inhibit == HelmCaptureInhibit.None;
         var clamps = locked
             ? HelmClampStatus.Locked
             : ready
                 ? HelmClampStatus.InRange
                 : HelmClampStatus.Approach;
+        var alignDeg = MathF.Acos(Math.Clamp(align, -1f, 1f)) * (180f / MathF.PI);
+        var corridorLimit = CorridorClosingLimitMps(range);
+        var timeToContact = closing > 0.02f ? range / closing : 0f;
         return new HelmTargetSolution(
             true,
             range,
@@ -104,6 +131,50 @@ public static class HelmDockingTarget
             ApproachAxis,
             lateralOffset,
             align,
-            ready);
+            ready,
+            alignDeg,
+            inhibit,
+            corridorLimit,
+            closing <= corridorLimit + 1e-3f,
+            timeToContact);
+    }
+
+    /// <summary>
+    /// Station approach corridor: closing limit falls as the collar nears the port.
+    /// </summary>
+    public static float CorridorClosingLimitMps(float rangeM)
+    {
+        if (rangeM > 25f)
+            return 2.5f;
+        if (rangeM > 12f)
+            return 1.2f;
+        if (rangeM > 6f)
+            return 0.50f;
+        if (rangeM > CaptureRangeM)
+            return 0.25f;
+        return CaptureClosingMps;
+    }
+
+    public static string InhibitLabel(HelmCaptureInhibit inhibit)
+    {
+        if (inhibit == HelmCaptureInhibit.None)
+            return "NONE";
+        if (inhibit.HasFlag(HelmCaptureInhibit.Locked))
+            return "LOCKED";
+
+        var parts = new List<string>(6);
+        if (inhibit.HasFlag(HelmCaptureInhibit.Range))
+            parts.Add("RANGE");
+        if (inhibit.HasFlag(HelmCaptureInhibit.Closing))
+            parts.Add("CLOSING");
+        if (inhibit.HasFlag(HelmCaptureInhibit.Lateral))
+            parts.Add("LATERAL");
+        if (inhibit.HasFlag(HelmCaptureInhibit.Offset))
+            parts.Add("OFFSET");
+        if (inhibit.HasFlag(HelmCaptureInhibit.Align))
+            parts.Add("ALIGN");
+        if (inhibit.HasFlag(HelmCaptureInhibit.Rate))
+            parts.Add("RATE");
+        return parts.Count == 0 ? "NONE" : string.Join(" ", parts);
     }
 }

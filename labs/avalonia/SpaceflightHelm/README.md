@@ -1,6 +1,6 @@
 # Calypso Helm
 
-Avalonia lab for the Calypso pilot station: panel, keyboard/panel driver, and a simplified 6DOF view. The helm starts on the docking approach, chase camera, alongside a cylinder station with an airlock on a short protrusion. Calypso mates with the Deck 0 port airlock collar; the starboard airlock carries the matching collar. FREE keeps the same station in view.
+Avalonia lab for the Calypso pilot station: panel, keyboard/panel driver, and a simplified 6DOF view. The helm starts on the docking approach, dock camera, alongside a cylinder station with an airlock on a short protrusion. Calypso mates with the Deck 0 port airlock collar; the starboard airlock carries the matching collar. FREE keeps the same station in view.
 
 Books layout used here: Mira flies from the pilot station; the command chair can call docking cameras, relative motion, and clamp status together. Camera choice is presentation only. The control frame stays BODY.
 
@@ -22,13 +22,17 @@ SAS ROT damps angular rates on axes with a neutral RHC. SAS TRANS damps residual
 
 A slow frame drops excess catch-up time and keeps the flight loop running. Escape, PAUSE, and focus loss still pause.
 
-Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects the dock camera. FREE starts at the origin with the station still alongside. FWD / CHASE / DOCK only change the view.
+Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects the dock camera. FREE starts at the origin with the station still alongside. FWD / CHASE / DOCK CAM only change the view. DOCK CAM is the hull camera above the Deck 0 port collar; the matching housing sits above the starboard collar.
 
 RESET restores the current drill: approach or origin, unlocked collars, EMPTY mass, SAS off, gains at 100%, and the scenario camera.
 
-The station cylinder, airlock protrusion, and port mating plane are solid. The hull and collars stop on contact and cannot fly through. LOCK COLLAR mates the port docking collar when CAPTURE reads READY: range, closing, lateral drift, offset, alignment, and rates. UNLOCK COLLAR releases the collar with a small push away from the port. The starboard collar stays OPEN on this drill. The port collar and station airlock tint cyan when capture is ready and green when locked.
+The station cylinder, airlock protrusion, and port mating plane are solid. The hull and collars stop on contact and cannot fly through. The approach corridor lowers the closing limit as range falls: 2.5 m/s outside 25 m, 1.2 m/s inside 25 m, 0.50 m/s inside 12 m, 0.25 m/s inside 6 m, and 0.15 m/s inside the 4 m capture volume. CORRIDOR reads OVERSPEED when closing exceeds that limit.
 
-On contact the helm measures collar arrest force `F = m |v_collar| / 0.40 s` and a relative force against the capture-limit arrest. Smoothness runs LIKE BUTTER, SOFT, FIRM, HARD, SLAM. LIKE BUTTER is relative force at or below 0.12. The rating freezes with the collar lock.
+LOCK COLLAR mates the port docking collar when CAPTURE reads READY: range ≤ 4 m, closing ≤ 0.15 m/s, lateral drift ≤ 0.08 m/s, offset ≤ 0.40 m, alignment within about 5.7°, and rates ≤ 1.5°/s. INHIBIT names the gates that are still open. UNLOCK COLLAR releases the collar with a small push away from the port. The starboard collar stays OPEN on this drill. The port collar and station airlock tint cyan when capture is ready and green when locked.
+
+On contact the helm measures collar arrest force `F = m |v_collar| / 0.40 s` and a relative force against a 0.50 m/s reference arrest. Smoothness runs LIKE BUTTER, SOFT, FIRM, HARD, SLAM. LIKE BUTTER is relative force at or below 0.12, about 0.06 m/s at the collar. PREDICT shows that grade live; RATING freezes with the collar lock.
+
+EMPTY carries 180 t of propellant; LOADED and ASYM carry 360 t. Thrusters burn at Isp 280 s. RESET and a mass change refill the tanks.
 
 The THC/RHC sticks, Z slider, yaw slider, throttle, and HELM IN readout follow the live command, including agent `helm.set` and keyboard. Grabbing a stick returns that control to the panel.
 

@@ -15,7 +15,7 @@ internal sealed class HelmViewport : Panel
     private readonly HelmScene _scene;
     private readonly SceneViewportCamera _camera;
     private readonly SceneViewportControl _viewport;
-    private HelmCameraMode _cameraMode = HelmCameraMode.Chase;
+    private HelmCameraMode _cameraMode = HelmCameraMode.Dock;
 
     public HelmViewport()
     {
@@ -45,6 +45,7 @@ internal sealed class HelmViewport : Panel
         try
         {
             _scene.Apply(snapshot);
+            _scene.PortDockCamera.Visible = _cameraMode != HelmCameraMode.Dock;
             _session.Evaluator.NotifyNodeChanged(_scene.CraftRoot);
             _session.Evaluator.NotifyNodeChanged(_scene.Hull);
             _session.Evaluator.NotifyNodeChanged(_scene.PortCollar);
@@ -52,6 +53,8 @@ internal sealed class HelmViewport : Panel
             _session.Evaluator.NotifyNodeChanged(_scene.PortHatch);
             _session.Evaluator.NotifyNodeChanged(_scene.StarboardCollar);
             _session.Evaluator.NotifyNodeChanged(_scene.StarboardHatch);
+            _session.Evaluator.NotifyNodeChanged(_scene.PortDockCamera);
+            _session.Evaluator.NotifyNodeChanged(_scene.StarboardDockCamera);
             _session.Evaluator.NotifyNodeChanged(_scene.StationRoot);
             _session.Evaluator.NotifyNodeChanged(_scene.StationHull);
             _session.Evaluator.NotifyNodeChanged(_scene.AirlockCollar);

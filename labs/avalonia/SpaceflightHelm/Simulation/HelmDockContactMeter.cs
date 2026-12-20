@@ -4,7 +4,7 @@ namespace SpaceflightHelm.Simulation;
 
 /// <summary>
 /// Arrest force at the port collar: F = m |v_collar| / t_arrest.
-/// Relative force is that value over the capture-limit arrest force.
+/// Relative force is that value over the 0.50 m/s reference arrest force.
 /// </summary>
 public static class HelmDockContactMeter
 {
@@ -26,7 +26,7 @@ public static class HelmDockContactMeter
         var speed = collarVelocity.Length();
         var mass = (float)Math.Max(massKg, 1.0);
         var force = mass * speed / ArrestSeconds;
-        var reference = mass * HelmDockingTarget.CaptureClosingMps / ArrestSeconds;
+        var reference = mass * HelmDockingTarget.RatingReferenceMps / ArrestSeconds;
         var relative = reference <= 1e-3f ? 0f : force / reference;
         return new HelmDockContact(true, frozen, speed, force, relative, Rate(relative));
     }

@@ -10,7 +10,7 @@ public sealed class HelmSession
     private FixedStepAccumulator _accumulator = new(HelmSimulation.PhysicsDt);
     private readonly HelmDriver _driver = new();
     private readonly HelmSimulation _simulation = new();
-    private HelmCameraMode _camera = HelmCameraMode.Chase;
+    private HelmCameraMode _camera = HelmCameraMode.Dock;
 
     public HelmDriver Driver => _driver;
     public HelmSimulation Simulation => _simulation;

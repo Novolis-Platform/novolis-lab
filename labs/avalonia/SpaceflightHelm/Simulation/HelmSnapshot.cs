@@ -24,4 +24,7 @@ public sealed record HelmSnapshot(
     HelmThrusterSample[] Thrusters,
     Vector3 WorldVelocity,
     Vector3 InertialEulerDeg,
-    HelmDockContact Contact);
+    HelmDockContact Contact,
+    double PropellantKg,
+    double PropellantCapacityKg,
+    double PropellantUsedKg);

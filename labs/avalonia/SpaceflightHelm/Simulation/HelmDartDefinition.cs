@@ -13,6 +13,8 @@ public sealed class HelmDartDefinition
     public double MassKg { get; private set; } = 420_000;
     public Vector3 InertiaDiagonalKgM2 { get; private set; } = new(1.90e7f, 1.72e8f, 1.68e8f);
     public Vector3 CenterOfMassBody { get; private set; } = Vector3.Zero;
+    public double PropellantCapacityKg { get; private set; } = 180_000;
+    public const double IspSeconds = 280;
     public double EngineRatedN { get; } = 520_000;
     public double NominalForceN { get; } = 120_000;
     public double NominalTorqueNm { get; } = 12_000_000;
@@ -55,18 +57,21 @@ public sealed class HelmDartDefinition
                 MassKg = 780_000;
                 InertiaDiagonalKgM2 = new Vector3(3.55e7f, 3.20e8f, 3.12e8f);
                 CenterOfMassBody = Vector3.Zero;
+                PropellantCapacityKg = 360_000;
                 break;
             case HelmMassKind.Asymmetric:
                 Name = "Calypso asymmetric";
                 MassKg = 780_000;
                 InertiaDiagonalKgM2 = new Vector3(3.70e7f, 3.28e8f, 3.18e8f);
                 CenterOfMassBody = new Vector3(-4.5f, 2.2f, -0.8f);
+                PropellantCapacityKg = 360_000;
                 break;
             default:
                 Name = "Calypso empty";
                 MassKg = 420_000;
                 InertiaDiagonalKgM2 = new Vector3(1.90e7f, 1.72e8f, 1.68e8f);
                 CenterOfMassBody = Vector3.Zero;
+                PropellantCapacityKg = 180_000;
                 break;
         }
     }

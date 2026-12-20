@@ -13,4 +13,9 @@ public readonly record struct HelmTargetSolution(
     Vector3 ApproachAxis,
     float LateralOffsetM,
     float Align,
-    bool CaptureReady);
+    bool CaptureReady,
+    float AlignDeg,
+    HelmCaptureInhibit Inhibit,
+    float CorridorLimitMps,
+    bool CorridorOk,
+    float TimeToContactS);

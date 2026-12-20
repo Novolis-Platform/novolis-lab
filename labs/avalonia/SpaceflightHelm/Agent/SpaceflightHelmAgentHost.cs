@@ -73,6 +73,15 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 ["contactRel"] = snap.Contact.HasSample ? snap.Contact.RelativeForce.ToString("0.###", CultureInfo.InvariantCulture) : "",
                 ["contactSpeed"] = snap.Contact.HasSample ? snap.Contact.RelativeSpeedMps.ToString("0.###", CultureInfo.InvariantCulture) : "",
                 ["rating"] = snap.Contact.Frozen ? HelmDockContactMeter.Label(snap.Contact.Rating) : "",
+                ["predict"] = PredictLabel(snap),
+                ["inhibit"] = HelmDockingTarget.InhibitLabel(snap.Target.Inhibit),
+                ["corridor"] = snap.Target.CorridorOk ? "ok" : "overspeed",
+                ["corridorLimit"] = snap.Target.CorridorLimitMps.ToString("0.###", CultureInfo.InvariantCulture),
+                ["ttc"] = snap.Target.TimeToContactS.ToString("0.###", CultureInfo.InvariantCulture),
+                ["alignDeg"] = snap.Target.AlignDeg.ToString("0.###", CultureInfo.InvariantCulture),
+                ["propKg"] = snap.PropellantKg.ToString("0.###", CultureInfo.InvariantCulture),
+                ["propUsedKg"] = snap.PropellantUsedKg.ToString("0.###", CultureInfo.InvariantCulture),
+                ["propCapKg"] = snap.PropellantCapacityKg.ToString("0.###", CultureInfo.InvariantCulture),
                 ["thc"] = Vec(input.Translation),
                 ["rhc"] = Vec(input.Rotation),
                 ["zEnable"] = input.VerticalEnable ? "true" : "false",
@@ -94,17 +103,17 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
     {
         Actions =
         [
-            new AgentAction { Id = SpaceflightHelmActionIds.SetHelm, Label = "Set helm", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.ClearHelm, Label = "Clear helm", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.Pause, Label = "Pause", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.Resume, Label = "Resume", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.Reset, Label = "Reset", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.SetCamera, Label = "Set camera", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.SetSas, Label = "Set SAS", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.SetScenario, Label = "Set scenario", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.SetMass, Label = "Set mass", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.SetClamps, Label = "Set clamps", Enabled = true },
-            new AgentAction { Id = SpaceflightHelmActionIds.SetCollar, Label = "Set collar", Enabled = true },
+            Mutate(SpaceflightHelmActionIds.SetHelm, "Set helm"),
+            Mutate(SpaceflightHelmActionIds.ClearHelm, "Clear helm"),
+            Mutate(SpaceflightHelmActionIds.Pause, "Pause"),
+            Mutate(SpaceflightHelmActionIds.Resume, "Resume"),
+            Mutate(SpaceflightHelmActionIds.Reset, "Reset"),
+            Mutate(SpaceflightHelmActionIds.SetCamera, "Set camera"),
+            Mutate(SpaceflightHelmActionIds.SetSas, "Set SAS"),
+            Mutate(SpaceflightHelmActionIds.SetScenario, "Set scenario"),
+            Mutate(SpaceflightHelmActionIds.SetMass, "Set mass"),
+            Mutate(SpaceflightHelmActionIds.SetClamps, "Set clamps"),
+            Mutate(SpaceflightHelmActionIds.SetCollar, "Set collar"),
         ],
     };
 
@@ -275,6 +284,14 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             SpaceflightHelmActionIds.SetSas,
             $"rot={(rotational ? "on" : "off")}; trans={(translational ? "on" : "off")}");
     }
+
+    private static AgentAction Mutate(string id, string label) =>
+        new() { Id = id, Label = label, Enabled = true, SafetyClass = AgentSafetyClass.Mutate };
+
+    private static string PredictLabel(HelmSnapshot snap) =>
+        snap.Contact.HasSample && snap.Target.RangeM <= 8f
+            ? HelmDockContactMeter.Label(snap.Contact.Rating)
+            : "";
 
     private AgentCommandResult Ok(string id, string message) =>
         new() { Ok = true, ActionId = id, Message = message, Snapshot = Snapshot() };

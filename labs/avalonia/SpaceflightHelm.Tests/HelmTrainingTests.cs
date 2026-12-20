@@ -11,15 +11,18 @@ namespace SpaceflightHelm.Tests;
 public sealed class HelmTrainingTests
 {
     [Test]
-    public async Task Default_camera_is_chase_and_frame_stays_body()
+    public async Task Default_camera_is_dock_and_frame_stays_body()
     {
         var session = new HelmSession();
         var host = new SpaceflightHelmAgentHost(session);
-        await Assert.That(host.Snapshot().Line("camera")).IsEqualTo("chase");
+        await Assert.That(host.Snapshot().Line("camera")).IsEqualTo("dock");
         await Assert.That(host.Snapshot().Line("frame")).IsEqualTo("body");
         await Assert.That(host.Snapshot().Line("scenario")).IsEqualTo("dock");
         await Assert.That(host.Snapshot().Line("clamps")).IsEqualTo("approach");
+        await Assert.That(host.Snapshot().Line("inhibit")).Contains("RANGE");
+        await Assert.That(host.Snapshot().Line("zEnable")).IsEqualTo("false");
         await Assert.That(float.Parse(host.Snapshot().Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(40f);
+        await Assert.That(float.Parse(host.Snapshot().Line("propKg"), System.Globalization.CultureInfo.InvariantCulture)).IsEqualTo(180_000f);
     }
 
     [Test]
@@ -104,14 +107,19 @@ public sealed class HelmTrainingTests
         sim.SetScenario(HelmScenarioKind.Dock);
         var snap = sim.Capture();
         HelmScene.CameraPose(snap, HelmCameraMode.Dock, out var eye, out var target, out var fovDeg);
-        var collar = CraftFrame.ToModeling(
-            HelmDockingTarget.CollarFaceWorld(snap.Position, snap.Orientation));
+        var collarWorld = HelmDockingTarget.CollarFaceWorld(snap.Position, snap.Orientation);
+        var mountWorld = snap.Position + Vector3.Transform(
+            HelmDockingTarget.PortDockCameraEyeBody,
+            Quaternion.Normalize(snap.Orientation));
+        var collar = CraftFrame.ToModeling(collarWorld);
         var port = CraftFrame.ToModeling(snap.Target.PortPosition);
         var look = Vector3.Normalize(target - eye);
         var halfFov = fovDeg * 0.5f * (MathF.PI / 180f);
+        await Assert.That(Vector3.Distance(CraftFrame.ToCraft(eye), mountWorld)).IsLessThan(0.05f);
+        await Assert.That(mountWorld.Z).IsGreaterThan(collarWorld.Z + HelmDockingTarget.CollarHalfUpM);
+        await Assert.That(Vector3.Distance(eye, collar)).IsLessThan(4f);
         await Assert.That(AngleTo(look, collar - eye)).IsLessThan(halfFov);
         await Assert.That(AngleTo(look, port - eye)).IsLessThan(halfFov);
-        await Assert.That(Vector3.Distance(eye, collar)).IsGreaterThan(8f);
     }
 
     [Test]
@@ -150,9 +158,9 @@ public sealed class HelmTrainingTests
         var sim = new HelmSimulation();
         sim.SetScenario(HelmScenarioKind.Dock);
         sim.Place(
-            HelmDockingTarget.DockedPosition + new Vector3(0.4f, -2f, -0.2f),
+            HelmDockingTarget.DockedPosition + new Vector3(0.15f, -1.2f, -0.1f),
             Quaternion.Identity,
-            new Vector3(0f, 0.1f, 0f));
+            new Vector3(0f, 0.08f, 0f));
         var ready = sim.Capture();
         await Assert.That(ready.Target.CaptureReady).IsTrue();
         await Assert.That(sim.TryEngageClamps()).IsTrue();
@@ -196,14 +204,65 @@ public sealed class HelmTrainingTests
         sim.Place(
             HelmDockingTarget.DockedPosition + new Vector3(0.1f, -0.4f, 0f),
             Quaternion.Identity,
-            new Vector3(0f, 0.48f, 0f));
+            new Vector3(0f, 0.14f, 0f));
         await Assert.That(sim.Capture().Target.CaptureReady).IsTrue();
         await Assert.That(sim.TryEngageClamps()).IsTrue();
         var locked = sim.Capture();
         await Assert.That(locked.Contact.Frozen).IsTrue();
-        await Assert.That(locked.Contact.RelativeForce).IsGreaterThan(0.80f);
-        await Assert.That(locked.Contact.Rating).IsEqualTo(HelmDockRating.Slam);
+        await Assert.That(locked.Contact.RelativeForce).IsGreaterThan(0.12f);
+        await Assert.That(locked.Contact.Rating).IsEqualTo(HelmDockRating.Soft);
         await Assert.That(locked.Contact.Rating).IsNotEqualTo(HelmDockRating.LikeButter);
+    }
+
+    [Test]
+    public async Task Capture_refuses_closing_above_the_berthing_limit()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0.1f, -0.4f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 0.48f, 0f));
+        var snap = sim.Capture();
+        await Assert.That(snap.Target.CaptureReady).IsFalse();
+        await Assert.That(snap.Target.Inhibit.HasFlag(HelmCaptureInhibit.Closing)).IsTrue();
+        await Assert.That(sim.TryEngageClamps()).IsFalse();
+    }
+
+    [Test]
+    public async Task Approach_corridor_tightens_near_the_port()
+    {
+        await Assert.That(HelmDockingTarget.CorridorClosingLimitMps(40f)).IsEqualTo(2.5f);
+        await Assert.That(HelmDockingTarget.CorridorClosingLimitMps(8f)).IsEqualTo(0.50f);
+        await Assert.That(HelmDockingTarget.CorridorClosingLimitMps(3f)).IsEqualTo(HelmDockingTarget.CaptureClosingMps);
+
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0f, -8f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 1.2f, 0f));
+        var snap = sim.Capture();
+        await Assert.That(snap.Target.CorridorOk).IsFalse();
+        await Assert.That(snap.Target.CorridorLimitMps).IsEqualTo(0.50f);
+    }
+
+    [Test]
+    public async Task Thruster_burn_consumes_propellant_and_reset_refills_the_tanks()
+    {
+        var sim = new HelmSimulation();
+        var start = sim.Capture().PropellantKg;
+        var pulse = HelmInput.Neutral with { Translation = new Vector3(1, 0, 0) };
+        for (var i = 0; i < 120; i++)
+            sim.Step(pulse);
+        var burned = sim.Capture();
+        await Assert.That(burned.PropellantUsedKg).IsGreaterThan(1.0);
+        await Assert.That(burned.PropellantKg).IsLessThan(start);
+
+        sim.Reset();
+        var restored = sim.Capture();
+        await Assert.That(restored.PropellantKg).IsEqualTo(start);
+        await Assert.That(restored.PropellantUsedKg).IsEqualTo(0);
     }
 
     [Test]
@@ -356,6 +415,7 @@ public sealed class HelmTrainingTests
         await Assert.That(snap.Line("collarPort")).IsEqualTo("open");
         await Assert.That(snap.Line("docked")).IsEqualTo("false");
         await Assert.That(snap.Line("rating")).IsEqualTo("");
+        await Assert.That(float.Parse(snap.Line("propKg"), System.Globalization.CultureInfo.InvariantCulture)).IsEqualTo(180_000f);
         await Assert.That(float.Parse(snap.Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(40f);
         await Assert.That(snap.Line("paused")).IsEqualTo("false");
     }

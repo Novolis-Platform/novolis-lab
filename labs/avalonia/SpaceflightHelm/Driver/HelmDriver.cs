@@ -193,8 +193,7 @@ public sealed class HelmDriver
         translation.Z = Larger(Larger(gatedPanelZ, keyUp), agentZ);
         var verticalEnable = keyZEnable
             || _panelVerticalEnable
-            || (_agentActive && _agentVerticalEnable)
-            || Math.Abs(translation.Z) < 1e-4f;
+            || (_agentActive && _agentVerticalEnable);
 
         if (_paused)
         {
