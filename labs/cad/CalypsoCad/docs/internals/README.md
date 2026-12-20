@@ -1,5 +1,7 @@
 # Calypso internals drawings (retired Node HTML)
 
+**Pending revised arrangement:** [CAL-INT-ARR-002](CAL-INT-ARR-002.md) specifies the author-approved changes to all three decks. The existing generated drawings remain the previous CAD baseline until all generation and acceptance gates pass.
+
 Terminology: [`CAL-STRUCT-GLOSSARY.md`](CAL-STRUCT-GLOSSARY.md) — structural / CAD glossary (ring frame vs BH, knuckle paths, sandwich decks, semantic pipeline).
 
 HTML blueprint sheets are emitted by **C#** only:
