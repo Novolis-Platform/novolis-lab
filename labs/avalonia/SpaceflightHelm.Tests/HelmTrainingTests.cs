@@ -120,6 +120,30 @@ public sealed class HelmTrainingTests
         await Assert.That(Vector3.Distance(eye, collar)).IsLessThan(4f);
         await Assert.That(AngleTo(look, collar - eye)).IsLessThan(halfFov);
         await Assert.That(AngleTo(look, port - eye)).IsLessThan(halfFov);
+        await Assert.That(HelmDockingTarget.PortDockCameraBody.Z)
+            .IsGreaterThan(HelmDockingTarget.CollarFaceBody.Z + HelmDockingTarget.CollarHalfUpM);
+
+        HelmScene.CameraPose(snap, HelmCameraMode.Chase, out var chaseEye, out _, out _);
+        var craft = CraftFrame.ToModeling(snap.Position);
+        var starboard = Vector3.Transform(Vector3.UnitZ, CraftFrame.ToModeling(snap.Orientation));
+        await Assert.That(Vector3.Dot(chaseEye - craft, -starboard)).IsGreaterThan(8f);
+    }
+
+    [Test]
+    public async Task Forward_camera_is_mounted_on_the_bow()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        var snap = sim.Capture();
+        HelmScene.CameraPose(snap, HelmCameraMode.Forward, out var eye, out var target, out _);
+        var bow = CraftFrame.ToModeling(
+            snap.Position + Vector3.Transform(
+                HelmDockingTarget.ForwardCameraBody,
+                Quaternion.Normalize(snap.Orientation)));
+        await Assert.That(Vector3.Distance(eye, bow)).IsLessThan(0.05f);
+        await Assert.That(Vector3.Distance(eye, CraftFrame.ToModeling(snap.Position)))
+            .IsLessThan(HelmDockingTarget.BowOffsetM);
+        await Assert.That(target.X).IsGreaterThan(eye.X);
     }
 
     [Test]

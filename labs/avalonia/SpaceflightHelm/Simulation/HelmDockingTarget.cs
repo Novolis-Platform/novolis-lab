@@ -55,18 +55,24 @@ public static class HelmDockingTarget
     public static Vector3 StarboardCollarCenterBody { get; } =
         StarboardCollarFaceBody + (CollarNormalBody * (CollarLengthM * 0.5f));
 
-    /// <summary>Hull camera above the Deck 0 port collar, looking outboard.</summary>
+    /// <summary>Camera housing sitting on top of the Deck 0 port collar.</summary>
     public static Vector3 PortDockCameraBody { get; } =
-        new(CollarFaceBody.X, HullHalfBeamM - 0.25f, CollarFaceBody.Z + CollarHalfUpM + 0.55f);
+        new(CollarFaceBody.X, CollarFaceBody.Y - 0.35f, CollarFaceBody.Z + CollarHalfUpM + 0.70f);
 
     public static Vector3 StarboardDockCameraBody { get; } =
-        new(StarboardCollarFaceBody.X, -(HullHalfBeamM - 0.25f), StarboardCollarFaceBody.Z + CollarHalfUpM + 0.55f);
+        new(StarboardCollarFaceBody.X, StarboardCollarFaceBody.Y + 0.35f, StarboardCollarFaceBody.Z + CollarHalfUpM + 0.70f);
 
     public static Vector3 PortDockCameraEyeBody { get; } =
-        PortDockCameraBody + new Vector3(0f, 0.45f, 0f);
+        PortDockCameraBody + new Vector3(0f, 0.85f, 0f);
 
     public static Vector3 PortDockCameraLookBody { get; } =
-        PortDockCameraEyeBody + new Vector3(0f, 5f, -3.0f);
+        PortDockCameraEyeBody + new Vector3(0.4f, 3.0f, -4.0f);
+
+    public static Vector3 ForwardCameraBody { get; } =
+        new(BowOffsetM - 1.6f, 0f, 4.2f);
+
+    public static Vector3 ForwardCameraLookBody { get; } =
+        ForwardCameraBody + new Vector3(24f, 0f, -1.2f);
 
     public static Vector3 DockedPosition { get; } = PortPosition - CollarFaceBody;
 

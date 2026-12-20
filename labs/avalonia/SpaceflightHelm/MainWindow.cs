@@ -68,22 +68,29 @@ internal sealed class MainWindow : Window
         _header.FontSize = 16;
         GraphicalProfileBinding.Bind(_header, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         _flight.FontFamily = GraphicalProfile.MonoFont;
+        _flight.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_flight, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         _demand.FontFamily = GraphicalProfile.MonoFont;
+        _demand.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_demand, TextBlock.ForegroundProperty, GraphicalProfile.MutedResourceKey);
         _target.FontFamily = GraphicalProfile.MonoFont;
+        _target.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_target, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         _thrusters.FontFamily = GraphicalProfile.MonoFont;
+        _thrusters.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_thrusters, TextBlock.ForegroundProperty, GraphicalProfile.MutedResourceKey);
         _clamps.FontFamily = GraphicalProfile.MonoFont;
+        _clamps.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_clamps, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         AgentProperties.SetId(_target, "helm.target");
         AgentProperties.SetId(_clamps, "helm.clamps");
         AgentProperties.SetId(_propellant, "helm.propellant");
         AgentProperties.SetId(_thrusters, "helm.thrusters");
         _propellant.FontFamily = GraphicalProfile.MonoFont;
+        _propellant.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_propellant, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         _input.FontFamily = GraphicalProfile.MonoFont;
+        _input.TextWrapping = TextWrapping.Wrap;
         GraphicalProfileBinding.Bind(_input, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         AgentProperties.SetId(_input, "helm.input");
 
@@ -157,7 +164,7 @@ internal sealed class MainWindow : Window
     {
         var camFwd = new Button { Content = "FWD" };
         var camChase = new Button { Content = "CHASE" };
-        var camDock = new Button { Content = "DOCK CAM" };
+        var camDock = new Button { Content = "PORT CAM" };
         var scenarioFree = new Button { Content = "FREE" };
         var scenarioDock = new Button { Content = "DOCKING" };
         var massEmpty = new Button { Content = "EMPTY" };
@@ -234,13 +241,14 @@ internal sealed class MainWindow : Window
 
         var right = new ScrollViewer
         {
-            Width = 360,
-            Margin = new Thickness(12),
+            Width = 340,
+            Margin = new Thickness(8, 8, 12, 8),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = new StackPanel
             {
-                Spacing = 8,
-                Children = { _target, _clamps, _propellant, _flight, _input, _demand, _thrusters },
+                Spacing = 10,
+                Children = { _target, _clamps, _propellant, _flight, _input, _thrusters, _demand },
             },
         };
 
@@ -251,7 +259,7 @@ internal sealed class MainWindow : Window
 
         var top = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("*,360"),
+            ColumnDefinitions = ColumnDefinitions.Parse("*,340"),
             MinHeight = 280,
         };
         top.Children.Add(viewColumn);
@@ -402,7 +410,7 @@ internal sealed class MainWindow : Window
         var cam = _session.Camera switch
         {
             HelmCameraMode.Forward => "FWD",
-            HelmCameraMode.Dock => "DOCK CAM",
+            HelmCameraMode.Dock => "PORT CAM",
             _ => "CHASE",
         };
         var source = _session.AgentActive ? "AGENT" : "MANUAL";
@@ -418,42 +426,40 @@ internal sealed class MainWindow : Window
             $"ATT   deg   R {snap.InertialEulerDeg.X:0.00}  P {snap.InertialEulerDeg.Y:0.00}  Y {snap.InertialEulerDeg.Z:0.00}{Environment.NewLine}" +
             $"RATE  deg/s R {RadToDeg(snap.BodyAngularRate.X):0.00}  P {RadToDeg(snap.BodyAngularRate.Y):0.00}  Y {RadToDeg(snap.BodyAngularRate.Z):0.00}";
         _target.Text = snap.Target.HasTarget
-            ? $"RELATIVE MOTION{Environment.NewLine}" +
-              $"  RANGE    {snap.Target.RangeM:0.00} m{Environment.NewLine}" +
-              $"  CLOSING  {snap.Target.ClosingMps:0.00} m/s{Environment.NewLine}" +
-              $"  LIMIT    {snap.Target.CorridorLimitMps:0.00} m/s{Environment.NewLine}" +
-              $"  CORRIDOR {(snap.Target.CorridorOk ? "OK" : "OVERSPEED")}{Environment.NewLine}" +
-              $"  TTC      {TimeToContactLabel(snap.Target)}{Environment.NewLine}" +
-              $"  LATERAL  {snap.Target.LateralDriftMps:0.00} m/s{Environment.NewLine}" +
-              $"  OFFSET   {snap.Target.OffsetBodyM.X:0.00} {snap.Target.OffsetBodyM.Y:0.00} {snap.Target.OffsetBodyM.Z:0.00} m"
-            : "RELATIVE MOTION  --";
+            ? $"RELATIVE{Environment.NewLine}" +
+              $"RANGE     {snap.Target.RangeM:0.00} m{Environment.NewLine}" +
+              $"CLOSING   {snap.Target.ClosingMps:0.00} m/s{Environment.NewLine}" +
+              $"LIMIT     {snap.Target.CorridorLimitMps:0.00} m/s{Environment.NewLine}" +
+              $"CORRIDOR  {(snap.Target.CorridorOk ? "OK" : "OVERSPEED")}{Environment.NewLine}" +
+              $"TTC       {TimeToContactLabel(snap.Target)}{Environment.NewLine}" +
+              $"LATERAL   {snap.Target.LateralDriftMps:0.00} m/s{Environment.NewLine}" +
+              $"OFFSET    {snap.Target.LateralOffsetM:0.00} m"
+            : "RELATIVE  --";
         _clamps.Text = snap.Target.HasTarget
-            ? $"DOCKING COLLARS{Environment.NewLine}" +
-              $"  PORT    {CollarLabel(snap.Target)}{Environment.NewLine}" +
-              $"  STBD    OPEN{Environment.NewLine}" +
-              $"  CAPTURE {CaptureLabel(snap.Target)}{Environment.NewLine}" +
-              $"  INHIBIT {HelmDockingTarget.InhibitLabel(snap.Target.Inhibit)}{Environment.NewLine}" +
-              $"  OFFSET  {snap.Target.LateralOffsetM:0.00} m{Environment.NewLine}" +
-              $"  ALIGN   {snap.Target.AlignDeg:0.00} deg{Environment.NewLine}" +
+            ? $"COLLARS{Environment.NewLine}" +
+              $"PORT      {CollarLabel(snap.Target)}{Environment.NewLine}" +
+              $"STBD      OPEN{Environment.NewLine}" +
+              $"CAPTURE   {CaptureLabel(snap.Target)}{Environment.NewLine}" +
+              $"INHIBIT   {HelmDockingTarget.InhibitLabel(snap.Target.Inhibit)}{Environment.NewLine}" +
+              $"ALIGN     {snap.Target.AlignDeg:0.00} deg{Environment.NewLine}" +
               ContactLines(snap.Contact, snap.Target)
-            : "DOCKING COLLARS  --";
+            : "COLLARS  --";
         _propellant.Text =
             $"PROPELLANT{Environment.NewLine}" +
-            $"  REMAIN  {snap.PropellantKg / 1000.0:0.00} t{Environment.NewLine}" +
-            $"  USED    {snap.PropellantUsedKg:0.0} kg{Environment.NewLine}" +
-            $"  TANKS   {snap.PropellantCapacityKg / 1000.0:0} t";
+            $"REMAIN    {snap.PropellantKg / 1000.0:0.00} t{Environment.NewLine}" +
+            $"USED      {snap.PropellantUsedKg:0.0} kg{Environment.NewLine}" +
+            $"TANKS     {snap.PropellantCapacityKg / 1000.0:0} t";
         var input = snap.LastInput;
         _input.Text =
-            $"HELM IN{Environment.NewLine}" +
-            $"  THC  FWD {input.Translation.X:0.00}  PORT {input.Translation.Y:0.00}  UP {input.Translation.Z:0.00}{Environment.NewLine}" +
-            $"  RHC  ROLL {input.Rotation.X:0.00}  PITCH {input.Rotation.Y:0.00}  YAW {input.Rotation.Z:0.00}{Environment.NewLine}" +
-            $"  ENG  {input.EngineThrottle * 100:0}%   Z {(input.VerticalEnable ? "ON" : "OFF")}";
+            $"HELM{Environment.NewLine}" +
+            $"THC  FWD {input.Translation.X:0.00}  PORT {input.Translation.Y:0.00}  UP {input.Translation.Z:0.00}{Environment.NewLine}" +
+            $"RHC  R {input.Rotation.X:0.00}  P {input.Rotation.Y:0.00}  Y {input.Rotation.Z:0.00}{Environment.NewLine}" +
+            $"ENG  {input.EngineThrottle * 100:0}%    Z {(input.VerticalEnable ? "ON" : "OFF")}";
         _demand.Text =
-            $"ENG CMD {snap.EngineCmd * 100:0}%   ACT {snap.EngineAct * 100:0}%{Environment.NewLine}" +
-            $"THC REQ  {Format(snap.RequestedForce)} N{Environment.NewLine}" +
-            $"THC DEL  {Format(snap.DeliveredForce)} N{Environment.NewLine}" +
-            $"RHC REQ  {Format(snap.RequestedTorque)} N·m{Environment.NewLine}" +
-            $"RHC DEL  {Format(snap.DeliveredTorque)} N·m";
+            $"DEMAND{Environment.NewLine}" +
+            $"ENG  CMD {snap.EngineCmd * 100:0}%  ACT {snap.EngineAct * 100:0}%{Environment.NewLine}" +
+            $"THC  {Format(snap.DeliveredForce)} N{Environment.NewLine}" +
+            $"RHC  {Format(snap.DeliveredTorque)} N·m";
         _thrusters.Text = FormatThrusters(snap.Thrusters);
     }
 
@@ -530,21 +536,21 @@ internal sealed class MainWindow : Window
     private static string ContactLines(HelmDockContact contact, HelmTargetSolution target)
     {
         if (!contact.HasSample)
-            return "  CONTACT  --";
+            return "CONTACT   --";
         if (!contact.Frozen)
         {
             var predict = target.RangeM <= 8f
                 ? HelmDockContactMeter.Label(contact.Rating)
                 : "--";
-            return $"  CLOSING FORCE  {contact.ForceN / 1000f:0.0} kN{Environment.NewLine}" +
-                   $"  RELATIVE {contact.RelativeForce:0.000}{Environment.NewLine}" +
-                   $"  PREDICT  {predict}{Environment.NewLine}" +
-                   "  RATING   --";
+            return $"FORCE     {contact.ForceN / 1000f:0.0} kN{Environment.NewLine}" +
+                   $"RELATIVE  {contact.RelativeForce:0.000}{Environment.NewLine}" +
+                   $"PREDICT   {predict}{Environment.NewLine}" +
+                   "RATING    --";
         }
 
-        return $"  CONTACT  {contact.ForceN / 1000f:0.0} kN{Environment.NewLine}" +
-               $"  RELATIVE {contact.RelativeForce:0.000}{Environment.NewLine}" +
-               $"  RATING   {HelmDockContactMeter.Label(contact.Rating)}";
+        return $"CONTACT   {contact.ForceN / 1000f:0.0} kN{Environment.NewLine}" +
+               $"RELATIVE  {contact.RelativeForce:0.000}{Environment.NewLine}" +
+               $"RATING    {HelmDockContactMeter.Label(contact.Rating)}";
     }
 
     private static string CollarLabel(HelmTargetSolution target) =>
@@ -575,18 +581,19 @@ internal sealed class MainWindow : Window
 
     private static string FormatThrusters(HelmThrusterSample[] samples)
     {
-        var lines = new string[samples.Length + 1];
-        lines[0] = "THRUSTERS";
-        for (var i = 0; i < samples.Length; i++)
+        var firing = 0;
+        var saturated = new List<string>();
+        foreach (var sample in samples)
         {
-            var sample = samples[i];
-            var mark = sample.Saturated ? " SAT" : "";
-            lines[i + 1] = string.Create(
-                CultureInfo.InvariantCulture,
-                $"  {sample.Id} {sample.Fraction * 100:0}%{mark}");
+            if (sample.Fraction >= 0.02)
+                firing++;
+            if (sample.Saturated)
+                saturated.Add(sample.Id);
         }
 
-        return string.Join(Environment.NewLine, lines);
+        if (saturated.Count == 0)
+            return $"RCS  {firing} FIRING";
+        return $"RCS  {firing} FIRING{Environment.NewLine}  SAT  {string.Join(" ", saturated)}";
     }
 
     private static string SasLabel(HelmInput input)

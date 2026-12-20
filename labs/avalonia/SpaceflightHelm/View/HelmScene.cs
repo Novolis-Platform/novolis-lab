@@ -15,6 +15,7 @@ internal sealed class HelmScene
     public MeshNode StarboardHatch { get; }
     public MeshNode PortDockCamera { get; }
     public MeshNode StarboardDockCamera { get; }
+    public MeshNode ForwardCamera { get; }
     public MaterialNode PortCollarMaterial { get; }
     public MaterialNode AirlockMaterial { get; }
     public GroupNode StationRoot { get; }
@@ -61,15 +62,31 @@ internal sealed class HelmScene
         {
             Name = "DockCameraHousing",
             ParentId = root.Id,
-            Color = [0.22f, 0.26f, 0.32f],
-            Metallic = 0.45f,
+            Color = [0.92f, 0.74f, 0.28f],
+            Metallic = 0.35f,
         };
+        var hullMaterial = new MaterialNode
+        {
+            Name = "HullSteel",
+            ParentId = root.Id,
+            Color = [0.62f, 0.66f, 0.70f],
+            Metallic = 0.28f,
+        };
+        var stationMaterial = new MaterialNode
+        {
+            Name = "StationSteel",
+            ParentId = root.Id,
+            Color = [0.62f, 0.68f, 0.74f],
+            Metallic = 0.22f,
+        };
+        Hull.MaterialId = hullMaterial.Id;
         PortCollar = CreateSideCollar("PortCollar", CraftRoot.Id, PortCollarMaterial.Id, HelmDockingTarget.CollarCenterBody);
         PortHatch = CreateSideHatch("PortHatch", CraftRoot.Id, hatchMaterial.Id, HelmDockingTarget.CollarFaceBody, outward: 1f);
         StarboardCollar = CreateSideCollar("StarboardCollar", CraftRoot.Id, starboardMaterial.Id, HelmDockingTarget.StarboardCollarCenterBody);
         StarboardHatch = CreateSideHatch("StarboardHatch", CraftRoot.Id, hatchMaterial.Id, HelmDockingTarget.StarboardCollarFaceBody, outward: -1f);
         PortDockCamera = CreateDockCamera("PortDockCamera", CraftRoot.Id, cameraMaterial.Id, HelmDockingTarget.PortDockCameraBody);
         StarboardDockCamera = CreateDockCamera("StarboardDockCamera", CraftRoot.Id, cameraMaterial.Id, HelmDockingTarget.StarboardDockCameraBody);
+        ForwardCamera = CreateDockCamera("ForwardCamera", CraftRoot.Id, cameraMaterial.Id, HelmDockingTarget.ForwardCameraBody);
         StationRoot = new GroupNode { Name = "Station", ParentId = root.Id };
         VelocityRoot = new GroupNode { Name = "Velocity", ParentId = root.Id };
         InertialRoot = new GroupNode { Name = "Inertial", ParentId = root.Id };
@@ -82,21 +99,29 @@ internal sealed class HelmScene
         };
         Document.Nodes.AddRange(
         [
-            root, CraftRoot, Hull, PortCollarMaterial, AirlockMaterial, starboardMaterial, hatchMaterial, cameraMaterial,
-            PortCollar, PortHatch, StarboardCollar, StarboardHatch, PortDockCamera, StarboardDockCamera,
+            root, CraftRoot, Hull, PortCollarMaterial, AirlockMaterial, starboardMaterial, hatchMaterial, cameraMaterial, hullMaterial, stationMaterial,
+            PortCollar, PortHatch, StarboardCollar, StarboardHatch, PortDockCamera, StarboardDockCamera, ForwardCamera,
             StationRoot, VelocityRoot, InertialRoot, VelocityArrow,
         ]);
-        AddStation();
+        AddStation(stationMaterial.Id);
         AddInertialTriad();
+        InertialRoot.Visible = false;
+        VelocityRoot.Visible = false;
 
-        var key = new LightNode
+        Document.Nodes.Add(new LightNode
         {
             Name = "Key",
             ParentId = root.Id,
-            Intensity = 2.4f,
-            Transform = new SceneTransform { Position = [40, 50, 30] },
-        };
-        Document.Nodes.Add(key);
+            Intensity = 6f,
+            Transform = new SceneTransform { Position = [80, 40, 50] },
+        });
+        Document.Nodes.Add(new LightNode
+        {
+            Name = "Fill",
+            ParentId = root.Id,
+            Intensity = 3.2f,
+            Transform = new SceneTransform { Position = [-40, 20, 30] },
+        });
 
         for (var i = 0; i < 22; i++)
         {
@@ -131,23 +156,13 @@ internal sealed class HelmScene
         StationRoot.Visible = true;
         StationHull.Visible = true;
         AirlockCollar.Visible = true;
+        InertialRoot.Visible = false;
+        VelocityRoot.Visible = false;
         var collarColor = snapshot.Target.Clamps == HelmClampStatus.Locked
             ? CollarLocked
             : snapshot.Target.CaptureReady ? CollarReady : CollarOpen;
         PortCollarMaterial.Color = collarColor;
         AirlockMaterial.Color = collarColor;
-
-        var speed = snapshot.WorldVelocity.Length();
-        VelocityRoot.Visible = speed > 0.05f;
-        if (VelocityRoot.Visible)
-        {
-            var direction = CraftFrame.ToModeling(Vector3.Normalize(snapshot.WorldVelocity));
-            var length = Math.Clamp(speed * 6f, 6f, 36f);
-            VelocityArrow.Size = [1.8f, length, 1.8f];
-            var tip = position + (direction * (length * 0.5f + 8f));
-            VelocityRoot.Transform.Position = [tip.X, tip.Y, tip.Z];
-            VelocityRoot.Transform.RotationDeg = AlignYTo(direction);
-        }
 
         InertialRoot.Transform.Position = [position.X, position.Y, position.Z];
         InertialRoot.Transform.RotationDeg = [0, 0, 0];
@@ -168,22 +183,31 @@ internal sealed class HelmScene
         switch (camera)
         {
             case HelmCameraMode.Forward:
-                eye = position + (forward * 36f) + (up * 4f);
-                target = eye + (forward * 40f);
+                var bowOrientation = Quaternion.Normalize(snapshot.Orientation);
+                eye = CraftFrame.ToModeling(
+                    snapshot.Position + Vector3.Transform(HelmDockingTarget.ForwardCameraBody, bowOrientation));
+                target = CraftFrame.ToModeling(
+                    snapshot.Position + Vector3.Transform(HelmDockingTarget.ForwardCameraLookBody, bowOrientation));
                 return;
             case HelmCameraMode.Dock:
-                // Hull camera above the Deck 0 port collar. The mount rides
-                // with the ship; the look stays outboard along the collar.
+                // PORT CAM sits on top of the Deck 0 port collar and looks
+                // down-outboard so the collar and station port stay in frame.
                 var orientationCraft = Quaternion.Normalize(snapshot.Orientation);
                 var eyeCraft = snapshot.Position + Vector3.Transform(HelmDockingTarget.PortDockCameraEyeBody, orientationCraft);
                 var lookCraft = snapshot.Position + Vector3.Transform(HelmDockingTarget.PortDockCameraLookBody, orientationCraft);
                 eye = CraftFrame.ToModeling(eyeCraft);
                 target = CraftFrame.ToModeling(lookCraft);
-                fovDeg = 88f;
+                fovDeg = 110f;
                 return;
             default:
-                eye = position - (forward * 96f) + (up * 22f);
-                target = position + (forward * 18f);
+                // Port-quarter chase: keep the collar housing and the station in frame.
+                var collar = CraftFrame.ToModeling(
+                    HelmDockingTarget.CollarFaceWorld(snapshot.Position, snapshot.Orientation));
+                var port = CraftFrame.ToModeling(snapshot.Target.PortPosition);
+                var portSide = -Vector3.Transform(Vector3.UnitZ, orientation);
+                eye = collar - (forward * 28f) + (up * 14f) + (portSide * 22f);
+                target = (collar + port) * 0.5f;
+                fovDeg = 70f;
                 return;
         }
     }
@@ -242,7 +266,7 @@ internal sealed class HelmScene
             Name = name,
             ParentId = parentId,
             Primitive = MeshPrimitiveKind.Box,
-            Size = [0.55f, 0.38f, 0.42f],
+            Size = [1.8f, 1.05f, 1.15f],
             MaterialId = materialId,
             Transform = new SceneTransform
             {
@@ -276,7 +300,7 @@ internal sealed class HelmScene
         };
     }
 
-    private void AddStation()
+    private void AddStation(Guid stationMaterialId)
     {
         var center = CraftFrame.ToModeling(HelmDockingTarget.StationCenter);
         var face = CraftFrame.ToModeling(HelmDockingTarget.StationFace);
@@ -289,6 +313,7 @@ internal sealed class HelmScene
             Primitive = MeshPrimitiveKind.Cylinder,
             Size = [HelmDockingTarget.StationRadiusM * 2f, HelmDockingTarget.StationLengthM, HelmDockingTarget.StationRadiusM * 2f],
             Segments = 24,
+            MaterialId = stationMaterialId,
             Visible = true,
             Transform = new SceneTransform
             {
