@@ -261,6 +261,106 @@ public sealed class HelmTrainingTests
     }
 
     [Test]
+    public async Task Port_collar_cannot_pass_through_the_station_mating_plane()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0f, -0.8f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 1.6f, 0f));
+        var drive = HelmInput.Neutral with { Translation = new Vector3(0f, 1f, 0f) };
+        for (var i = 0; i < 180; i++)
+            sim.Step(drive);
+
+        var snap = sim.Capture();
+        var collar = HelmDockingTarget.CollarFaceWorld(snap.Position, snap.Orientation);
+        await Assert.That(collar.Y).IsLessThanOrEqualTo(HelmDockingTarget.PortPosition.Y + 0.03f);
+        await Assert.That(snap.Position.Y).IsLessThanOrEqualTo(HelmDockingTarget.DockedPosition.Y + 0.03f);
+        await Assert.That(snap.Target.RangeM).IsLessThan(0.2f);
+        await Assert.That(snap.Contact.RelativeSpeedMps).IsGreaterThan(0.4f);
+        await Assert.That(snap.Contact.Rating).IsEqualTo(HelmDockRating.Slam);
+    }
+
+    [Test]
+    public async Task Hull_stops_on_the_airlock_protrusion_when_the_collar_is_missed()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            new Vector3(22.25f, 20f, 2.5f),
+            Quaternion.Identity,
+            new Vector3(0f, 1.2f, 0f));
+        var drive = HelmInput.Neutral with { Translation = new Vector3(0f, 1f, 0f) };
+        for (var i = 0; i < 240; i++)
+            sim.Step(drive);
+
+        var snap = sim.Capture();
+        await Assert.That(snap.Position.Y + HelmDockingTarget.HullHalfBeamM)
+            .IsLessThanOrEqualTo(HelmDockingTarget.PortPosition.Y + 0.05f);
+        await Assert.That(snap.Position.Y).IsLessThan(HelmDockingTarget.DockedPosition.Y + 2f);
+    }
+
+    [Test]
+    public async Task Hull_cannot_enter_the_station_cylinder()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Free);
+        var inside = HelmDockingTarget.StationCenter + new Vector3(0f, -20f, 0f);
+        sim.Place(inside, Quaternion.Identity, Vector3.Zero);
+        sim.Step(HelmInput.Neutral);
+        var snap = sim.Capture();
+        var radial = new Vector3(0f, snap.Position.Y - HelmDockingTarget.StationCenter.Y, snap.Position.Z - HelmDockingTarget.StationCenter.Z);
+        await Assert.That(radial.Length()).IsGreaterThan(HelmDockingTarget.StationRadiusM - HelmDockingTarget.HullHalfBeamM);
+    }
+
+    [Test]
+    public async Task Reset_restores_the_docking_drill_from_a_locked_collar()
+    {
+        var session = new HelmSession();
+        var host = new SpaceflightHelmAgentHost(session);
+        host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetScenario,
+            Params = { ["scenario"] = "dock" },
+        });
+        host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetMass,
+            Params = { ["mass"] = "loaded" },
+        });
+        host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetSas,
+            Params = { ["rotational"] = "true", ["translational"] = "true" },
+        });
+        session.Simulation.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0.1f, -0.4f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 0.03f, 0f));
+        session.Advance(0);
+        await Assert.That(host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetCollar,
+            Params = { ["lock"] = "true" },
+        }).Ok).IsTrue();
+
+        var reset = host.Execute(new AgentCommand { ActionId = SpaceflightHelmActionIds.Reset });
+        await Assert.That(reset.Ok).IsTrue();
+        var snap = host.Snapshot();
+        await Assert.That(snap.Line("scenario")).IsEqualTo("dock");
+        await Assert.That(snap.Line("camera")).IsEqualTo("dock");
+        await Assert.That(snap.Line("mass")).IsEqualTo("empty");
+        await Assert.That(snap.Line("sasRot")).IsEqualTo("false");
+        await Assert.That(snap.Line("sasTrans")).IsEqualTo("false");
+        await Assert.That(snap.Line("collarPort")).IsEqualTo("open");
+        await Assert.That(snap.Line("docked")).IsEqualTo("false");
+        await Assert.That(snap.Line("rating")).IsEqualTo("");
+        await Assert.That(float.Parse(snap.Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(40f);
+        await Assert.That(snap.Line("paused")).IsEqualTo("false");
+    }
+
+    [Test]
     public async Task Mass_set_updates_snapshot()
     {
         var host = new SpaceflightHelmAgentHost(new HelmSession());

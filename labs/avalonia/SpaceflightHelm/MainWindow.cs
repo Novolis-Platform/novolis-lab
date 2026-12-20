@@ -197,6 +197,7 @@ internal sealed class MainWindow : Window
             ResetMomentaryUi();
             RefreshSasToggles();
             _throttle.SetValue(0);
+            _viewport.SetCamera(_session.Camera);
         };
         collarLock.Click += (_, _) => _session.TryEngageClamps();
         collarUnlock.Click += (_, _) => _session.ReleaseClamps();

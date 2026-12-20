@@ -23,6 +23,7 @@ public sealed class HelmSimulation
     private bool _paused;
     private bool _docked;
     private HelmDockContact _contact = HelmDockContact.None;
+    private HelmDockContact _touch = HelmDockContact.None;
     private HelmScenarioKind _scenario = HelmScenarioKind.Dock;
 
     public HelmSimulation(HelmDartDefinition? craft = null)
@@ -73,6 +74,7 @@ public sealed class HelmSimulation
         _paused = false;
         _docked = false;
         _contact = HelmDockContact.None;
+        _touch = HelmDockContact.None;
         Array.Clear(_thrusts);
     }
 
@@ -85,7 +87,7 @@ public sealed class HelmSimulation
         if (!snap.Target.CaptureReady)
             return false;
 
-        _contact = MeasureContact(frozen: true);
+        _contact = _touch.HasSample ? _touch with { Frozen = true } : MeasureContact(frozen: true);
         _docked = true;
         HoldDocked();
         return true;
@@ -98,6 +100,7 @@ public sealed class HelmSimulation
 
         _docked = false;
         _contact = HelmDockContact.None;
+        _touch = HelmDockContact.None;
         HoldDocked();
         _body.Velocity = -HelmDockingTarget.ApproachAxis * HelmDockingTarget.ReleasePushMps;
         return true;
@@ -154,6 +157,21 @@ public sealed class HelmSimulation
             out _deliveredTorque,
             out _engineAct);
         HelmIntegrator.Step(_body, _craft, _deliveredForce, _deliveredTorque, PhysicsDt);
+        var incoming = MeasureContact(frozen: false);
+        var hit = HelmStationCollision.Resolve(_body);
+        if (hit.CollarPlane && (!_touch.HasSample || incoming.RelativeSpeedMps >= _touch.RelativeSpeedMps))
+            _touch = incoming;
+        else if (_touch.HasSample)
+        {
+            var range = HelmDockingTarget.Solve(
+                _body.Position,
+                _body.Orientation,
+                QuaternionAngularInverseRotate(_body.Velocity, _body.Orientation),
+                _body.AngularVelocityBody,
+                locked: false).RangeM;
+            if (range > 0.35f)
+                _touch = HelmDockContact.None;
+        }
         _tick++;
     }
 
@@ -188,7 +206,16 @@ public sealed class HelmSimulation
             CaptureThrusters(),
             worldVelocity,
             InertialEulerDeg(orientation),
-            _docked ? _contact : MeasureContact(frozen: false));
+            ContactSample());
+    }
+
+    private HelmDockContact ContactSample()
+    {
+        if (_docked)
+            return _contact;
+        if (_touch.HasSample)
+            return _touch;
+        return MeasureContact(frozen: false);
     }
 
     private HelmDockContact MeasureContact(bool frozen)

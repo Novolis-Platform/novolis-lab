@@ -24,7 +24,9 @@ A slow frame drops excess catch-up time and keeps the flight loop running. Escap
 
 Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects the dock camera. FREE starts at the origin with the station still alongside. FWD / CHASE / DOCK only change the view.
 
-LOCK COLLAR mates the port docking collar when CAPTURE reads READY: range, closing, lateral drift, offset, alignment, and rates. UNLOCK COLLAR releases the collar with a small push away from the port. The starboard collar stays OPEN on this drill. The port collar and station airlock tint cyan when capture is ready and green when locked.
+RESET restores the current drill: approach or origin, unlocked collars, EMPTY mass, SAS off, gains at 100%, and the scenario camera.
+
+The station cylinder, airlock protrusion, and port mating plane are solid. The hull and collars stop on contact and cannot fly through. LOCK COLLAR mates the port docking collar when CAPTURE reads READY: range, closing, lateral drift, offset, alignment, and rates. UNLOCK COLLAR releases the collar with a small push away from the port. The starboard collar stays OPEN on this drill. The port collar and station airlock tint cyan when capture is ready and green when locked.
 
 On contact the helm measures collar arrest force `F = m |v_collar| / 0.40 s` and a relative force against the capture-limit arrest. Smoothness runs LIKE BUTTER, SOFT, FIRM, HARD, SLAM. LIKE BUTTER is relative force at or below 0.12. The rating freezes with the collar lock.
 

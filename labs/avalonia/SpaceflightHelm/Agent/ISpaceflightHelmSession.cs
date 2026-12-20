@@ -13,7 +13,7 @@ namespace SpaceflightHelm.Agent;
 [AgentAction("helm.clear", Summary = "Release agent helm; panel and keyboard remain")]
 [AgentAction("pause", Summary = "Pause the helm clock")]
 [AgentAction("resume", Summary = "Resume the helm clock")]
-[AgentAction("reset", Summary = "Reset craft, controls, and camera")]
+[AgentAction("reset", Summary = "Reset the current drill: craft, collar, mass, controls, and scenario camera")]
 [AgentAction("camera.set", Summary = "FWD, CHASE, or DOCK camera; does not change the body control frame", Params = "chase?; mode|fwd,chase,dock")]
 [AgentAction("sas.set", Summary = "Toggle rotational and translational SAS smoothing", Params = "rotational?; translational?")]
 [AgentAction("scenario.set", Summary = "FREE flight or DOCKING drill; docking brings dock camera, relative motion, and collar lock", Params = "scenario|free,dock")]

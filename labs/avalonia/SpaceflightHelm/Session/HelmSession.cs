@@ -7,7 +7,7 @@ namespace SpaceflightHelm.Session;
 public sealed class HelmSession
 {
     private readonly object _gate = new();
-    private readonly FixedStepAccumulator _accumulator = new(HelmSimulation.PhysicsDt);
+    private FixedStepAccumulator _accumulator = new(HelmSimulation.PhysicsDt);
     private readonly HelmDriver _driver = new();
     private readonly HelmSimulation _simulation = new();
     private HelmCameraMode _camera = HelmCameraMode.Chase;
@@ -148,8 +148,12 @@ public sealed class HelmSession
         lock (_gate)
         {
             _driver.ResetControls();
+            _simulation.SetMass(HelmMassKind.Empty);
             _simulation.Reset();
-            _camera = HelmCameraMode.Chase;
+            _accumulator = new FixedStepAccumulator(HelmSimulation.PhysicsDt);
+            _camera = _simulation.Scenario == HelmScenarioKind.Dock
+                ? HelmCameraMode.Dock
+                : HelmCameraMode.Chase;
             Snapshot = _simulation.Capture();
         }
     }
