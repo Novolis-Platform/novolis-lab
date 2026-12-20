@@ -170,6 +170,83 @@ public sealed class HelmTrainingTests
     }
 
     [Test]
+    public async Task Gentle_dock_measures_contact_force_and_rates_like_butter()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0.1f, -0.4f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 0.03f, 0f));
+        await Assert.That(sim.Capture().Target.CaptureReady).IsTrue();
+        await Assert.That(sim.TryEngageClamps()).IsTrue();
+        var locked = sim.Capture();
+        await Assert.That(locked.Contact.Frozen).IsTrue();
+        await Assert.That(locked.Contact.ForceN).IsGreaterThan(0f);
+        await Assert.That(locked.Contact.RelativeForce).IsLessThanOrEqualTo(0.12f);
+        await Assert.That(locked.Contact.Rating).IsEqualTo(HelmDockRating.LikeButter);
+        await Assert.That(HelmDockContactMeter.Label(locked.Contact.Rating)).IsEqualTo("LIKE BUTTER");
+    }
+
+    [Test]
+    public async Task Fast_legal_dock_rates_below_like_butter()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0.1f, -0.4f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 0.48f, 0f));
+        await Assert.That(sim.Capture().Target.CaptureReady).IsTrue();
+        await Assert.That(sim.TryEngageClamps()).IsTrue();
+        var locked = sim.Capture();
+        await Assert.That(locked.Contact.Frozen).IsTrue();
+        await Assert.That(locked.Contact.RelativeForce).IsGreaterThan(0.80f);
+        await Assert.That(locked.Contact.Rating).IsEqualTo(HelmDockRating.Slam);
+        await Assert.That(locked.Contact.Rating).IsNotEqualTo(HelmDockRating.LikeButter);
+    }
+
+    [Test]
+    public async Task Collar_lock_and_unlock_round_trip_on_the_agent_surface()
+    {
+        var session = new HelmSession();
+        var host = new SpaceflightHelmAgentHost(session);
+        session.Simulation.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0.1f, -0.4f, 0f),
+            Quaternion.Identity,
+            new Vector3(0f, 0.03f, 0f));
+        session.Advance(0);
+        var locked = host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetCollar,
+            Params = { ["lock"] = "true" },
+        });
+        await Assert.That(locked.Ok).IsTrue();
+        await Assert.That(host.Snapshot().Line("collarPort")).IsEqualTo("locked");
+        await Assert.That(host.Snapshot().Line("collarStbd")).IsEqualTo("open");
+        await Assert.That(host.Snapshot().Line("rating")).IsEqualTo("LIKE BUTTER");
+
+        var unlocked = host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetCollar,
+            Params = { ["lock"] = "false" },
+        });
+        await Assert.That(unlocked.Ok).IsTrue();
+        await Assert.That(host.Snapshot().Line("collarPort")).IsNotEqualTo("locked");
+        await Assert.That(host.Snapshot().Line("docked")).IsEqualTo("false");
+
+        session.Reset();
+        session.Advance(0);
+        var refused = host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetCollar,
+            Params = { ["lock"] = "true" },
+        });
+        await Assert.That(refused.Ok).IsFalse();
+        await Assert.That(host.Snapshot().Line("collarPort")).IsEqualTo("open");
+    }
+
+    [Test]
     public async Task Docked_pose_mates_the_port_airlock_collar_to_the_station()
     {
         var face = HelmDockingTarget.CollarFaceWorld(

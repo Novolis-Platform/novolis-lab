@@ -12,4 +12,5 @@ public static class SpaceflightHelmActionIds
     public const string SetScenario = "scenario.set";
     public const string SetMass = "mass.set";
     public const string SetClamps = "clamps.set";
+    public const string SetCollar = "collar.set";
 }

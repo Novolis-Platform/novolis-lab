@@ -24,7 +24,9 @@ A slow frame drops excess catch-up time and keeps the flight loop running. Escap
 
 Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects the dock camera. FREE starts at the origin with the station still alongside. FWD / CHASE / DOCK only change the view.
 
-CLAMP locks the ship when the port airlock collar is inside the capture envelope: range, closing, lateral drift, offset, alignment, and rates. RELEASE undocks with a small push away from the port.
+LOCK COLLAR mates the port docking collar when CAPTURE reads READY: range, closing, lateral drift, offset, alignment, and rates. UNLOCK COLLAR releases the collar with a small push away from the port. The starboard collar stays OPEN on this drill. The port collar and station airlock tint cyan when capture is ready and green when locked.
+
+On contact the helm measures collar arrest force `F = m |v_collar| / 0.40 s` and a relative force against the capture-limit arrest. Smoothness runs LIKE BUTTER, SOFT, FIRM, HARD, SLAM. LIKE BUTTER is relative force at or below 0.12. The rating freezes with the collar lock.
 
 The THC/RHC sticks, Z slider, yaw slider, throttle, and HELM IN readout follow the live command, including agent `helm.set` and keyboard. Grabbing a stick returns that control to the panel.
 
@@ -32,7 +34,7 @@ The THC/RHC sticks, Z slider, yaw slider, throttle, and HELM IN readout follow t
 
 HTTP `http://127.0.0.1:18799`. Snapshot is craft state; commands hold a separate agent helm so the panel loop does not overwrite it.
 
-Avalonia UI agent pipe: `novolis-avalonia-agent-spaceflighthelm`. Drive chrome with `ui.tree` / `ui.click` (`helm.sasRot`, `helm.scenarioDock`, `helm.camDock`, `helm.pause`, …).
+Avalonia UI agent pipe: `novolis-avalonia-agent-spaceflighthelm`. Drive chrome with `ui.tree` / `ui.click` (`helm.sasRot`, `helm.scenarioDock`, `helm.camDock`, `helm.collarLock`, `helm.collarUnlock`, `helm.pause`, …).
 
 ```powershell
 curl http://127.0.0.1:18799/agent/snapshot
@@ -45,7 +47,8 @@ curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"sas.set\",\"params\":{\"rotational\":\"true\",\"translational\":\"true\"}}"
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"scenario.set\",\"params\":{\"scenario\":\"dock\"}}"
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"mass.set\",\"params\":{\"mass\":\"loaded\"}}"
-curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"clamps.set\",\"params\":{\"engage\":\"true\"}}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"collar.set\",\"params\":{\"lock\":\"true\"}}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"collar.set\",\"params\":{\"lock\":\"false\"}}"
 ```
 
-Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`, `sas.set`, `scenario.set`, `mass.set`, `clamps.set`.
+Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`, `sas.set`, `scenario.set`, `mass.set`, `clamps.set`, `collar.set`.

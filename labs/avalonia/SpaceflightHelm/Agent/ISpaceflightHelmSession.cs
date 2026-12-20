@@ -16,7 +16,8 @@ namespace SpaceflightHelm.Agent;
 [AgentAction("reset", Summary = "Reset craft, controls, and camera")]
 [AgentAction("camera.set", Summary = "FWD, CHASE, or DOCK camera; does not change the body control frame", Params = "chase?; mode|fwd,chase,dock")]
 [AgentAction("sas.set", Summary = "Toggle rotational and translational SAS smoothing", Params = "rotational?; translational?")]
-[AgentAction("scenario.set", Summary = "FREE flight or DOCKING drill; docking brings dock camera, relative motion, and clamps", Params = "scenario|free,dock")]
+[AgentAction("scenario.set", Summary = "FREE flight or DOCKING drill; docking brings dock camera, relative motion, and collar lock", Params = "scenario|free,dock")]
 [AgentAction("mass.set", Summary = "EMPTY, LOADED, or ASYM mass configuration", Params = "mass|empty,loaded,asymmetric")]
-[AgentAction("clamps.set", Summary = "Engage docking clamps when the capture envelope is met, or release them", Params = "engage|true,false")]
+[AgentAction("clamps.set", Summary = "Lock or unlock the docking collar when the capture envelope is met", Params = "engage|true,false")]
+[AgentAction("collar.set", Summary = "Lock or unlock the port docking collar", Params = "lock|true,false")]
 public interface ISpaceflightHelmSession : IAgentHost;

@@ -13,6 +13,8 @@ internal sealed class HelmScene
     public MeshNode PortHatch { get; }
     public MeshNode StarboardCollar { get; }
     public MeshNode StarboardHatch { get; }
+    public MaterialNode PortCollarMaterial { get; }
+    public MaterialNode AirlockMaterial { get; }
     public GroupNode StationRoot { get; }
     public MeshNode StationHull { get; private set; } = null!;
     public MeshNode AirlockCollar { get; private set; } = null!;
@@ -26,11 +28,25 @@ internal sealed class HelmScene
         var root = new GroupNode { Name = "Scene" };
         CraftRoot = new GroupNode { Name = "Calypso", ParentId = root.Id };
         Hull = CreateHull(CraftRoot.Id);
-        var collarMaterial = new MaterialNode
+        PortCollarMaterial = new MaterialNode
         {
-            Name = "CollarSteel",
+            Name = "PortCollarSteel",
             ParentId = root.Id,
-            Color = [0.72f, 0.78f, 0.86f],
+            Color = CollarOpen,
+            Metallic = 0.35f,
+        };
+        AirlockMaterial = new MaterialNode
+        {
+            Name = "AirlockSteel",
+            ParentId = root.Id,
+            Color = CollarOpen,
+            Metallic = 0.35f,
+        };
+        var starboardMaterial = new MaterialNode
+        {
+            Name = "StarboardCollarSteel",
+            ParentId = root.Id,
+            Color = CollarOpen,
             Metallic = 0.35f,
         };
         var hatchMaterial = new MaterialNode
@@ -39,9 +55,9 @@ internal sealed class HelmScene
             ParentId = root.Id,
             Color = [0.18f, 0.22f, 0.28f],
         };
-        PortCollar = CreateSideCollar("PortCollar", CraftRoot.Id, collarMaterial.Id, HelmDockingTarget.CollarCenterBody);
+        PortCollar = CreateSideCollar("PortCollar", CraftRoot.Id, PortCollarMaterial.Id, HelmDockingTarget.CollarCenterBody);
         PortHatch = CreateSideHatch("PortHatch", CraftRoot.Id, hatchMaterial.Id, HelmDockingTarget.CollarFaceBody, outward: 1f);
-        StarboardCollar = CreateSideCollar("StarboardCollar", CraftRoot.Id, collarMaterial.Id, HelmDockingTarget.StarboardCollarCenterBody);
+        StarboardCollar = CreateSideCollar("StarboardCollar", CraftRoot.Id, starboardMaterial.Id, HelmDockingTarget.StarboardCollarCenterBody);
         StarboardHatch = CreateSideHatch("StarboardHatch", CraftRoot.Id, hatchMaterial.Id, HelmDockingTarget.StarboardCollarFaceBody, outward: -1f);
         StationRoot = new GroupNode { Name = "Station", ParentId = root.Id };
         VelocityRoot = new GroupNode { Name = "Velocity", ParentId = root.Id };
@@ -55,7 +71,7 @@ internal sealed class HelmScene
         };
         Document.Nodes.AddRange(
         [
-            root, CraftRoot, Hull, collarMaterial, hatchMaterial,
+            root, CraftRoot, Hull, PortCollarMaterial, AirlockMaterial, starboardMaterial, hatchMaterial,
             PortCollar, PortHatch, StarboardCollar, StarboardHatch,
             StationRoot, VelocityRoot, InertialRoot, VelocityArrow,
         ]);
@@ -104,6 +120,11 @@ internal sealed class HelmScene
         StationRoot.Visible = true;
         StationHull.Visible = true;
         AirlockCollar.Visible = true;
+        var collarColor = snapshot.Target.Clamps == HelmClampStatus.Locked
+            ? CollarLocked
+            : snapshot.Target.CaptureReady ? CollarReady : CollarOpen;
+        PortCollarMaterial.Color = collarColor;
+        AirlockMaterial.Color = collarColor;
 
         var speed = snapshot.WorldVelocity.Length();
         VelocityRoot.Visible = speed > 0.05f;
@@ -265,6 +286,7 @@ internal sealed class HelmScene
                 HelmDockingTarget.ProtrusionRadiusM * 2f,
             ],
             Segments = 16,
+            MaterialId = AirlockMaterial.Id,
             Visible = true,
             Transform = new SceneTransform
             {
@@ -295,6 +317,10 @@ internal sealed class HelmScene
             Transform = new SceneTransform { Position = position },
         });
     }
+
+    private static readonly float[] CollarOpen = [0.72f, 0.78f, 0.86f];
+    private static readonly float[] CollarReady = [0.35f, 0.78f, 0.92f];
+    private static readonly float[] CollarLocked = [0.42f, 0.82f, 0.55f];
 
     private static float[] AlignYTo(Vector3 direction)
     {

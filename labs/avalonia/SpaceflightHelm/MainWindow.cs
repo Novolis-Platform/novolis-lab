@@ -162,8 +162,8 @@ internal sealed class MainWindow : Window
         var pause = new Button { Content = "PAUSE" };
         var resume = new Button { Content = "RESUME" };
         var reset = new Button { Content = "RESET" };
-        var clamp = new Button { Content = "CLAMP" };
-        var release = new Button { Content = "RELEASE" };
+        var collarLock = new Button { Content = "LOCK COLLAR" };
+        var collarUnlock = new Button { Content = "UNLOCK COLLAR" };
         AgentProperties.SetId(camFwd, "helm.camFwd", AgentRoleNames.Button);
         AgentProperties.SetId(camChase, "helm.camChase", AgentRoleNames.Button);
         AgentProperties.SetId(camDock, "helm.camDock", AgentRoleNames.Button);
@@ -175,8 +175,8 @@ internal sealed class MainWindow : Window
         AgentProperties.SetId(pause, "helm.pause", AgentRoleNames.Button);
         AgentProperties.SetId(resume, "helm.resume", AgentRoleNames.Button);
         AgentProperties.SetId(reset, "helm.reset", AgentRoleNames.Button);
-        AgentProperties.SetId(clamp, "helm.clamp", AgentRoleNames.Button);
-        AgentProperties.SetId(release, "helm.release", AgentRoleNames.Button);
+        AgentProperties.SetId(collarLock, "helm.collarLock", AgentRoleNames.Button);
+        AgentProperties.SetId(collarUnlock, "helm.collarUnlock", AgentRoleNames.Button);
         camFwd.Click += (_, _) => SetCamera(HelmCameraMode.Forward);
         camChase.Click += (_, _) => SetCamera(HelmCameraMode.Chase);
         camDock.Click += (_, _) => SetCamera(HelmCameraMode.Dock);
@@ -198,8 +198,8 @@ internal sealed class MainWindow : Window
             RefreshSasToggles();
             _throttle.SetValue(0);
         };
-        clamp.Click += (_, _) => _session.TryEngageClamps();
-        release.Click += (_, _) => _session.ReleaseClamps();
+        collarLock.Click += (_, _) => _session.TryEngageClamps();
+        collarUnlock.Click += (_, _) => _session.ReleaseClamps();
 
         _header.TextWrapping = TextWrapping.Wrap;
         var headerBar = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6 };
@@ -207,7 +207,7 @@ internal sealed class MainWindow : Window
         foreach (var child in new Control[]
                  {
                      _sasRot, _sasTrans, scenarioFree, scenarioDock, massEmpty, massLoaded, massAsym,
-                     clamp, release, pause, resume, reset,
+                     collarLock, collarUnlock, pause, resume, reset,
                  })
         {
             child.Margin = new Thickness(0, 0, 8, 4);
@@ -428,10 +428,14 @@ internal sealed class MainWindow : Window
               $"  OFFSET   {snap.Target.OffsetBodyM.X:0.0} {snap.Target.OffsetBodyM.Y:0.0} {snap.Target.OffsetBodyM.Z:0.0} m"
             : "RELATIVE MOTION  --";
         _clamps.Text = snap.Target.HasTarget
-            ? $"DOCKING CLAMPS  {ClampLabel(snap.Target.Clamps)}{Environment.NewLine}" +
-              $"  OFFSET   {snap.Target.LateralOffsetM:0.00} m{Environment.NewLine}" +
-              $"  ALIGN    {snap.Target.Align:0.000}"
-            : "DOCKING CLAMPS  --";
+            ? $"DOCKING COLLARS{Environment.NewLine}" +
+              $"  PORT    {CollarLabel(snap.Target)}{Environment.NewLine}" +
+              $"  STBD    OPEN{Environment.NewLine}" +
+              $"  CAPTURE {CaptureLabel(snap.Target)}{Environment.NewLine}" +
+              $"  OFFSET  {snap.Target.LateralOffsetM:0.00} m{Environment.NewLine}" +
+              $"  ALIGN   {snap.Target.Align:0.000}{Environment.NewLine}" +
+              ContactLines(snap.Contact)
+            : "DOCKING COLLARS  --";
         var input = snap.LastInput;
         _input.Text =
             $"HELM IN{Environment.NewLine}" +
@@ -517,15 +521,36 @@ internal sealed class MainWindow : Window
             _ => null,
         };
 
-    private static string ClampLabel(HelmClampStatus clamps) =>
-        clamps switch
+    private static string ContactLines(HelmDockContact contact)
+    {
+        if (!contact.HasSample)
+            return "  CONTACT  --";
+        if (!contact.Frozen)
+        {
+            return $"  CLOSING FORCE  {contact.ForceN / 1000f:0.0} kN{Environment.NewLine}" +
+                   $"  RELATIVE {contact.RelativeForce:0.000}{Environment.NewLine}" +
+                   "  RATING   --";
+        }
+
+        return $"  CONTACT  {contact.ForceN / 1000f:0.0} kN{Environment.NewLine}" +
+               $"  RELATIVE {contact.RelativeForce:0.000}{Environment.NewLine}" +
+               $"  RATING   {HelmDockContactMeter.Label(contact.Rating)}";
+    }
+
+    private static string CollarLabel(HelmTargetSolution target) =>
+        target.Clamps switch
         {
             HelmClampStatus.Locked => "LOCKED",
-            HelmClampStatus.InRange => "IN RANGE",
-            HelmClampStatus.Approach => "APPROACH",
-            HelmClampStatus.Free => "FREE",
+            HelmClampStatus.InRange => "READY",
+            HelmClampStatus.Approach => "OPEN",
+            HelmClampStatus.Free => "OPEN",
             _ => "--",
         };
+
+    private static string CaptureLabel(HelmTargetSolution target) =>
+        target.Clamps == HelmClampStatus.Locked
+            ? "MATED"
+            : target.CaptureReady ? "READY" : "WAIT";
 
     private static string MassLabel(HelmMassKind mass) =>
         mass switch

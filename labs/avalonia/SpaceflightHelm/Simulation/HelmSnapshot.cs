@@ -23,4 +23,5 @@ public sealed record HelmSnapshot(
     HelmTargetSolution Target,
     HelmThrusterSample[] Thrusters,
     Vector3 WorldVelocity,
-    Vector3 InertialEulerDeg);
+    Vector3 InertialEulerDeg,
+    HelmDockContact Contact);

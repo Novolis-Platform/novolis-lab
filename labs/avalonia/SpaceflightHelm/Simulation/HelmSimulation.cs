@@ -22,6 +22,7 @@ public sealed class HelmSimulation
     private long _tick;
     private bool _paused;
     private bool _docked;
+    private HelmDockContact _contact = HelmDockContact.None;
     private HelmScenarioKind _scenario = HelmScenarioKind.Dock;
 
     public HelmSimulation(HelmDartDefinition? craft = null)
@@ -71,6 +72,7 @@ public sealed class HelmSimulation
         _tick = 0;
         _paused = false;
         _docked = false;
+        _contact = HelmDockContact.None;
         Array.Clear(_thrusts);
     }
 
@@ -83,6 +85,7 @@ public sealed class HelmSimulation
         if (!snap.Target.CaptureReady)
             return false;
 
+        _contact = MeasureContact(frozen: true);
         _docked = true;
         HoldDocked();
         return true;
@@ -94,6 +97,7 @@ public sealed class HelmSimulation
             return false;
 
         _docked = false;
+        _contact = HelmDockContact.None;
         HoldDocked();
         _body.Velocity = -HelmDockingTarget.ApproachAxis * HelmDockingTarget.ReleasePushMps;
         return true;
@@ -183,7 +187,22 @@ public sealed class HelmSimulation
             target,
             CaptureThrusters(),
             worldVelocity,
-            InertialEulerDeg(orientation));
+            InertialEulerDeg(orientation),
+            _docked ? _contact : MeasureContact(frozen: false));
+    }
+
+    private HelmDockContact MeasureContact(bool frozen)
+    {
+        var orientation = Quaternion.Normalize(_body.Orientation);
+        var bodyVelocity = QuaternionAngularInverseRotate(_body.Velocity, orientation);
+        var worldVelocity = Vector3.Transform(bodyVelocity, orientation);
+        return HelmDockContactMeter.Measure(
+            _body.Position,
+            orientation,
+            worldVelocity,
+            _body.AngularVelocityBody,
+            _craft.MassKg,
+            frozen);
     }
 
     public static HelmSnapshot[] Replay(IReadOnlyList<HelmInput> inputs, HelmDartDefinition? craft = null)

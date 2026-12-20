@@ -65,8 +65,14 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 ["lateral"] = snap.Target.HasTarget ? snap.Target.LateralDriftMps.ToString("0.###", CultureInfo.InvariantCulture) : "",
                 ["offset"] = snap.Target.HasTarget ? Vec(snap.Target.OffsetBodyM) : "",
                 ["clamps"] = ClampName(snap.Target.Clamps),
+                ["collarPort"] = CollarName(snap.Target),
+                ["collarStbd"] = "open",
                 ["capture"] = snap.Target.CaptureReady ? "true" : "false",
                 ["docked"] = snap.Target.Clamps == HelmClampStatus.Locked ? "true" : "false",
+                ["contactN"] = snap.Contact.HasSample ? snap.Contact.ForceN.ToString("0.###", CultureInfo.InvariantCulture) : "",
+                ["contactRel"] = snap.Contact.HasSample ? snap.Contact.RelativeForce.ToString("0.###", CultureInfo.InvariantCulture) : "",
+                ["contactSpeed"] = snap.Contact.HasSample ? snap.Contact.RelativeSpeedMps.ToString("0.###", CultureInfo.InvariantCulture) : "",
+                ["rating"] = snap.Contact.Frozen ? HelmDockContactMeter.Label(snap.Contact.Rating) : "",
                 ["thc"] = Vec(input.Translation),
                 ["rhc"] = Vec(input.Rotation),
                 ["zEnable"] = input.VerticalEnable ? "true" : "false",
@@ -98,6 +104,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             new AgentAction { Id = SpaceflightHelmActionIds.SetScenario, Label = "Set scenario", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetMass, Label = "Set mass", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetClamps, Label = "Set clamps", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.SetCollar, Label = "Set collar", Enabled = true },
         ],
     };
 
@@ -125,6 +132,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 SpaceflightHelmActionIds.SetScenario => DoSetScenario(command),
                 SpaceflightHelmActionIds.SetMass => DoSetMass(command),
                 SpaceflightHelmActionIds.SetClamps => DoSetClamps(command),
+                SpaceflightHelmActionIds.SetCollar => DoSetCollar(command),
                 _ => Fail(id, $"Unknown action '{id}'."),
             };
         }
@@ -234,19 +242,28 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
         return Ok(SpaceflightHelmActionIds.SetMass, MassName(_session.Capture().MassKind));
     }
 
-    private AgentCommandResult DoSetClamps(AgentCommand command)
+    private AgentCommandResult DoSetClamps(AgentCommand command) =>
+        SetCollarLock(
+            SpaceflightHelmActionIds.SetClamps,
+            !command.TryGetBool("engage", out var flag) || flag);
+
+    private AgentCommandResult DoSetCollar(AgentCommand command) =>
+        SetCollarLock(
+            SpaceflightHelmActionIds.SetCollar,
+            !command.TryGetBool("lock", out var flag) || flag);
+
+    private AgentCommandResult SetCollarLock(string actionId, bool locked)
     {
-        var engage = !command.TryGetBool("engage", out var flag) || flag;
-        if (engage)
+        if (locked)
         {
             return _session.TryEngageClamps()
-                ? Ok(SpaceflightHelmActionIds.SetClamps, "locked")
-                : Fail(SpaceflightHelmActionIds.SetClamps, "capture envelope not met.");
+                ? Ok(actionId, "locked")
+                : Fail(actionId, "capture envelope not met.");
         }
 
         return _session.ReleaseClamps()
-            ? Ok(SpaceflightHelmActionIds.SetClamps, "released")
-            : Fail(SpaceflightHelmActionIds.SetClamps, "clamps are not locked.");
+            ? Ok(actionId, "unlocked")
+            : Fail(actionId, "collar is not locked.");
     }
 
     private AgentCommandResult DoSetSas(AgentCommand command)
@@ -292,6 +309,14 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             HelmMassKind.Loaded => "loaded",
             HelmMassKind.Asymmetric => "asymmetric",
             _ => "empty",
+        };
+
+    private static string CollarName(HelmTargetSolution target) =>
+        target.Clamps switch
+        {
+            HelmClampStatus.Locked => "locked",
+            HelmClampStatus.InRange => "ready",
+            _ => "open",
         };
 
     private static string ClampName(HelmClampStatus clamps) =>

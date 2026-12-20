@@ -48,12 +48,14 @@ internal sealed class HelmViewport : Panel
             _session.Evaluator.NotifyNodeChanged(_scene.CraftRoot);
             _session.Evaluator.NotifyNodeChanged(_scene.Hull);
             _session.Evaluator.NotifyNodeChanged(_scene.PortCollar);
+            _session.Evaluator.NotifyNodeChanged(_scene.PortCollarMaterial);
             _session.Evaluator.NotifyNodeChanged(_scene.PortHatch);
             _session.Evaluator.NotifyNodeChanged(_scene.StarboardCollar);
             _session.Evaluator.NotifyNodeChanged(_scene.StarboardHatch);
             _session.Evaluator.NotifyNodeChanged(_scene.StationRoot);
             _session.Evaluator.NotifyNodeChanged(_scene.StationHull);
             _session.Evaluator.NotifyNodeChanged(_scene.AirlockCollar);
+            _session.Evaluator.NotifyNodeChanged(_scene.AirlockMaterial);
             _session.Evaluator.NotifyNodeChanged(_scene.VelocityRoot);
             _session.Evaluator.NotifyNodeChanged(_scene.VelocityArrow);
             _session.Evaluator.NotifyNodeChanged(_scene.InertialRoot);
