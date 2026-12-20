@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Novolis.Avalonia.Agent;
+using Novolis.Avalonia.Agent.Protocol;
 using Novolis.Avalonia.Modeling;
 using Novolis.Avalonia.Modeling.Services;
 using Novolis.Avalonia.Modeling.Session;
@@ -13,7 +15,7 @@ internal sealed class HelmViewport : Panel
     private readonly HelmScene _scene;
     private readonly SceneViewportCamera _camera;
     private readonly SceneViewportControl _viewport;
-    private bool _chase;
+    private HelmCameraMode _cameraMode = HelmCameraMode.Chase;
 
     public HelmViewport()
     {
@@ -27,11 +29,12 @@ internal sealed class HelmViewport : Panel
         Children.Add(_viewport);
         ClipToBounds = true;
         MinHeight = 220;
+        AgentProperties.SetId(this, "helm.viewport");
     }
 
     public string? LastError => _viewport.LastError;
 
-    public void SetChase(bool chase) => _chase = chase;
+    public void SetCamera(HelmCameraMode mode) => _cameraMode = mode;
 
     public void Start() => _viewport.Start();
 
@@ -43,8 +46,15 @@ internal sealed class HelmViewport : Panel
         {
             _scene.Apply(snapshot);
             _session.Evaluator.NotifyNodeChanged(_scene.CraftRoot);
-            HelmScene.CameraPose(snapshot, _chase, out var eye, out var target);
-            _camera.ApplyFromEyeAndTarget(eye, target, 60f);
+            _session.Evaluator.NotifyNodeChanged(_scene.Hull);
+            _session.Evaluator.NotifyNodeChanged(_scene.StationRoot);
+            _session.Evaluator.NotifyNodeChanged(_scene.StationHull);
+            _session.Evaluator.NotifyNodeChanged(_scene.AirlockCollar);
+            _session.Evaluator.NotifyNodeChanged(_scene.VelocityRoot);
+            _session.Evaluator.NotifyNodeChanged(_scene.VelocityArrow);
+            _session.Evaluator.NotifyNodeChanged(_scene.InertialRoot);
+            HelmScene.CameraPose(snapshot, _cameraMode, out var eye, out var target, out var fovDeg);
+            _camera.ApplyFromEyeAndTarget(eye, target, fovDeg);
             _viewport.RequestPresent();
         }
         catch (Exception)

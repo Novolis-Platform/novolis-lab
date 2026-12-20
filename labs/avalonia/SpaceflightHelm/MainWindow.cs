@@ -34,23 +34,26 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _header = new();
     private readonly TextBlock _flight = new();
     private readonly TextBlock _demand = new();
+    private readonly TextBlock _target = new();
+    private readonly TextBlock _clamps = new();
+    private readonly TextBlock _thrusters = new();
     private readonly GainControl _engGain;
     private readonly GainControl _transGain;
     private readonly GainControl _rotGain;
     private readonly DispatcherTimer _timer;
     private DateTime _lastTick = DateTime.UtcNow;
-    private bool _chase;
 
     public MainWindow(HelmSession session, bool agentAttached = false)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _agentAttached = agentAttached;
-        Title = "Spaceflight Helm v0";
+        Title = "Calypso Helm";
         Width = 1440;
         Height = 900;
         MinWidth = 1280;
         MinHeight = 720;
         Focusable = true;
+        Padding = new Thickness(8, 4, 8, 4);
         GraphicalProfile.ApplyWindowChrome(this);
 
         _engGain = new GainControl("ENG GAIN", GainChannel.Engine, _session);
@@ -64,6 +67,15 @@ internal sealed class MainWindow : Window
         GraphicalProfileBinding.Bind(_flight, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
         _demand.FontFamily = GraphicalProfile.MonoFont;
         GraphicalProfileBinding.Bind(_demand, TextBlock.ForegroundProperty, GraphicalProfile.MutedResourceKey);
+        _target.FontFamily = GraphicalProfile.MonoFont;
+        GraphicalProfileBinding.Bind(_target, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
+        _thrusters.FontFamily = GraphicalProfile.MonoFont;
+        GraphicalProfileBinding.Bind(_thrusters, TextBlock.ForegroundProperty, GraphicalProfile.MutedResourceKey);
+        _clamps.FontFamily = GraphicalProfile.MonoFont;
+        GraphicalProfileBinding.Bind(_clamps, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
+        AgentProperties.SetId(_target, "helm.target");
+        AgentProperties.SetId(_clamps, "helm.clamps");
+        AgentProperties.SetId(_thrusters, "helm.thrusters");
 
         _thcPad.Changed += (_, _) => PushPanel();
         _rhcPad.Changed += (_, _) => PushPanel();
@@ -101,7 +113,17 @@ internal sealed class MainWindow : Window
         };
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        _timer.Tick += (_, _) => OnFrame();
+        _timer.Tick += (_, _) =>
+        {
+            try
+            {
+                OnFrame();
+            }
+            catch (Exception)
+            {
+                // A frame fault must not stop the flight loop.
+            }
+        };
         Opened += (_, _) =>
         {
             _viewport.Start();
@@ -119,16 +141,34 @@ internal sealed class MainWindow : Window
     {
         var camFwd = new Button { Content = "FWD" };
         var camChase = new Button { Content = "CHASE" };
+        var camDock = new Button { Content = "DOCK" };
+        var scenarioFree = new Button { Content = "FREE" };
+        var scenarioDock = new Button { Content = "DOCKING" };
+        var massEmpty = new Button { Content = "EMPTY" };
+        var massLoaded = new Button { Content = "LOADED" };
+        var massAsym = new Button { Content = "ASYM" };
         var pause = new Button { Content = "PAUSE" };
         var resume = new Button { Content = "RESUME" };
         var reset = new Button { Content = "RESET" };
         AgentProperties.SetId(camFwd, "helm.camFwd", AgentRoleNames.Button);
         AgentProperties.SetId(camChase, "helm.camChase", AgentRoleNames.Button);
+        AgentProperties.SetId(camDock, "helm.camDock", AgentRoleNames.Button);
+        AgentProperties.SetId(scenarioFree, "helm.scenarioFree", AgentRoleNames.Button);
+        AgentProperties.SetId(scenarioDock, "helm.scenarioDock", AgentRoleNames.Button);
+        AgentProperties.SetId(massEmpty, "helm.massEmpty", AgentRoleNames.Button);
+        AgentProperties.SetId(massLoaded, "helm.massLoaded", AgentRoleNames.Button);
+        AgentProperties.SetId(massAsym, "helm.massAsym", AgentRoleNames.Button);
         AgentProperties.SetId(pause, "helm.pause", AgentRoleNames.Button);
         AgentProperties.SetId(resume, "helm.resume", AgentRoleNames.Button);
         AgentProperties.SetId(reset, "helm.reset", AgentRoleNames.Button);
-        camFwd.Click += (_, _) => SetChase(false);
-        camChase.Click += (_, _) => SetChase(true);
+        camFwd.Click += (_, _) => SetCamera(HelmCameraMode.Forward);
+        camChase.Click += (_, _) => SetCamera(HelmCameraMode.Chase);
+        camDock.Click += (_, _) => SetCamera(HelmCameraMode.Dock);
+        scenarioFree.Click += (_, _) => SetScenario(HelmScenarioKind.Free);
+        scenarioDock.Click += (_, _) => SetScenario(HelmScenarioKind.Dock);
+        massEmpty.Click += (_, _) => _session.SetMass(HelmMassKind.Empty);
+        massLoaded.Click += (_, _) => _session.SetMass(HelmMassKind.Loaded);
+        massAsym.Click += (_, _) => _session.SetMass(HelmMassKind.Asymmetric);
         pause.Click += (_, _) =>
         {
             _session.Pause();
@@ -143,31 +183,54 @@ internal sealed class MainWindow : Window
             _throttle.SetValue(0);
         };
 
-        var headerBar = new DockPanel { Margin = new Thickness(12, 8) };
-        var buttons = new StackPanel
+        _header.TextWrapping = TextWrapping.Wrap;
+        var headerBar = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6 };
+        var buttons = new WrapPanel { Orientation = Orientation.Horizontal };
+        foreach (var child in new Control[]
+                 {
+                     _sasRot, _sasTrans, scenarioFree, scenarioDock, massEmpty, massLoaded, massAsym,
+                     pause, resume, reset,
+                 })
+        {
+            child.Margin = new Thickness(0, 0, 8, 4);
+            buttons.Children.Add(child);
+        }
+        headerBar.Children.Add(_header);
+        headerBar.Children.Add(buttons);
+
+        var cameraLabel = labeled("CAMERAS");
+        cameraLabel.VerticalAlignment = VerticalAlignment.Center;
+        cameraLabel.Margin = new Thickness(0, 0, 8, 0);
+        var cameraStrip = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 8,
-            Children = { _sasRot, _sasTrans, camFwd, camChase, pause, resume, reset },
+            Margin = new Thickness(12, 4),
+            Children = { cameraLabel, camFwd, camChase, camDock },
         };
-        DockPanel.SetDock(buttons, Dock.Right);
-        headerBar.Children.Add(buttons);
-        headerBar.Children.Add(_header);
 
-        var right = new StackPanel
+        var right = new ScrollViewer
         {
-            Width = 280,
+            Width = 320,
             Margin = new Thickness(12),
-            Spacing = 8,
-            Children = { _flight, _demand },
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Children = { _flight, _target, _clamps, _demand, _thrusters },
+            },
         };
+
+        var viewColumn = new DockPanel();
+        DockPanel.SetDock(cameraStrip, Dock.Bottom);
+        viewColumn.Children.Add(cameraStrip);
+        viewColumn.Children.Add(_viewport);
 
         var top = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("*,280"),
+            ColumnDefinitions = ColumnDefinitions.Parse("*,320"),
             MinHeight = 280,
         };
-        top.Children.Add(_viewport);
+        top.Children.Add(viewColumn);
         Grid.SetColumn(right, 1);
         top.Children.Add(right);
 
@@ -237,11 +300,18 @@ internal sealed class MainWindow : Window
         return block;
     }
 
-    private void SetChase(bool chase)
+    private void SetCamera(HelmCameraMode camera)
     {
-        _chase = chase;
-        _session.SetChaseCamera(chase);
-        _viewport.SetChase(chase);
+        _session.SetCamera(camera);
+        _viewport.SetCamera(camera);
+    }
+
+    private void SetScenario(HelmScenarioKind scenario)
+    {
+        _session.SetScenario(scenario);
+        ResetMomentaryUi();
+        _throttle.SetValue(0);
+        _viewport.SetCamera(_session.Camera);
     }
 
     private void PushPanel()
@@ -283,7 +353,7 @@ internal sealed class MainWindow : Window
         PushPanel();
         _session.Advance(elapsed);
         var snap = _session.Capture();
-        _viewport.SetChase(_session.ChaseCamera);
+        _viewport.SetCamera(_session.Camera);
         _viewport.Apply(snap);
         _throttle.SetValue(_session.EngineThrottle);
         _engGain.Refresh();
@@ -296,25 +366,48 @@ internal sealed class MainWindow : Window
     private void RefreshReadouts(HelmSnapshot snap)
     {
         var status = snap.Paused ? "PAUSED" : "RUNNING";
-        var cam = _session.ChaseCamera ? "CHASE" : "FWD";
+        var cam = _session.Camera switch
+        {
+            HelmCameraMode.Forward => "FWD",
+            HelmCameraMode.Dock => "DOCK",
+            _ => "CHASE",
+        };
         var source = _session.AgentActive ? "AGENT" : "MANUAL";
         var sas = SasLabel(snap.LastInput);
-        _header.Text = $"HELM DART    {source}    {sas}    CAM {cam}    {status}    TICK {snap.Tick}";
+        var scenario = snap.Scenario == HelmScenarioKind.Dock ? "DOCKING" : "FREE";
+        _header.Text = $"CALYPSO / HELM    {scenario}    {MassLabel(snap.MassKind)}    {source}    {sas}    FRAME BODY    CAM {cam}    {status}    TICK {snap.Tick}";
+        var speed = snap.WorldVelocity.Length();
         _flight.Text =
             $"BODY VELOCITY  m/s{Environment.NewLine}" +
-            $"  FWD  {snap.BodyVelocity.X,7:0.00}{Environment.NewLine}" +
-            $"  PORT {snap.BodyVelocity.Y,7:0.00}{Environment.NewLine}" +
-            $"  UP   {snap.BodyVelocity.Z,7:0.00}{Environment.NewLine}{Environment.NewLine}" +
+            $"  FWD  {snap.BodyVelocity.X:0.00}{Environment.NewLine}" +
+            $"  PORT {snap.BodyVelocity.Y:0.00}{Environment.NewLine}" +
+            $"  UP   {snap.BodyVelocity.Z:0.00}{Environment.NewLine}" +
+            $"  SPD  {speed:0.00}{Environment.NewLine}{Environment.NewLine}" +
+            $"INERTIAL ATT  deg{Environment.NewLine}" +
+            $"  ROLL  {snap.InertialEulerDeg.X:0.00}{Environment.NewLine}" +
+            $"  PITCH {snap.InertialEulerDeg.Y:0.00}{Environment.NewLine}" +
+            $"  YAW   {snap.InertialEulerDeg.Z:0.00}{Environment.NewLine}{Environment.NewLine}" +
             $"ANGULAR RATE  deg/s{Environment.NewLine}" +
-            $"  ROLL  {RadToDeg(snap.BodyAngularRate.X),7:0.00}{Environment.NewLine}" +
-            $"  PITCH {RadToDeg(snap.BodyAngularRate.Y),7:0.00}{Environment.NewLine}" +
-            $"  YAW   {RadToDeg(snap.BodyAngularRate.Z),7:0.00}";
+            $"  ROLL  {RadToDeg(snap.BodyAngularRate.X):0.00}{Environment.NewLine}" +
+            $"  PITCH {RadToDeg(snap.BodyAngularRate.Y):0.00}{Environment.NewLine}" +
+            $"  YAW   {RadToDeg(snap.BodyAngularRate.Z):0.00}";
+        _target.Text = snap.Target.HasTarget
+            ? $"RELATIVE MOTION{Environment.NewLine}" +
+              $"  RANGE    {snap.Target.RangeM:0.0} m{Environment.NewLine}" +
+              $"  CLOSING  {snap.Target.ClosingMps:0.00} m/s{Environment.NewLine}" +
+              $"  LATERAL  {snap.Target.LateralDriftMps:0.00} m/s{Environment.NewLine}" +
+              $"  OFFSET   {snap.Target.OffsetBodyM.X:0.0} {snap.Target.OffsetBodyM.Y:0.0} {snap.Target.OffsetBodyM.Z:0.0} m"
+            : "RELATIVE MOTION  --";
+        _clamps.Text = snap.Target.HasTarget
+            ? $"DOCKING CLAMPS  {ClampLabel(snap.Target.Clamps)}"
+            : "DOCKING CLAMPS  --";
         _demand.Text =
             $"ENG CMD {snap.EngineCmd * 100:0}%   ACT {snap.EngineAct * 100:0}%{Environment.NewLine}" +
             $"THC REQ  {Format(snap.RequestedForce)} N{Environment.NewLine}" +
             $"THC DEL  {Format(snap.DeliveredForce)} N{Environment.NewLine}" +
             $"RHC REQ  {Format(snap.RequestedTorque)} N·m{Environment.NewLine}" +
             $"RHC DEL  {Format(snap.DeliveredTorque)} N·m";
+        _thrusters.Text = FormatThrusters(snap.Thrusters);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -370,6 +463,39 @@ internal sealed class MainWindow : Window
             _ => null,
         };
 
+    private static string ClampLabel(HelmClampStatus clamps) =>
+        clamps switch
+        {
+            HelmClampStatus.InRange => "IN RANGE",
+            HelmClampStatus.Approach => "APPROACH",
+            HelmClampStatus.Free => "FREE",
+            _ => "--",
+        };
+
+    private static string MassLabel(HelmMassKind mass) =>
+        mass switch
+        {
+            HelmMassKind.Loaded => "LOADED",
+            HelmMassKind.Asymmetric => "ASYM",
+            _ => "EMPTY",
+        };
+
+    private static string FormatThrusters(HelmThrusterSample[] samples)
+    {
+        var lines = new string[samples.Length + 1];
+        lines[0] = "THRUSTERS";
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var sample = samples[i];
+            var mark = sample.Saturated ? " SAT" : "";
+            lines[i + 1] = string.Create(
+                CultureInfo.InvariantCulture,
+                $"  {sample.Id} {sample.Fraction * 100:0}%{mark}");
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
     private static string SasLabel(HelmInput input)
     {
         if (input.SasRotational && input.SasTranslational)
@@ -384,5 +510,5 @@ internal sealed class MainWindow : Window
     private static float RadToDeg(float radians) => radians * (180f / MathF.PI);
 
     private static string Format(System.Numerics.Vector3 value) =>
-        string.Create(CultureInfo.InvariantCulture, $"{value.X,7:0} {value.Y,7:0} {value.Z,7:0}");
+        string.Create(CultureInfo.InvariantCulture, $"{value.X:0} {value.Y:0} {value.Z:0}");
 }

@@ -10,17 +10,19 @@ public sealed class HelmSession
     private readonly FixedStepAccumulator _accumulator = new(HelmSimulation.PhysicsDt);
     private readonly HelmDriver _driver = new();
     private readonly HelmSimulation _simulation = new();
-    private bool _chase;
+    private HelmCameraMode _camera = HelmCameraMode.Chase;
 
     public HelmDriver Driver => _driver;
     public HelmSimulation Simulation => _simulation;
     public HelmSnapshot Snapshot { get; private set; }
-    public bool ChaseCamera
+    public bool ChaseCamera => Camera == HelmCameraMode.Chase;
+
+    public HelmCameraMode Camera
     {
         get
         {
             lock (_gate)
-                return _chase;
+                return _camera;
         }
     }
 
@@ -40,7 +42,8 @@ public sealed class HelmSession
             return new HelmAgentView(
                 Snapshot,
                 Snapshot.LastInput,
-                _chase,
+                _camera == HelmCameraMode.Chase,
+                _camera,
                 _driver.AgentActive,
                 _driver.EngineThrottle,
                 _driver.EngineGain,
@@ -66,22 +69,12 @@ public sealed class HelmSession
             }
 
             _simulation.SetPaused(false);
-            var steps = 0;
-            _accumulator.AddTimeAndDrain(elapsedSeconds, _ =>
-            {
-                if (steps >= HelmSimulation.MaxCatchUpSteps)
-                    return;
-                _simulation.Step(_driver.Sample());
-                steps++;
-            });
+            var maxElapsed = HelmSimulation.PhysicsDt * HelmSimulation.MaxCatchUpSteps;
+            if (elapsedSeconds > maxElapsed)
+                elapsedSeconds = maxElapsed;
 
-            if (steps >= HelmSimulation.MaxCatchUpSteps && elapsedSeconds > HelmSimulation.PhysicsDt * HelmSimulation.MaxCatchUpSteps)
-            {
-                _driver.Pause();
-                _simulation.SetPaused(true);
-            }
-
-            Snapshot = _simulation.Capture() with { Paused = _driver.Paused || _simulation.Paused };
+            _accumulator.AddTimeAndDrain(elapsedSeconds, _ => _simulation.Step(_driver.Sample()));
+            Snapshot = _simulation.Capture() with { Paused = false, LastInput = _driver.Sample() };
         }
     }
 
@@ -156,15 +149,38 @@ public sealed class HelmSession
         {
             _driver.ResetControls();
             _simulation.Reset();
-            _chase = false;
+            _camera = HelmCameraMode.Chase;
             Snapshot = _simulation.Capture();
         }
     }
 
-    public void SetChaseCamera(bool chase)
+    public void SetChaseCamera(bool chase) =>
+        SetCamera(chase ? HelmCameraMode.Chase : HelmCameraMode.Forward);
+
+    public void SetCamera(HelmCameraMode camera)
     {
         lock (_gate)
-            _chase = chase;
+            _camera = camera;
+    }
+
+    public void SetScenario(HelmScenarioKind scenario)
+    {
+        lock (_gate)
+        {
+            _driver.ResetControls();
+            _simulation.SetScenario(scenario);
+            _camera = scenario == HelmScenarioKind.Dock ? HelmCameraMode.Dock : HelmCameraMode.Chase;
+            Snapshot = _simulation.Capture();
+        }
+    }
+
+    public void SetMass(HelmMassKind mass)
+    {
+        lock (_gate)
+        {
+            _simulation.SetMass(mass);
+            Snapshot = _simulation.Capture();
+        }
     }
 
     public void SetSas(bool rotational, bool translational)

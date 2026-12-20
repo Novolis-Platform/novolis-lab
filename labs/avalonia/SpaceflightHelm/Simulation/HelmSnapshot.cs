@@ -17,4 +17,10 @@ public sealed record HelmSnapshot(
     Vector3 RequestedTorque,
     Vector3 DeliveredTorque,
     double EngineCmd,
-    double EngineAct);
+    double EngineAct,
+    HelmMassKind MassKind,
+    HelmScenarioKind Scenario,
+    HelmTargetSolution Target,
+    HelmThrusterSample[] Thrusters,
+    Vector3 WorldVelocity,
+    Vector3 InertialEulerDeg);

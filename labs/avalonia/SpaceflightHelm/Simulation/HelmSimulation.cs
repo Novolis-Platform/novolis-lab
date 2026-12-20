@@ -3,11 +3,11 @@ using SpaceflightHelm.Driver;
 
 namespace SpaceflightHelm.Simulation;
 
-/// <summary>Headless 120 Hz flight tick for Helm Dart.</summary>
+/// <summary>Headless 120 Hz flight tick for the Calypso training hull.</summary>
 public sealed class HelmSimulation
 {
     public const double PhysicsDt = 1.0 / 120.0;
-    public const int MaxCatchUpSteps = 8;
+    public const int MaxCatchUpSteps = 24;
 
     private readonly HelmDartDefinition _craft;
     private readonly HelmBodyState _body = new();
@@ -21,22 +21,42 @@ public sealed class HelmSimulation
     private double _engineAct;
     private long _tick;
     private bool _paused;
+    private HelmScenarioKind _scenario = HelmScenarioKind.Free;
 
     public HelmSimulation(HelmDartDefinition? craft = null)
     {
-        _craft = craft ?? HelmDartDefinition.Instance;
+        _craft = craft ?? new HelmDartDefinition();
         _thrusts = new double[_craft.Thrusters.Count];
     }
 
     public HelmDartDefinition Craft => _craft;
     public bool Paused => _paused;
     public long Tick => _tick;
+    public HelmScenarioKind Scenario => _scenario;
+    public HelmMassKind MassKind => _craft.MassKind;
+
+    public void SetMass(HelmMassKind kind) => _craft.ApplyMass(kind);
+
+    public void SetScenario(HelmScenarioKind scenario)
+    {
+        _scenario = scenario;
+        Reset();
+    }
 
     public void Reset()
     {
-        _body.Position = Vector3.Zero;
+        if (_scenario == HelmScenarioKind.Dock)
+        {
+            _body.Position = HelmDockingTarget.ApproachStart;
+            _body.Orientation = Quaternion.Identity;
+        }
+        else
+        {
+            _body.Position = Vector3.Zero;
+            _body.Orientation = Quaternion.Identity;
+        }
+
         _body.Velocity = Vector3.Zero;
-        _body.Orientation = Quaternion.Identity;
         _body.AngularVelocityBody = Vector3.Zero;
         _lastInput = HelmInput.Neutral;
         _requestedForce = Vector3.Zero;
@@ -80,13 +100,20 @@ public sealed class HelmSimulation
         _tick++;
     }
 
-    public HelmSnapshot Capture() =>
-        new(
+    public HelmSnapshot Capture()
+    {
+        var orientation = Quaternion.Normalize(_body.Orientation);
+        var bodyVelocity = QuaternionAngularInverseRotate(_body.Velocity, orientation);
+        var worldVelocity = Vector3.Transform(bodyVelocity, orientation);
+        var target = _scenario == HelmScenarioKind.Dock
+            ? HelmDockingTarget.Solve(_body.Position, orientation, bodyVelocity)
+            : default;
+        return new HelmSnapshot(
             _tick,
             _paused,
             _body.Position,
-            Quaternion.Normalize(_body.Orientation),
-            QuaternionAngularInverseRotate(_body.Velocity, _body.Orientation),
+            orientation,
+            bodyVelocity,
             _body.AngularVelocityBody,
             _lastInput,
             _requestedForce,
@@ -94,7 +121,14 @@ public sealed class HelmSimulation
             _requestedTorque,
             _deliveredTorque,
             _craft.EngineRatedN <= 0 ? 0 : _engineCmd / _craft.EngineRatedN,
-            _craft.EngineRatedN <= 0 ? 0 : _engineAct / _craft.EngineRatedN);
+            _craft.EngineRatedN <= 0 ? 0 : _engineAct / _craft.EngineRatedN,
+            _craft.MassKind,
+            _scenario,
+            target,
+            CaptureThrusters(),
+            worldVelocity,
+            InertialEulerDeg(orientation));
+    }
 
     public static HelmSnapshot[] Replay(IReadOnlyList<HelmInput> inputs, HelmDartDefinition? craft = null)
     {
@@ -107,6 +141,47 @@ public sealed class HelmSimulation
         }
 
         return frames;
+    }
+
+    private HelmThrusterSample[] CaptureThrusters()
+    {
+        var samples = new HelmThrusterSample[_craft.Thrusters.Count];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var thruster = _craft.Thrusters[i];
+            var thrust = _thrusts[i];
+            var fraction = thruster.MaxThrustN <= 0 ? 0 : thrust / thruster.MaxThrustN;
+            samples[i] = new HelmThrusterSample(
+                thruster.Id,
+                thrust,
+                thruster.MaxThrustN,
+                fraction,
+                fraction >= 0.98);
+        }
+
+        return samples;
+    }
+
+    private static Vector3 InertialEulerDeg(Quaternion orientation)
+    {
+        var q = Quaternion.Normalize(orientation);
+        var sinp = 2f * ((q.W * q.Y) - (q.Z * q.X));
+        float pitch, roll, yaw;
+        if (MathF.Abs(sinp) >= 0.999f)
+        {
+            pitch = MathF.CopySign(MathF.PI / 2f, sinp);
+            roll = 0f;
+            yaw = MathF.Atan2(2f * ((q.W * q.Z) + (q.X * q.Y)), 1f - (2f * ((q.Y * q.Y) + (q.Z * q.Z))));
+        }
+        else
+        {
+            pitch = MathF.Asin(sinp);
+            roll = MathF.Atan2(2f * ((q.W * q.X) + (q.Y * q.Z)), 1f - (2f * ((q.X * q.X) + (q.Y * q.Y))));
+            yaw = MathF.Atan2(2f * ((q.W * q.Z) + (q.X * q.Y)), 1f - (2f * ((q.Y * q.Y) + (q.Z * q.Z))));
+        }
+
+        const float radToDeg = 180f / MathF.PI;
+        return new Vector3(roll * radToDeg, pitch * radToDeg, yaw * radToDeg);
     }
 
     private static Vector3 QuaternionAngularInverseRotate(Vector3 world, Quaternion orientation) =>

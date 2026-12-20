@@ -1,0 +1,158 @@
+using System.Numerics;
+using Novolis.Agent.Core;
+using SpaceflightHelm.Agent;
+using SpaceflightHelm.Driver;
+using SpaceflightHelm.Session;
+using SpaceflightHelm.Simulation;
+using SpaceflightHelm.View;
+
+namespace SpaceflightHelm.Tests;
+
+public sealed class HelmTrainingTests
+{
+    [Test]
+    public async Task Default_camera_is_chase_and_frame_stays_body()
+    {
+        var session = new HelmSession();
+        var host = new SpaceflightHelmAgentHost(session);
+        await Assert.That(host.Snapshot().Line("camera")).IsEqualTo("chase");
+        await Assert.That(host.Snapshot().Line("frame")).IsEqualTo("body");
+        await Assert.That(host.Snapshot().Line("scenario")).IsEqualTo("free");
+    }
+
+    [Test]
+    public async Task Docking_scenario_brings_relative_motion_clamps_and_dock_camera()
+    {
+        var host = new SpaceflightHelmAgentHost(new HelmSession());
+        var result = host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetScenario,
+            Params = { ["scenario"] = "dock" },
+        });
+        await Assert.That(result.Ok).IsTrue();
+        var snap = host.Snapshot();
+        await Assert.That(snap.Line("scenario")).IsEqualTo("dock");
+        await Assert.That(snap.Line("camera")).IsEqualTo("dock");
+        await Assert.That(snap.Line("frame")).IsEqualTo("body");
+        await Assert.That(snap.Line("clamps")).IsEqualTo("approach");
+        await Assert.That(float.Parse(snap.Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(50f);
+    }
+
+    [Test]
+    public async Task Camera_change_does_not_change_scenario_or_frame()
+    {
+        var host = new SpaceflightHelmAgentHost(new HelmSession());
+        host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetScenario,
+            Params = { ["scenario"] = "dock" },
+        });
+        var result = host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetCamera,
+            Params = { ["mode"] = "fwd" },
+        });
+        await Assert.That(result.Ok).IsTrue();
+        var snap = host.Snapshot();
+        await Assert.That(snap.Line("camera")).IsEqualTo("fwd");
+        await Assert.That(snap.Line("scenario")).IsEqualTo("dock");
+        await Assert.That(snap.Line("frame")).IsEqualTo("body");
+        await Assert.That(snap.Line("clamps")).IsEqualTo("approach");
+    }
+
+    [Test]
+    public async Task Loaded_mass_accelerates_less_than_empty()
+    {
+        var empty = PulseForward(HelmMassKind.Empty);
+        var loaded = PulseForward(HelmMassKind.Loaded);
+        await Assert.That(loaded).IsLessThan(empty);
+        await Assert.That(loaded).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task Asymmetric_mass_shifts_center_of_mass()
+    {
+        var craft = new HelmDartDefinition();
+        craft.ApplyMass(HelmMassKind.Asymmetric);
+        await Assert.That(craft.CenterOfMassBody.Length()).IsGreaterThan(1f);
+        await Assert.That(craft.MassKg).IsEqualTo(780_000);
+    }
+
+    [Test]
+    public async Task Neutral_coast_keeps_world_speed_and_inertial_attitude()
+    {
+        var sim = new HelmSimulation();
+        var pulse = HelmInput.Neutral with { Translation = new Vector3(1, 0, 0) };
+        for (var i = 0; i < 60; i++)
+            sim.Step(pulse);
+        var moving = sim.Capture();
+        await Assert.That(moving.WorldVelocity.Length()).IsGreaterThan(0.05f);
+
+        for (var i = 0; i < 30; i++)
+            sim.Step(HelmInput.Neutral);
+        var coast = sim.Capture();
+        await Assert.That(Math.Abs(coast.WorldVelocity.Length() - moving.WorldVelocity.Length())).IsLessThan(0.05f);
+        await Assert.That(coast.Thrusters.Length).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task Dock_camera_keeps_bow_and_port_in_frame()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        var snap = sim.Capture();
+        HelmScene.CameraPose(snap, HelmCameraMode.Dock, out var eye, out var target, out var fovDeg);
+        var bow = CraftFrame.ToModeling(
+            snap.Position + Vector3.Transform(new Vector3(HelmDockingTarget.BowOffsetM, 0f, 0f), snap.Orientation));
+        var port = CraftFrame.ToModeling(snap.Target.PortPosition);
+        var look = Vector3.Normalize(target - eye);
+        var halfFov = fovDeg * 0.5f * (MathF.PI / 180f);
+        await Assert.That(AngleTo(look, bow - eye)).IsLessThan(halfFov);
+        await Assert.That(AngleTo(look, port - eye)).IsLessThan(halfFov);
+        await Assert.That(Vector3.Distance(eye, bow)).IsGreaterThan(8f);
+    }
+
+    [Test]
+    public async Task Slow_frame_does_not_stop_the_helm_loop()
+    {
+        var session = new HelmSession();
+        session.Advance(0.25);
+        var afterHitch = session.Capture();
+        await Assert.That(afterHitch.Paused).IsFalse();
+        await Assert.That(afterHitch.Tick).IsGreaterThan(0);
+
+        session.Advance(0.25);
+        var later = session.Capture();
+        await Assert.That(later.Paused).IsFalse();
+        await Assert.That(later.Tick).IsGreaterThan(afterHitch.Tick);
+    }
+
+    [Test]
+    public async Task Mass_set_updates_snapshot()
+    {
+        var host = new SpaceflightHelmAgentHost(new HelmSession());
+        var result = host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetMass,
+            Params = { ["mass"] = "loaded" },
+        });
+        await Assert.That(result.Ok).IsTrue();
+        await Assert.That(host.Snapshot().Line("mass")).IsEqualTo("loaded");
+    }
+
+    private static float AngleTo(Vector3 look, Vector3 toward)
+    {
+        var direction = Vector3.Normalize(toward);
+        return MathF.Acos(Math.Clamp(Vector3.Dot(look, direction), -1f, 1f));
+    }
+
+    private static float PulseForward(HelmMassKind mass)
+    {
+        var sim = new HelmSimulation();
+        sim.SetMass(mass);
+        var pulse = HelmInput.Neutral with { Translation = new Vector3(1, 0, 0) };
+        for (var i = 0; i < 60; i++)
+            sim.Step(pulse);
+        return sim.Capture().BodyVelocity.X;
+    }
+}

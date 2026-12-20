@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>SpaceflightHelm</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <Description>v0 virtual helm: panel, driver, and simplified 6DOF view of Helm Dart.</Description>
+    <Description>Calypso training helm: pilot station, driver, and simplified 6DOF view.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
@@ -31,5 +31,8 @@
     <LibraryReference Include="Novolis.Avalonia.Rendering" />
     <LibraryReference Include="Novolis.Rendering.Backends.Vulkan" />
     <LibraryReference Include="Novolis.Silk" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="assets\CAL-HULL-CAD-001.obj" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

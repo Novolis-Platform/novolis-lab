@@ -1,6 +1,7 @@
 using System.Globalization;
 using Novolis.Agent.Core;
 using SpaceflightHelm.Session;
+using SpaceflightHelm.Simulation;
 
 namespace SpaceflightHelm.Agent;
 
@@ -47,13 +48,23 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             {
                 ["tick"] = snap.Tick.ToString(CultureInfo.InvariantCulture),
                 ["paused"] = snap.Paused ? "true" : "false",
-                ["camera"] = view.ChaseCamera ? "chase" : "fwd",
+                ["camera"] = CameraName(view.Camera),
+                ["frame"] = "body",
+                ["scenario"] = snap.Scenario == HelmScenarioKind.Dock ? "dock" : "free",
+                ["mass"] = MassName(snap.MassKind),
                 ["agent"] = view.AgentActive ? "true" : "false",
                 ["sasRot"] = _session.SasRotational ? "true" : "false",
                 ["sasTrans"] = _session.SasTranslational ? "true" : "false",
                 ["pos"] = Vec(snap.Position),
                 ["vel"] = Vec(snap.BodyVelocity),
+                ["spd"] = snap.WorldVelocity.Length().ToString("0.###", CultureInfo.InvariantCulture),
+                ["att"] = Vec(snap.InertialEulerDeg),
                 ["rate"] = Vec(snap.BodyAngularRate),
+                ["range"] = snap.Target.HasTarget ? snap.Target.RangeM.ToString("0.###", CultureInfo.InvariantCulture) : "",
+                ["closing"] = snap.Target.HasTarget ? snap.Target.ClosingMps.ToString("0.###", CultureInfo.InvariantCulture) : "",
+                ["lateral"] = snap.Target.HasTarget ? snap.Target.LateralDriftMps.ToString("0.###", CultureInfo.InvariantCulture) : "",
+                ["offset"] = snap.Target.HasTarget ? Vec(snap.Target.OffsetBodyM) : "",
+                ["clamps"] = ClampName(snap.Target.Clamps),
                 ["thc"] = Vec(input.Translation),
                 ["rhc"] = Vec(input.Rotation),
                 ["zEnable"] = input.VerticalEnable ? "true" : "false",
@@ -82,6 +93,8 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             new AgentAction { Id = SpaceflightHelmActionIds.Reset, Label = "Reset", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetCamera, Label = "Set camera", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetSas, Label = "Set SAS", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.SetScenario, Label = "Set scenario", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.SetMass, Label = "Set mass", Enabled = true },
         ],
     };
 
@@ -106,6 +119,8 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 SpaceflightHelmActionIds.Reset => DoReset(),
                 SpaceflightHelmActionIds.SetCamera => DoSetCamera(command),
                 SpaceflightHelmActionIds.SetSas => DoSetSas(command),
+                SpaceflightHelmActionIds.SetScenario => DoSetScenario(command),
+                SpaceflightHelmActionIds.SetMass => DoSetMass(command),
                 _ => Fail(id, $"Unknown action '{id}'."),
             };
         }
@@ -167,22 +182,52 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
 
     private AgentCommandResult DoSetCamera(AgentCommand command)
     {
-        bool chase;
+        HelmCameraMode camera;
         if (command.TryGetBool("chase", out var flag))
-            chase = flag;
+            camera = flag ? HelmCameraMode.Chase : HelmCameraMode.Forward;
         else
         {
             var mode = command.Get("mode")?.Trim() ?? "";
-            if (mode.Equals("chase", StringComparison.OrdinalIgnoreCase))
-                chase = true;
-            else if (mode.Equals("fwd", StringComparison.OrdinalIgnoreCase) || mode.Length == 0)
-                chase = false;
+            if (mode.Equals("chase", StringComparison.OrdinalIgnoreCase) || mode.Length == 0)
+                camera = HelmCameraMode.Chase;
+            else if (mode.Equals("fwd", StringComparison.OrdinalIgnoreCase) || mode.Equals("forward", StringComparison.OrdinalIgnoreCase))
+                camera = HelmCameraMode.Forward;
+            else if (mode.Equals("dock", StringComparison.OrdinalIgnoreCase))
+                camera = HelmCameraMode.Dock;
             else
-                return Fail(SpaceflightHelmActionIds.SetCamera, "mode must be fwd or chase.");
+                return Fail(SpaceflightHelmActionIds.SetCamera, "mode must be fwd, chase, or dock.");
         }
 
-        _session.SetChaseCamera(chase);
-        return Ok(SpaceflightHelmActionIds.SetCamera, chase ? "chase" : "fwd");
+        _session.SetCamera(camera);
+        return Ok(SpaceflightHelmActionIds.SetCamera, CameraName(camera));
+    }
+
+    private AgentCommandResult DoSetScenario(AgentCommand command)
+    {
+        var scenario = command.Get("scenario")?.Trim() ?? command.Get("mode")?.Trim() ?? "";
+        if (scenario.Equals("dock", StringComparison.OrdinalIgnoreCase) || scenario.Equals("docking", StringComparison.OrdinalIgnoreCase))
+            _session.SetScenario(HelmScenarioKind.Dock);
+        else if (scenario.Equals("free", StringComparison.OrdinalIgnoreCase) || scenario.Length == 0)
+            _session.SetScenario(HelmScenarioKind.Free);
+        else
+            return Fail(SpaceflightHelmActionIds.SetScenario, "scenario must be free or dock.");
+
+        return Ok(SpaceflightHelmActionIds.SetScenario, scenario.Equals("dock", StringComparison.OrdinalIgnoreCase) || scenario.Equals("docking", StringComparison.OrdinalIgnoreCase) ? "dock" : "free");
+    }
+
+    private AgentCommandResult DoSetMass(AgentCommand command)
+    {
+        var mass = command.Get("mass")?.Trim() ?? "";
+        if (mass.Equals("loaded", StringComparison.OrdinalIgnoreCase))
+            _session.SetMass(HelmMassKind.Loaded);
+        else if (mass.Equals("asymmetric", StringComparison.OrdinalIgnoreCase) || mass.Equals("asym", StringComparison.OrdinalIgnoreCase))
+            _session.SetMass(HelmMassKind.Asymmetric);
+        else if (mass.Equals("empty", StringComparison.OrdinalIgnoreCase) || mass.Length == 0)
+            _session.SetMass(HelmMassKind.Empty);
+        else
+            return Fail(SpaceflightHelmActionIds.SetMass, "mass must be empty, loaded, or asymmetric.");
+
+        return Ok(SpaceflightHelmActionIds.SetMass, MassName(_session.Capture().MassKind));
     }
 
     private AgentCommandResult DoSetSas(AgentCommand command)
@@ -213,4 +258,29 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
 
     private static string Vec(System.Numerics.Vector3 value) =>
         string.Create(CultureInfo.InvariantCulture, $"{value.X:0.###},{value.Y:0.###},{value.Z:0.###}");
+
+    private static string CameraName(HelmCameraMode camera) =>
+        camera switch
+        {
+            HelmCameraMode.Forward => "fwd",
+            HelmCameraMode.Dock => "dock",
+            _ => "chase",
+        };
+
+    private static string MassName(HelmMassKind mass) =>
+        mass switch
+        {
+            HelmMassKind.Loaded => "loaded",
+            HelmMassKind.Asymmetric => "asymmetric",
+            _ => "empty",
+        };
+
+    private static string ClampName(HelmClampStatus clamps) =>
+        clamps switch
+        {
+            HelmClampStatus.Free => "free",
+            HelmClampStatus.Approach => "approach",
+            HelmClampStatus.InRange => "in-range",
+            _ => "none",
+        };
 }
