@@ -17,7 +17,9 @@ public sealed class HelmTrainingTests
         var host = new SpaceflightHelmAgentHost(session);
         await Assert.That(host.Snapshot().Line("camera")).IsEqualTo("chase");
         await Assert.That(host.Snapshot().Line("frame")).IsEqualTo("body");
-        await Assert.That(host.Snapshot().Line("scenario")).IsEqualTo("free");
+        await Assert.That(host.Snapshot().Line("scenario")).IsEqualTo("dock");
+        await Assert.That(host.Snapshot().Line("clamps")).IsEqualTo("approach");
+        await Assert.That(float.Parse(host.Snapshot().Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(40f);
     }
 
     [Test]
@@ -35,7 +37,7 @@ public sealed class HelmTrainingTests
         await Assert.That(snap.Line("camera")).IsEqualTo("dock");
         await Assert.That(snap.Line("frame")).IsEqualTo("body");
         await Assert.That(snap.Line("clamps")).IsEqualTo("approach");
-        await Assert.That(float.Parse(snap.Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(50f);
+        await Assert.That(float.Parse(snap.Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(40f);
     }
 
     [Test]
@@ -96,20 +98,20 @@ public sealed class HelmTrainingTests
     }
 
     [Test]
-    public async Task Dock_camera_keeps_bow_and_port_in_frame()
+    public async Task Dock_camera_keeps_collar_and_port_in_frame()
     {
         var sim = new HelmSimulation();
         sim.SetScenario(HelmScenarioKind.Dock);
         var snap = sim.Capture();
         HelmScene.CameraPose(snap, HelmCameraMode.Dock, out var eye, out var target, out var fovDeg);
-        var bow = CraftFrame.ToModeling(
-            snap.Position + Vector3.Transform(new Vector3(HelmDockingTarget.BowOffsetM, 0f, 0f), snap.Orientation));
+        var collar = CraftFrame.ToModeling(
+            HelmDockingTarget.CollarFaceWorld(snap.Position, snap.Orientation));
         var port = CraftFrame.ToModeling(snap.Target.PortPosition);
         var look = Vector3.Normalize(target - eye);
         var halfFov = fovDeg * 0.5f * (MathF.PI / 180f);
-        await Assert.That(AngleTo(look, bow - eye)).IsLessThan(halfFov);
+        await Assert.That(AngleTo(look, collar - eye)).IsLessThan(halfFov);
         await Assert.That(AngleTo(look, port - eye)).IsLessThan(halfFov);
-        await Assert.That(Vector3.Distance(eye, bow)).IsGreaterThan(8f);
+        await Assert.That(Vector3.Distance(eye, collar)).IsGreaterThan(8f);
     }
 
     [Test]
@@ -125,6 +127,60 @@ public sealed class HelmTrainingTests
         var later = session.Capture();
         await Assert.That(later.Paused).IsFalse();
         await Assert.That(later.Tick).IsGreaterThan(afterHitch.Tick);
+    }
+
+    [Test]
+    public async Task Free_scenario_still_shows_the_station()
+    {
+        var host = new SpaceflightHelmAgentHost(new HelmSession());
+        host.Execute(new AgentCommand
+        {
+            ActionId = SpaceflightHelmActionIds.SetScenario,
+            Params = { ["scenario"] = "free" },
+        });
+        var snap = host.Snapshot();
+        await Assert.That(snap.Line("scenario")).IsEqualTo("free");
+        await Assert.That(snap.Line("clamps")).IsEqualTo("approach");
+        await Assert.That(float.Parse(snap.Line("range"), System.Globalization.CultureInfo.InvariantCulture)).IsGreaterThan(20f);
+    }
+
+    [Test]
+    public async Task Clamps_lock_when_the_capture_envelope_is_met_and_release_undocks()
+    {
+        var sim = new HelmSimulation();
+        sim.SetScenario(HelmScenarioKind.Dock);
+        sim.Place(
+            HelmDockingTarget.DockedPosition + new Vector3(0.4f, -2f, -0.2f),
+            Quaternion.Identity,
+            new Vector3(0f, 0.1f, 0f));
+        var ready = sim.Capture();
+        await Assert.That(ready.Target.CaptureReady).IsTrue();
+        await Assert.That(sim.TryEngageClamps()).IsTrue();
+        var locked = sim.Capture();
+        await Assert.That(locked.Target.Clamps).IsEqualTo(HelmClampStatus.Locked);
+        await Assert.That(locked.WorldVelocity.Length()).IsLessThan(0.001f);
+
+        sim.Step(HelmInput.Neutral with { Translation = new Vector3(1, 0, 0) });
+        var held = sim.Capture();
+        await Assert.That(held.Position.Y).IsEqualTo(HelmDockingTarget.DockedPosition.Y);
+        await Assert.That(sim.ReleaseClamps()).IsTrue();
+        var released = sim.Capture();
+        await Assert.That(released.Target.Clamps).IsNotEqualTo(HelmClampStatus.Locked);
+        await Assert.That(released.WorldVelocity.Y).IsLessThan(0f);
+    }
+
+    [Test]
+    public async Task Docked_pose_mates_the_port_airlock_collar_to_the_station()
+    {
+        var face = HelmDockingTarget.CollarFaceWorld(
+            HelmDockingTarget.DockedPosition,
+            HelmDockingTarget.DockedOrientation);
+        await Assert.That(face.X).IsEqualTo(HelmDockingTarget.PortPosition.X);
+        await Assert.That(face.Y).IsEqualTo(HelmDockingTarget.PortPosition.Y);
+        await Assert.That(face.Z).IsEqualTo(HelmDockingTarget.PortPosition.Z);
+        await Assert.That(HelmDockingTarget.CollarFaceBody.Y).IsGreaterThan(HelmDockingTarget.HullHalfBeamM);
+        await Assert.That(HelmDockingTarget.StarboardCollarFaceBody.Y).IsLessThan(-HelmDockingTarget.HullHalfBeamM);
+        await Assert.That(Math.Abs(HelmDockingTarget.CollarFaceBody.X)).IsLessThan(HelmDockingTarget.BowOffsetM - 10f);
     }
 
     [Test]

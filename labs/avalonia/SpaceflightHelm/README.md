@@ -1,6 +1,6 @@
 # Calypso Helm
 
-Avalonia lab for the Calypso pilot station: panel, keyboard/panel driver, and a simplified 6DOF view. Free flight defaults to chase. The docking drill is a cylinder station with an airlock on a short protrusion.
+Avalonia lab for the Calypso pilot station: panel, keyboard/panel driver, and a simplified 6DOF view. The helm starts on the docking approach, chase camera, alongside a cylinder station with an airlock on a short protrusion. Calypso mates with the Deck 0 port airlock collar; the starboard airlock carries the matching collar. FREE keeps the same station in view.
 
 Books layout used here: Mira flies from the pilot station; the command chair can call docking cameras, relative motion, and clamp status together. Camera choice is presentation only. The control frame stays BODY.
 
@@ -22,7 +22,11 @@ SAS ROT damps angular rates on axes with a neutral RHC. SAS TRANS damps residual
 
 A slow frame drops excess catch-up time and keeps the flight loop running. Escape, PAUSE, and focus loss still pause.
 
-Mass: EMPTY, LOADED, ASYM. Scenario DOCKING starts on the approach, shows relative motion and clamps, and selects the dock camera. FWD / CHASE / DOCK only change the view.
+Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects the dock camera. FREE starts at the origin with the station still alongside. FWD / CHASE / DOCK only change the view.
+
+CLAMP locks the ship when the port airlock collar is inside the capture envelope: range, closing, lateral drift, offset, alignment, and rates. RELEASE undocks with a small push away from the port.
+
+The THC/RHC sticks, Z slider, yaw slider, throttle, and HELM IN readout follow the live command, including agent `helm.set` and keyboard. Grabbing a stick returns that control to the panel.
 
 ## Agent
 
@@ -41,6 +45,7 @@ curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"sas.set\",\"params\":{\"rotational\":\"true\",\"translational\":\"true\"}}"
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"scenario.set\",\"params\":{\"scenario\":\"dock\"}}"
 curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"mass.set\",\"params\":{\"mass\":\"loaded\"}}"
+curl -X POST http://127.0.0.1:18799/agent/command -H "content-type: application/json" -d "{\"actionId\":\"clamps.set\",\"params\":{\"engage\":\"true\"}}"
 ```
 
-Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`, `sas.set`, `scenario.set`, `mass.set`.
+Actions: `helm.set`, `helm.clear`, `pause`, `resume`, `reset`, `camera.set`, `sas.set`, `scenario.set`, `mass.set`, `clamps.set`.

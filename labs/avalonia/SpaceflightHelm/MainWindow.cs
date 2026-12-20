@@ -37,6 +37,9 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _target = new();
     private readonly TextBlock _clamps = new();
     private readonly TextBlock _thrusters = new();
+    private readonly TextBlock _input = new();
+    private bool _syncingZ;
+    private bool _zEnableUser;
     private readonly GainControl _engGain;
     private readonly GainControl _transGain;
     private readonly GainControl _rotGain;
@@ -76,12 +79,21 @@ internal sealed class MainWindow : Window
         AgentProperties.SetId(_target, "helm.target");
         AgentProperties.SetId(_clamps, "helm.clamps");
         AgentProperties.SetId(_thrusters, "helm.thrusters");
+        _input.FontFamily = GraphicalProfile.MonoFont;
+        GraphicalProfileBinding.Bind(_input, TextBlock.ForegroundProperty, GraphicalProfile.TextResourceKey);
+        AgentProperties.SetId(_input, "helm.input");
 
         _thcPad.Changed += (_, _) => PushPanel();
         _rhcPad.Changed += (_, _) => PushPanel();
         _thcZ.Changed += _ => PushPanel();
         _rhcYaw.Changed += _ => PushPanel();
-        _zEnable.IsCheckedChanged += (_, _) => PushPanel();
+        _zEnable.IsCheckedChanged += (_, _) =>
+        {
+            if (_syncingZ)
+                return;
+            _zEnableUser = _zEnable.IsChecked == true;
+            PushPanel();
+        };
         _sasRot.IsCheckedChanged += (_, _) => PushSas();
         _sasTrans.IsCheckedChanged += (_, _) => PushSas();
         AgentProperties.SetId(_header, "helm.header");
@@ -150,6 +162,8 @@ internal sealed class MainWindow : Window
         var pause = new Button { Content = "PAUSE" };
         var resume = new Button { Content = "RESUME" };
         var reset = new Button { Content = "RESET" };
+        var clamp = new Button { Content = "CLAMP" };
+        var release = new Button { Content = "RELEASE" };
         AgentProperties.SetId(camFwd, "helm.camFwd", AgentRoleNames.Button);
         AgentProperties.SetId(camChase, "helm.camChase", AgentRoleNames.Button);
         AgentProperties.SetId(camDock, "helm.camDock", AgentRoleNames.Button);
@@ -161,6 +175,8 @@ internal sealed class MainWindow : Window
         AgentProperties.SetId(pause, "helm.pause", AgentRoleNames.Button);
         AgentProperties.SetId(resume, "helm.resume", AgentRoleNames.Button);
         AgentProperties.SetId(reset, "helm.reset", AgentRoleNames.Button);
+        AgentProperties.SetId(clamp, "helm.clamp", AgentRoleNames.Button);
+        AgentProperties.SetId(release, "helm.release", AgentRoleNames.Button);
         camFwd.Click += (_, _) => SetCamera(HelmCameraMode.Forward);
         camChase.Click += (_, _) => SetCamera(HelmCameraMode.Chase);
         camDock.Click += (_, _) => SetCamera(HelmCameraMode.Dock);
@@ -182,6 +198,8 @@ internal sealed class MainWindow : Window
             RefreshSasToggles();
             _throttle.SetValue(0);
         };
+        clamp.Click += (_, _) => _session.TryEngageClamps();
+        release.Click += (_, _) => _session.ReleaseClamps();
 
         _header.TextWrapping = TextWrapping.Wrap;
         var headerBar = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6 };
@@ -189,7 +207,7 @@ internal sealed class MainWindow : Window
         foreach (var child in new Control[]
                  {
                      _sasRot, _sasTrans, scenarioFree, scenarioDock, massEmpty, massLoaded, massAsym,
-                     pause, resume, reset,
+                     clamp, release, pause, resume, reset,
                  })
         {
             child.Margin = new Thickness(0, 0, 8, 4);
@@ -216,7 +234,7 @@ internal sealed class MainWindow : Window
             Content = new StackPanel
             {
                 Spacing = 8,
-                Children = { _flight, _target, _clamps, _demand, _thrusters },
+                Children = { _flight, _target, _clamps, _input, _demand, _thrusters },
             },
         };
 
@@ -316,7 +334,7 @@ internal sealed class MainWindow : Window
 
     private void PushPanel()
     {
-        _session.SetPanelTranslation(_thcPad.Y, -_thcPad.X, _thcZ.Value, _zEnable.IsChecked == true, analogZ: true);
+        _session.SetPanelTranslation(_thcPad.Y, -_thcPad.X, _thcZ.Value, _zEnableUser, analogZ: true);
         _session.SetPanelRotation(_rhcPad.X, -_rhcPad.Y, _rhcYaw.Value);
     }
 
@@ -341,7 +359,14 @@ internal sealed class MainWindow : Window
         _rhcPad.Reset();
         _thcZ.Reset();
         _rhcYaw.Reset();
+        _zEnableUser = false;
+        _syncingZ = true;
         _zEnable.IsChecked = false;
+        _syncingZ = false;
+        _thcPad.ClearFollow();
+        _rhcPad.ClearFollow();
+        _thcZ.ClearFollow();
+        _rhcYaw.ClearFollow();
         PushPanel();
     }
 
@@ -350,9 +375,11 @@ internal sealed class MainWindow : Window
         var now = DateTime.UtcNow;
         var elapsed = (now - _lastTick).TotalSeconds;
         _lastTick = now;
-        PushPanel();
+        if (!PanelHeld())
+            PushPanel();
         _session.Advance(elapsed);
         var snap = _session.Capture();
+        FollowInputs(snap.LastInput);
         _viewport.SetCamera(_session.Camera);
         _viewport.Apply(snap);
         _throttle.SetValue(_session.EngineThrottle);
@@ -374,7 +401,9 @@ internal sealed class MainWindow : Window
         };
         var source = _session.AgentActive ? "AGENT" : "MANUAL";
         var sas = SasLabel(snap.LastInput);
-        var scenario = snap.Scenario == HelmScenarioKind.Dock ? "DOCKING" : "FREE";
+        var scenario = snap.Target.Clamps == HelmClampStatus.Locked
+            ? "DOCKED"
+            : snap.Scenario == HelmScenarioKind.Dock ? "DOCKING" : "FREE";
         _header.Text = $"CALYPSO / HELM    {scenario}    {MassLabel(snap.MassKind)}    {source}    {sas}    FRAME BODY    CAM {cam}    {status}    TICK {snap.Tick}";
         var speed = snap.WorldVelocity.Length();
         _flight.Text =
@@ -399,8 +428,16 @@ internal sealed class MainWindow : Window
               $"  OFFSET   {snap.Target.OffsetBodyM.X:0.0} {snap.Target.OffsetBodyM.Y:0.0} {snap.Target.OffsetBodyM.Z:0.0} m"
             : "RELATIVE MOTION  --";
         _clamps.Text = snap.Target.HasTarget
-            ? $"DOCKING CLAMPS  {ClampLabel(snap.Target.Clamps)}"
+            ? $"DOCKING CLAMPS  {ClampLabel(snap.Target.Clamps)}{Environment.NewLine}" +
+              $"  OFFSET   {snap.Target.LateralOffsetM:0.00} m{Environment.NewLine}" +
+              $"  ALIGN    {snap.Target.Align:0.000}"
             : "DOCKING CLAMPS  --";
+        var input = snap.LastInput;
+        _input.Text =
+            $"HELM IN{Environment.NewLine}" +
+            $"  THC  FWD {input.Translation.X:0.00}  PORT {input.Translation.Y:0.00}  UP {input.Translation.Z:0.00}{Environment.NewLine}" +
+            $"  RHC  ROLL {input.Rotation.X:0.00}  PITCH {input.Rotation.Y:0.00}  YAW {input.Rotation.Z:0.00}{Environment.NewLine}" +
+            $"  ENG  {input.EngineThrottle * 100:0}%   Z {(_zEnableUser || Math.Abs(input.Translation.Z) > 1e-3f ? "ON" : "OFF")}";
         _demand.Text =
             $"ENG CMD {snap.EngineCmd * 100:0}%   ACT {snap.EngineAct * 100:0}%{Environment.NewLine}" +
             $"THC REQ  {Format(snap.RequestedForce)} N{Environment.NewLine}" +
@@ -408,6 +445,23 @@ internal sealed class MainWindow : Window
             $"RHC REQ  {Format(snap.RequestedTorque)} N·m{Environment.NewLine}" +
             $"RHC DEL  {Format(snap.DeliveredTorque)} N·m";
         _thrusters.Text = FormatThrusters(snap.Thrusters);
+    }
+
+    private bool PanelHeld() =>
+        _thcPad.IsDragging || _rhcPad.IsDragging || _thcZ.IsDragging || _rhcYaw.IsDragging;
+
+    private void FollowInputs(HelmInput input)
+    {
+        if (PanelHeld())
+            return;
+
+        _thcPad.SetFollow(-input.Translation.Y, input.Translation.X);
+        _rhcPad.SetFollow(input.Rotation.X, -input.Rotation.Y);
+        _thcZ.SetFollow(input.Translation.Z);
+        _rhcYaw.SetFollow(input.Rotation.Z);
+        _syncingZ = true;
+        _zEnable.IsChecked = _zEnableUser || Math.Abs(input.Translation.Z) > 1e-3f;
+        _syncingZ = false;
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
@@ -466,6 +520,7 @@ internal sealed class MainWindow : Window
     private static string ClampLabel(HelmClampStatus clamps) =>
         clamps switch
         {
+            HelmClampStatus.Locked => "LOCKED",
             HelmClampStatus.InRange => "IN RANGE",
             HelmClampStatus.Approach => "APPROACH",
             HelmClampStatus.Free => "FREE",

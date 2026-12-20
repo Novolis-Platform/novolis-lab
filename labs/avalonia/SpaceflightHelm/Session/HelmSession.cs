@@ -174,6 +174,26 @@ public sealed class HelmSession
         }
     }
 
+    public bool TryEngageClamps()
+    {
+        lock (_gate)
+        {
+            var engaged = _simulation.TryEngageClamps();
+            Snapshot = _simulation.Capture();
+            return engaged;
+        }
+    }
+
+    public bool ReleaseClamps()
+    {
+        lock (_gate)
+        {
+            var released = _simulation.ReleaseClamps();
+            Snapshot = _simulation.Capture();
+            return released;
+        }
+    }
+
     public void SetMass(HelmMassKind mass)
     {
         lock (_gate)

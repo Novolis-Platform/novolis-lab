@@ -9,6 +9,9 @@ namespace SpaceflightHelm.HelmPanel;
 internal sealed class StickPad : Control
 {
     private bool _dragging;
+    private bool _following;
+    private float _followX;
+    private float _followY;
     private Point _center;
     private Point _knob;
 
@@ -25,12 +28,32 @@ internal sealed class StickPad : Control
 
     public float X { get; private set; }
     public float Y { get; private set; }
+    public bool IsDragging => _dragging;
 
     public void Reset()
     {
         _dragging = false;
+        _following = false;
         X = 0;
         Y = 0;
+        InvalidateVisual();
+    }
+
+    public void SetFollow(float x, float y)
+    {
+        if (_dragging)
+            return;
+        _following = true;
+        _followX = Math.Clamp(x, -1f, 1f);
+        _followY = Math.Clamp(y, -1f, 1f);
+        InvalidateVisual();
+    }
+
+    public void ClearFollow()
+    {
+        if (!_following)
+            return;
+        _following = false;
         InvalidateVisual();
     }
 
@@ -38,6 +61,7 @@ internal sealed class StickPad : Control
     {
         base.OnPointerPressed(e);
         _dragging = true;
+        _following = false;
         e.Pointer.Capture(this);
         UpdateFrom(e.GetPosition(this));
         e.Handled = true;
@@ -75,7 +99,9 @@ internal sealed class StickPad : Control
         context.DrawEllipse(null, new Pen(new SolidColorBrush(GraphicalProfile.Muted), 1), _center, radius, radius);
         context.DrawLine(new Pen(new SolidColorBrush(GraphicalProfile.Border), 1), new Point(_center.X, 8), new Point(_center.X, bounds.Height - 8));
         context.DrawLine(new Pen(new SolidColorBrush(GraphicalProfile.Border), 1), new Point(8, _center.Y), new Point(bounds.Width - 8, _center.Y));
-        _knob = new Point(_center.X + (X * radius), _center.Y - (Y * radius));
+        var drawX = _following ? _followX : X;
+        var drawY = _following ? _followY : Y;
+        _knob = new Point(_center.X + (drawX * radius), _center.Y - (drawY * radius));
         context.DrawEllipse(new SolidColorBrush(GraphicalProfile.AccentFill), null, _knob, 10, 10);
     }
 

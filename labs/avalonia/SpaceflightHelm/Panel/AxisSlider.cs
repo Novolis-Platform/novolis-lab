@@ -9,6 +9,8 @@ namespace SpaceflightHelm.HelmPanel;
 internal sealed class AxisSlider : Control
 {
     private bool _dragging;
+    private bool _following;
+    private float _follow;
 
     public event Action<float>? Changed;
     public event Action? Released;
@@ -21,11 +23,30 @@ internal sealed class AxisSlider : Control
     }
 
     public float Value { get; private set; }
+    public bool IsDragging => _dragging;
 
     public void Reset()
     {
         _dragging = false;
+        _following = false;
         Value = 0;
+        InvalidateVisual();
+    }
+
+    public void SetFollow(float value)
+    {
+        if (_dragging)
+            return;
+        _following = true;
+        _follow = Math.Clamp(value, -1f, 1f);
+        InvalidateVisual();
+    }
+
+    public void ClearFollow()
+    {
+        if (!_following)
+            return;
+        _following = false;
         InvalidateVisual();
     }
 
@@ -33,6 +54,7 @@ internal sealed class AxisSlider : Control
     {
         base.OnPointerPressed(e);
         _dragging = true;
+        _following = false;
         e.Pointer.Capture(this);
         UpdateFrom(e.GetPosition(this));
         e.Handled = true;
@@ -67,7 +89,8 @@ internal sealed class AxisSlider : Control
         context.DrawRectangle(new Pen(new SolidColorBrush(GraphicalProfile.Border), 1), bounds.Deflate(0.5));
         var mid = bounds.Height * 0.5;
         context.DrawLine(new Pen(new SolidColorBrush(GraphicalProfile.Border), 1), new Point(4, mid), new Point(bounds.Width - 4, mid));
-        var y = mid - (Value * (bounds.Height * 0.5 - 10));
+        var draw = _following ? _follow : Value;
+        var y = mid - (draw * (bounds.Height * 0.5 - 10));
         context.FillRectangle(new SolidColorBrush(GraphicalProfile.AccentFill), new Rect(8, y - 6, bounds.Width - 16, 12));
     }
 

@@ -65,6 +65,8 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 ["lateral"] = snap.Target.HasTarget ? snap.Target.LateralDriftMps.ToString("0.###", CultureInfo.InvariantCulture) : "",
                 ["offset"] = snap.Target.HasTarget ? Vec(snap.Target.OffsetBodyM) : "",
                 ["clamps"] = ClampName(snap.Target.Clamps),
+                ["capture"] = snap.Target.CaptureReady ? "true" : "false",
+                ["docked"] = snap.Target.Clamps == HelmClampStatus.Locked ? "true" : "false",
                 ["thc"] = Vec(input.Translation),
                 ["rhc"] = Vec(input.Rotation),
                 ["zEnable"] = input.VerticalEnable ? "true" : "false",
@@ -95,6 +97,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             new AgentAction { Id = SpaceflightHelmActionIds.SetSas, Label = "Set SAS", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetScenario, Label = "Set scenario", Enabled = true },
             new AgentAction { Id = SpaceflightHelmActionIds.SetMass, Label = "Set mass", Enabled = true },
+            new AgentAction { Id = SpaceflightHelmActionIds.SetClamps, Label = "Set clamps", Enabled = true },
         ],
     };
 
@@ -121,6 +124,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
                 SpaceflightHelmActionIds.SetSas => DoSetSas(command),
                 SpaceflightHelmActionIds.SetScenario => DoSetScenario(command),
                 SpaceflightHelmActionIds.SetMass => DoSetMass(command),
+                SpaceflightHelmActionIds.SetClamps => DoSetClamps(command),
                 _ => Fail(id, $"Unknown action '{id}'."),
             };
         }
@@ -230,6 +234,21 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
         return Ok(SpaceflightHelmActionIds.SetMass, MassName(_session.Capture().MassKind));
     }
 
+    private AgentCommandResult DoSetClamps(AgentCommand command)
+    {
+        var engage = !command.TryGetBool("engage", out var flag) || flag;
+        if (engage)
+        {
+            return _session.TryEngageClamps()
+                ? Ok(SpaceflightHelmActionIds.SetClamps, "locked")
+                : Fail(SpaceflightHelmActionIds.SetClamps, "capture envelope not met.");
+        }
+
+        return _session.ReleaseClamps()
+            ? Ok(SpaceflightHelmActionIds.SetClamps, "released")
+            : Fail(SpaceflightHelmActionIds.SetClamps, "clamps are not locked.");
+    }
+
     private AgentCommandResult DoSetSas(AgentCommand command)
     {
         var rotational = command.TryGetBool("rotational", out var rot) ? rot : _session.SasRotational;
@@ -281,6 +300,7 @@ internal sealed class SpaceflightHelmAgentHost : IAgentHost
             HelmClampStatus.Free => "free",
             HelmClampStatus.Approach => "approach",
             HelmClampStatus.InRange => "in-range",
+            HelmClampStatus.Locked => "locked",
             _ => "none",
         };
 }

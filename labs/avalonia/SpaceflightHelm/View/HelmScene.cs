@@ -9,6 +9,10 @@ internal sealed class HelmScene
     public SceneDocument Document { get; }
     public GroupNode CraftRoot { get; }
     public MeshNode Hull { get; }
+    public MeshNode PortCollar { get; }
+    public MeshNode PortHatch { get; }
+    public MeshNode StarboardCollar { get; }
+    public MeshNode StarboardHatch { get; }
     public GroupNode StationRoot { get; }
     public MeshNode StationHull { get; private set; } = null!;
     public MeshNode AirlockCollar { get; private set; } = null!;
@@ -22,6 +26,23 @@ internal sealed class HelmScene
         var root = new GroupNode { Name = "Scene" };
         CraftRoot = new GroupNode { Name = "Calypso", ParentId = root.Id };
         Hull = CreateHull(CraftRoot.Id);
+        var collarMaterial = new MaterialNode
+        {
+            Name = "CollarSteel",
+            ParentId = root.Id,
+            Color = [0.72f, 0.78f, 0.86f],
+            Metallic = 0.35f,
+        };
+        var hatchMaterial = new MaterialNode
+        {
+            Name = "HatchDark",
+            ParentId = root.Id,
+            Color = [0.18f, 0.22f, 0.28f],
+        };
+        PortCollar = CreateSideCollar("PortCollar", CraftRoot.Id, collarMaterial.Id, HelmDockingTarget.CollarCenterBody);
+        PortHatch = CreateSideHatch("PortHatch", CraftRoot.Id, hatchMaterial.Id, HelmDockingTarget.CollarFaceBody, outward: 1f);
+        StarboardCollar = CreateSideCollar("StarboardCollar", CraftRoot.Id, collarMaterial.Id, HelmDockingTarget.StarboardCollarCenterBody);
+        StarboardHatch = CreateSideHatch("StarboardHatch", CraftRoot.Id, hatchMaterial.Id, HelmDockingTarget.StarboardCollarFaceBody, outward: -1f);
         StationRoot = new GroupNode { Name = "Station", ParentId = root.Id };
         VelocityRoot = new GroupNode { Name = "Velocity", ParentId = root.Id };
         InertialRoot = new GroupNode { Name = "Inertial", ParentId = root.Id };
@@ -32,7 +53,12 @@ internal sealed class HelmScene
             Primitive = MeshPrimitiveKind.Cone,
             Size = [1.6f, 8f, 1.6f],
         };
-        Document.Nodes.AddRange([root, CraftRoot, Hull, StationRoot, VelocityRoot, InertialRoot, VelocityArrow]);
+        Document.Nodes.AddRange(
+        [
+            root, CraftRoot, Hull, collarMaterial, hatchMaterial,
+            PortCollar, PortHatch, StarboardCollar, StarboardHatch,
+            StationRoot, VelocityRoot, InertialRoot, VelocityArrow,
+        ]);
         AddStation();
         AddInertialTriad();
 
@@ -75,10 +101,9 @@ internal sealed class HelmScene
         CraftRoot.Transform.Position = [position.X, position.Y, position.Z];
         CraftRoot.Transform.RotationDeg = [rotation.X, rotation.Y, rotation.Z];
 
-        var dock = snapshot.Scenario == HelmScenarioKind.Dock;
-        StationRoot.Visible = dock;
-        StationHull.Visible = dock;
-        AirlockCollar.Visible = dock;
+        StationRoot.Visible = true;
+        StationHull.Visible = true;
+        AirlockCollar.Visible = true;
 
         var speed = snapshot.WorldVelocity.Length();
         VelocityRoot.Visible = speed > 0.05f;
@@ -115,18 +140,20 @@ internal sealed class HelmScene
                 target = eye + (forward * 40f);
                 return;
             case HelmCameraMode.Dock when snapshot.Target.HasTarget:
-                // Port-side docking camera: sit off the approach corridor so the
-                // collar and the incoming Calypso stay in the same picture.
-                var bow = CraftFrame.ToModeling(
-                    snapshot.Position + Vector3.Transform(new Vector3(HelmDockingTarget.BowOffsetM, 0f, 0f), snapshot.Orientation));
+                // Port-quarter docking camera: sit aft of the collar and look
+                // along the flank so the side collar and station airlock stay framed.
+                var craftOrientation = CraftFrame.ToModeling(snapshot.Orientation);
+                var collar = CraftFrame.ToModeling(
+                    HelmDockingTarget.CollarFaceWorld(snapshot.Position, snapshot.Orientation));
                 var port = CraftFrame.ToModeling(snapshot.Target.PortPosition);
-                var side = CraftFrame.ToModeling(Vector3.UnitY);
-                var corridor = Vector3.Lerp(bow, port, 0.42f);
-                var range = MathF.Max(Vector3.Distance(bow, port), 8f);
-                var standOff = Math.Clamp(range * 1.05f, 32f, 110f);
-                eye = corridor + (side * standOff) + (Vector3.UnitY * (standOff * 0.32f));
+                var aft = Vector3.Transform(-Vector3.UnitX, craftOrientation);
+                var towardStation = Vector3.Transform(Vector3.UnitY, craftOrientation);
+                var corridor = Vector3.Lerp(collar, port, 0.38f);
+                var range = MathF.Max(Vector3.Distance(collar, port), 8f);
+                var standOff = Math.Clamp(range * 0.95f, 36f, 110f);
+                eye = collar + (aft * standOff) + (towardStation * (standOff * 0.22f)) + (Vector3.UnitY * (standOff * 0.28f));
                 target = corridor;
-                fovDeg = 68f;
+                fovDeg = 70f;
                 return;
             default:
                 eye = position - (forward * 96f) + (up * 22f);
@@ -157,6 +184,55 @@ internal sealed class HelmScene
         };
     }
 
+    private static MeshNode CreateSideCollar(string name, Guid parentId, Guid materialId, Vector3 centerBody)
+    {
+        var center = CraftFrame.ToModeling(centerBody);
+        return new MeshNode
+        {
+            Name = name,
+            ParentId = parentId,
+            Primitive = MeshPrimitiveKind.Cylinder,
+            Size =
+            [
+                HelmDockingTarget.CollarHalfYM * 2f,
+                HelmDockingTarget.CollarLengthM,
+                HelmDockingTarget.CollarHalfUpM * 2f,
+            ],
+            Segments = 20,
+            MaterialId = materialId,
+            Transform = new SceneTransform
+            {
+                Position = [center.X, center.Y, center.Z],
+                RotationDeg = [90, 0, 0],
+            },
+        };
+    }
+
+    private static MeshNode CreateSideHatch(string name, Guid parentId, Guid materialId, Vector3 faceBody, float outward)
+    {
+        var face = faceBody - new Vector3(0f, 0.08f * outward, 0f);
+        var center = CraftFrame.ToModeling(face);
+        return new MeshNode
+        {
+            Name = name,
+            ParentId = parentId,
+            Primitive = MeshPrimitiveKind.Cylinder,
+            Size =
+            [
+                HelmDockingTarget.CollarClearDiameterM,
+                0.16f,
+                HelmDockingTarget.CollarClearDiameterM,
+            ],
+            Segments = 16,
+            MaterialId = materialId,
+            Transform = new SceneTransform
+            {
+                Position = [center.X, center.Y, center.Z],
+                RotationDeg = [90, 0, 0],
+            },
+        };
+    }
+
     private void AddStation()
     {
         var center = CraftFrame.ToModeling(HelmDockingTarget.StationCenter);
@@ -170,7 +246,7 @@ internal sealed class HelmScene
             Primitive = MeshPrimitiveKind.Cylinder,
             Size = [HelmDockingTarget.StationRadiusM * 2f, HelmDockingTarget.StationLengthM, HelmDockingTarget.StationRadiusM * 2f],
             Segments = 24,
-            Visible = false,
+            Visible = true,
             Transform = new SceneTransform
             {
                 Position = [center.X, center.Y, center.Z],
@@ -189,16 +265,16 @@ internal sealed class HelmScene
                 HelmDockingTarget.ProtrusionRadiusM * 2f,
             ],
             Segments = 16,
-            Visible = false,
+            Visible = true,
             Transform = new SceneTransform
             {
                 Position = [protrusionCenter.X, protrusionCenter.Y, protrusionCenter.Z],
-                RotationDeg = [0, 0, 90],
+                RotationDeg = [90, 0, 0],
             },
         };
         Document.Nodes.Add(StationHull);
         Document.Nodes.Add(AirlockCollar);
-        StationRoot.Visible = false;
+        StationRoot.Visible = true;
     }
 
     private void AddInertialTriad()

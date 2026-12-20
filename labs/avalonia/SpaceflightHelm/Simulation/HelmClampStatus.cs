@@ -6,4 +6,5 @@ public enum HelmClampStatus
     Free,
     Approach,
     InRange,
+    Locked,
 }

@@ -10,4 +10,7 @@ public readonly record struct HelmTargetSolution(
     Vector3 OffsetBodyM,
     HelmClampStatus Clamps,
     Vector3 PortPosition,
-    Vector3 ApproachAxis);
+    Vector3 ApproachAxis,
+    float LateralOffsetM,
+    float Align,
+    bool CaptureReady);

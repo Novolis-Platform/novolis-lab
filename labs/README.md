@@ -37,7 +37,7 @@ dotnet run --project labs/avalonia/SketchLab -p:NovolisUseProjectReferences=true
 
 ## Spaceflight Helm
 
-Calypso training helm: pilot station, keyboard/panel driver, chase view, and a docking drill against a cylinder station. Agent HTTP `http://127.0.0.1:18799`.
+Calypso training helm: pilot station, keyboard/panel driver, chase view, Deck 0 side airlock collars, and a cylinder station with an airlock to dock against. Agent HTTP `http://127.0.0.1:18799`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm\SpaceflightHelm.csproj -p:NovolisUseProjectReferences=true

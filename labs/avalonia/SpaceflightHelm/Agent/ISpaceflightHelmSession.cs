@@ -18,4 +18,5 @@ namespace SpaceflightHelm.Agent;
 [AgentAction("sas.set", Summary = "Toggle rotational and translational SAS smoothing", Params = "rotational?; translational?")]
 [AgentAction("scenario.set", Summary = "FREE flight or DOCKING drill; docking brings dock camera, relative motion, and clamps", Params = "scenario|free,dock")]
 [AgentAction("mass.set", Summary = "EMPTY, LOADED, or ASYM mass configuration", Params = "mass|empty,loaded,asymmetric")]
+[AgentAction("clamps.set", Summary = "Engage docking clamps when the capture envelope is met, or release them", Params = "engage|true,false")]
 public interface ISpaceflightHelmSession : IAgentHost;

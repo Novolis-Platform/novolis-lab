@@ -21,12 +21,14 @@ public sealed class HelmSimulation
     private double _engineAct;
     private long _tick;
     private bool _paused;
-    private HelmScenarioKind _scenario = HelmScenarioKind.Free;
+    private bool _docked;
+    private HelmScenarioKind _scenario = HelmScenarioKind.Dock;
 
     public HelmSimulation(HelmDartDefinition? craft = null)
     {
         _craft = craft ?? new HelmDartDefinition();
         _thrusts = new double[_craft.Thrusters.Count];
+        Reset();
     }
 
     public HelmDartDefinition Craft => _craft;
@@ -34,6 +36,7 @@ public sealed class HelmSimulation
     public long Tick => _tick;
     public HelmScenarioKind Scenario => _scenario;
     public HelmMassKind MassKind => _craft.MassKind;
+    public bool Docked => _docked;
 
     public void SetMass(HelmMassKind kind) => _craft.ApplyMass(kind);
 
@@ -67,7 +70,42 @@ public sealed class HelmSimulation
         _engineAct = 0;
         _tick = 0;
         _paused = false;
+        _docked = false;
         Array.Clear(_thrusts);
+    }
+
+    public bool TryEngageClamps()
+    {
+        if (_docked)
+            return true;
+
+        var snap = Capture();
+        if (!snap.Target.CaptureReady)
+            return false;
+
+        _docked = true;
+        HoldDocked();
+        return true;
+    }
+
+    public bool ReleaseClamps()
+    {
+        if (!_docked)
+            return false;
+
+        _docked = false;
+        HoldDocked();
+        _body.Velocity = -HelmDockingTarget.ApproachAxis * HelmDockingTarget.ReleasePushMps;
+        return true;
+    }
+
+    internal void Place(Vector3 position, Quaternion orientation, Vector3 worldVelocity)
+    {
+        _docked = false;
+        _body.Position = position;
+        _body.Orientation = Quaternion.Normalize(orientation);
+        _body.Velocity = worldVelocity;
+        _body.AngularVelocityBody = Vector3.Zero;
     }
 
     public void SetPaused(bool paused) => _paused = paused;
@@ -76,6 +114,21 @@ public sealed class HelmSimulation
     {
         if (_paused)
             return;
+
+        if (_docked)
+        {
+            _lastInput = HelmInput.Neutral;
+            HoldDocked();
+            Array.Clear(_thrusts);
+            _requestedForce = Vector3.Zero;
+            _deliveredForce = Vector3.Zero;
+            _requestedTorque = Vector3.Zero;
+            _deliveredTorque = Vector3.Zero;
+            _engineCmd = 0;
+            _engineAct = 0;
+            _tick++;
+            return;
+        }
 
         _lastInput = input.Clamp();
         HelmCommandShaper.Shape(_craft, _lastInput, out _requestedForce, out _requestedTorque, out _engineCmd);
@@ -105,9 +158,12 @@ public sealed class HelmSimulation
         var orientation = Quaternion.Normalize(_body.Orientation);
         var bodyVelocity = QuaternionAngularInverseRotate(_body.Velocity, orientation);
         var worldVelocity = Vector3.Transform(bodyVelocity, orientation);
-        var target = _scenario == HelmScenarioKind.Dock
-            ? HelmDockingTarget.Solve(_body.Position, orientation, bodyVelocity)
-            : default;
+        var target = HelmDockingTarget.Solve(
+            _body.Position,
+            orientation,
+            bodyVelocity,
+            _body.AngularVelocityBody,
+            _docked);
         return new HelmSnapshot(
             _tick,
             _paused,
@@ -141,6 +197,14 @@ public sealed class HelmSimulation
         }
 
         return frames;
+    }
+
+    private void HoldDocked()
+    {
+        _body.Position = HelmDockingTarget.DockedPosition;
+        _body.Orientation = HelmDockingTarget.DockedOrientation;
+        _body.Velocity = Vector3.Zero;
+        _body.AngularVelocityBody = Vector3.Zero;
     }
 
     private HelmThrusterSample[] CaptureThrusters()
