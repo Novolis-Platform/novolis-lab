@@ -118,7 +118,25 @@ internal static class ShipObjectExporter
     {
         try
         {
-            AssimpMeshExporter.Export(path, named);
+            if (Path.GetExtension(path).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+            {
+                var temp = Path.Combine(Path.GetDirectoryName(path)!, $"{Guid.NewGuid():N}.glb");
+                try
+                {
+                    AssimpMeshExporter.Export(temp, named);
+                    using (var stream = File.OpenRead(temp))
+                    using (var header = new BinaryReader(stream))
+                    {
+                        if (header.ReadUInt32() != 0x46546C67 || header.ReadUInt32() is not (1 or 2)
+                            || header.ReadUInt32() != stream.Length)
+                            throw new InvalidDataException("Invalid GLB header or declared length. Use OBJ or STL.");
+                    }
+                    File.Move(temp, path, true);
+                }
+                finally { File.Delete(temp); }
+            }
+            else
+                AssimpMeshExporter.Export(path, named);
             written.Add(path);
         }
         catch (Exception ex)

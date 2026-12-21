@@ -29,6 +29,11 @@ internal static class Program
             Environment.ExitCode = 2;
             return;
         }
+        if (HasFlag(args, "--ship-objects"))
+        {
+            Environment.ExitCode = ShipObjectExporter.Run();
+            return;
+        }
         if (HasFlag(args, "--curated-stills"))
         {
             Environment.ExitCode = CalypsoAcceptanceGates.CuratedStills();

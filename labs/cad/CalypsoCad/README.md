@@ -79,7 +79,7 @@ dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-caly
 dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-bh-spine.cs
 ```
 
-Run `--curated-stills` for the quick visual comparison. Run `scripts/verify-calypso-arrangement.cs` for the candidate after generating drawings. The visual gate checks SHA-256 pins in the selected vessel's `engineering/checks`. Only set `CALYPSO_PREVIEW_SYNC=1` to record reviewed stills, then unset it before checking a fresh run. `--skip-emit` consumes existing renders. The older public snapshots and the partial ZIP remain available at lab commit `232aaf8e8a60865046e4a37155d30376facbf583`.
+Use `--ship-objects` to regenerate the mesh manifest separately. A malformed optional GLB is excluded. Run `--curated-stills` for the quick visual comparison. Run `scripts/verify-calypso-arrangement.cs` for the candidate after generating drawings. The visual gate checks SHA-256 pins in the selected vessel's `engineering/checks`. Only set `CALYPSO_PREVIEW_SYNC=1` to record reviewed stills, then unset it before checking a fresh run. `--skip-emit` consumes existing renders. The older public snapshots and the partial ZIP remain available at lab commit `232aaf8e8a60865046e4a37155d30376facbf583`.
 
 ## Repair map
 
