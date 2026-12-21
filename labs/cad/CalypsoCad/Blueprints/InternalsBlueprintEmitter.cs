@@ -304,7 +304,7 @@ internal static class InternalsBlueprintEmitter
             "1. PERSONNEL LEAF CLEAR 1.0 × 2.1 UNLESS NOTED.",
             "2. CORRIDOR / WT LEAF CLEAR 2.0 × 2.1.",
             "3. AFT CARGO DOOR CLEAR 14.0 × 8.5; SILL 0.25.",
-            $"4. C40 GRID 1 DEEP × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH; APRON ≥ {Nice(L.Hold.ApronD)} AFT OF DOOR.",
+            $"4. C40 GRID 1 DEEP × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH; {(Session.CalypsoInputs.Crown ? "LEAF" : "APRON")} {Nice(L.Hold.ApronD)} AFT OF DOOR.",
         });
 
         EndSvg(sb);
@@ -363,7 +363,7 @@ internal static class InternalsBlueprintEmitter
         {
             $"1. HOLD PACK L={Nice(L.Hold.HoldL)} · DOOR {Nice(L.Hold.DoorW)}×{Nice(L.Hold.DoorH)}.",
             $"2. C40 GRID 1 DEEP FORE–AFT × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH.",
-            $"3. APRON DEPTH ≥ {Nice(L.Hold.ApronD)} AFT OF DOOR.",
+            $"3. {(Session.CalypsoInputs.Crown ? "SUPPORTED ROLLERDECK LEAF" : "APRON")} {Nice(L.Hold.ApronD)} AFT OF DOOR.",
             "4. CATWALK_D IS LONGITUDINAL — NOT A CENTER CUT.",
         });
         EndSvg(sb);
@@ -457,13 +457,20 @@ internal static class InternalsBlueprintEmitter
             sb.Append($"<text x=\"{F(ox - 4)}\" y=\"{F(yy + 1)}\" class=\"anno\" text-anchor=\"end\">DK {name}</text>");
         }
 
-        // Key compartments as thin rectangles on CL band
+        // Key compartments on CL. The hold top coincides with the IML.
         foreach (var c in L.Compartments.Where(c => MatchesDeck(c, 0) || c.DeckTag is "atrium" or "cargo"))
         {
             var x0 = ShipX(ox, scale, L.Loa, c.Z1); // aft edge (leftward = larger z)
             var x1 = ShipX(ox, scale, L.Loa, c.Z0);
             var y0 = oy - c.Up1 * scale;
             var y1 = oy - c.Up0 * scale;
+            if(c.Id=="HOLD" && Session.CalypsoInputs.Crown)
+            {
+                // Open outline so the profile does not imply a ceiling plate.
+                sb.Append($"<path d='M{F(x0)} {F(y0)}V{F(y1)}H{F(x1)}V{F(y0)}' fill='none' stroke='#146455' stroke-width='.5'/>");
+                sb.Append($"<text x='{F((x0+x1)/2)}' y='{F((y0+y1)/2)}' class='room' text-anchor='middle'>HOLD / {Nice(c.Up1-c.Up0)} m TO IML</text>");
+                continue;
+            }
             sb.Append(
                 $"<rect x=\"{F(Math.Min(x0, x1))}\" y=\"{F(Math.Min(y0, y1))}\" width=\"{F(Math.Abs(x1 - x0))}\" height=\"{F(Math.Abs(y1 - y0))}\" class=\"space\"/>");
             if (c.Id is "BRIDGE" or "ENG" or "HOLD" or "CREW")
@@ -501,9 +508,16 @@ internal static class InternalsBlueprintEmitter
         {
             sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor + 2.1)}\" fill=\"none\" stroke=\"#9a541a\" stroke-width=\"0.6\" stroke-dasharray=\"2 1\"/>");
             sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor + 3.2)}\" fill=\"none\" stroke=\"#646d78\" stroke-width=\"0.4\" stroke-dasharray=\"3 2\"/>");
-            sb.Append($"<text x=\"{F(ox + 4)}\" y=\"{F(y + 7)}\" class=\"anno\">Orange dashed: 2.1 m headroom; grey dashed: nominal ceiling</text>");
+            sb.Append($"<text x=\"{F(ox + 4)}\" y=\"{F(y + 7)}\" class=\"anno\">Orange 2.1 m headroom / Grey deck reference +3.2 m / Hold open to crown</text>");
         }
 
+        if (Session.CalypsoInputs.Crown)
+        {
+            // Stipple the region between floor and standing-headroom cuts.
+            var id=$"reach-{F(ox)}-{F(oy)}".Replace(".","_");
+            sb.Append($"<defs><pattern id='{id}' width='2' height='2' patternUnits='userSpaceOnUse'><circle cx='1' cy='1' r='.22' fill='#956130'/></pattern></defs>");
+            sb.Append($"<path fill-rule='evenodd' fill='url(#{id})' d='{HullPlanPathAtHeight(L,ox,oy,scale,floor)} {HullPlanPathAtHeight(L,ox,oy,scale,floor+2.1)}'/>");
+        }
         foreach (var z in L.BhStations)
         {
             var sx = ShipX(ox, scale, L.Loa, z);
@@ -546,6 +560,8 @@ internal static class InternalsBlueprintEmitter
                 continue;
             var color = name switch
             {
+                _ when name.StartsWith("recreation-") => "#007769",
+                _ when name.StartsWith("wc-") => "#803e19",
                 _ when name.StartsWith("pallet-") || name.Contains("-lift-gate") => "#168043",
                 _ when name.StartsWith("cargo-catwalk-") && name.Contains("ladder") => "#b93631",
                 _ when name.StartsWith("cargo-catwalk-") => "#426959",
@@ -845,7 +861,7 @@ internal static class InternalsBlueprintEmitter
         var outline=string.Join(" L ",plan.Select(p=>$"{F(doorX+(L.Loa/2+p[2])*s)},{F(oy-p[0]*s)}"));
         sb.Append($"<path d='M {outline} Z' class='ol' fill='none'/>");
         sb.Append($"<rect x='{F(doorX-hold.ApronD*s)}' y='{F(oy-hold.DoorW*s/2)}' width='{F(hold.ApronD*s)}' height='{F(hold.DoorW*s)}' stroke='#165d89' stroke-dasharray='3 1' fill='none'/>");
-        sb.Append($"<text x='{F(doorX-hold.ApronD*s/2)}' y='{F(oy)}' class='room' text-anchor='middle'>APRON {Nice(hold.ApronD)}</text>");
+        sb.Append($"<text x='{F(doorX-hold.ApronD*s/2)}' y='{F(oy)}' class='room' text-anchor='middle'>{(Session.CalypsoInputs.Crown ? "LEAF" : "APRON")} {Nice(hold.ApronD)}</text>");
         var aft=doorX+hold.RampGap*s;
         for(int col=0;col<L.C40Columns;col++)
         {
@@ -891,6 +907,17 @@ internal static class InternalsBlueprintEmitter
             var up = CadJsonStructureQuery.PlateTopForDeck(sandwiches, deckNum) ?? lockUp;
             if (up < upMin - 0.05 || up > upMax + 0.05)
                 continue;
+            if (Session.CalypsoInputs.Crown && zStem>=L.Compartments.Single(c=>c.Id=="HOLD").Z0 && deckNum>=0)
+            {
+                foreach(var plate in L.Generated.Entities.Where(e=>e.Name!.StartsWith("cargo-catwalk-") &&
+                    e.Points is {Count:2} && e.Deck==deckNum && e.Kind=="box"))
+                {
+                    var p=plate.Points!;
+                    if(Math.Abs(p[0][1]+p[1][1]-up)>.001 || Math.Abs(L.Loa/2-zStem-p[0][2])>p[1][2])continue;
+                    sb.Append($"<line x1='{F(ox-(p[0][0]+p[1][0])*scale)}' y1='{F(oy-up*scale)}' x2='{F(ox-(p[0][0]-p[1][0])*scale)}' y2='{F(oy-up*scale)}' class='bh'/>");
+                }
+                continue;
+            }
             var yy = oy - up * scale;
             sb.Append(
                 $"<line x1=\"{F(ox - hb * scale)}\" y1=\"{F(yy)}\" x2=\"{F(ox + hb * scale)}\" y2=\"{F(yy)}\" class=\"thin\"/>");
@@ -900,6 +927,20 @@ internal static class InternalsBlueprintEmitter
         // Intersect each generated footprint, including all repeated deck instances.
         foreach (var room in L.Generated.Entities.Where(e=>e.Kind=="space" && e.Points is { Count: >= 3 }))
         {
+            if(room.Name=="HOLD" && room.MeshVertices is {Count:>0} verts)
+            {
+                var profiles=verts.GroupBy(p=>L.Loa/2-p[2]).OrderBy(g=>g.Key).ToArray();
+                for(int n=1;n<profiles.Length;n++)
+                {
+                    var a=profiles[n-1];var b=profiles[n];
+                    if(zStem<a.Key || zStem>b.Key)continue;
+                    double fraction=(zStem-a.Key)/(b.Key-a.Key);
+                    var coords=a.Zip(b,(p,q)=>$"{F(ox-(p[0]+fraction*(q[0]-p[0]))*scale)},{F(oy-(p[1]+fraction*(q[1]-p[1]))*scale)}");
+                    sb.Append($"<polygon data-iml='hold' points='{string.Join(" ",coords)}' fill='none' stroke='#146455' stroke-width='.45'/>");
+                    break;
+                }
+                continue;
+            }
             var ring = room.Points!;
             var at = L.Loa/2-zStem;
             var cuts = new List<double>();
@@ -1541,7 +1582,7 @@ internal static class InternalsBlueprintEmitter
             HoldL = h.GetProperty("HOLD_L").GetDouble(),
             DoorW = h.GetProperty("DOOR_W").GetDouble(),
             DoorH = h.GetProperty("DOOR_H").GetDouble(),
-            ApronD = h.GetProperty("APRON_D").GetDouble(),
+            ApronD = h.TryGetProperty("APRON_D",out var apron) ? apron.GetDouble() : h.GetProperty("DOOR_H").GetDouble()+2*h.GetProperty("SEAT_WIDTH").GetDouble(),
             C40L = h.GetProperty("C40_L").GetDouble(),
             C40W = h.GetProperty("C40_W").GetDouble(),
             Cell = h.GetProperty("CELL").GetDouble(),

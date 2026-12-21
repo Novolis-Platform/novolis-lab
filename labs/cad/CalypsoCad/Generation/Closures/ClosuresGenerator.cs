@@ -36,6 +36,7 @@ internal static class ClosuresGenerator
         CalypsoLockGenerator.TryAddStructureBar(
             entities, loa, "coaming-aft-stbd", jamb, sill + doorH * 0.5f, stern, web * 0.5f, jambHalfHeight, web * 0.5f,
             meta: coamingMeta);
+        if (Session.CalypsoInputs.Crown) return;
         if (review)
         {
             var section = CalypsoLockGenerator.RampSection();

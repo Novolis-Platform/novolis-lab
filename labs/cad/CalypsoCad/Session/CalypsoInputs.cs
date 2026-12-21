@@ -9,7 +9,8 @@ namespace CalypsoCad.Session;
 internal static class CalypsoInputs
 {
     private static readonly Lazy<Selection> Current = new(Resolve);
-    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel);
+    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel, bool Crown);
+    public static bool Crown => Current.Value.Crown;
     public static string Arrangement => Current.Value.Arrangement;
     public static string Hull => Current.Value.Hull;
     public static bool UsesArr002 => Current.Value.UsesArr002;
@@ -41,8 +42,9 @@ internal static class CalypsoInputs
         var candidate = Environment.GetEnvironmentVariable("CALYPSO_VARIANT") switch
         {
             null or "" or "accepted" => false,
-            "arr-002" => accepted != "I",
-            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted or arr-002.")
+            "arr-002" => accepted is not ("I" or "J"),
+            "rev-j" => accepted != "J",
+            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted, arr-002 or rev-j.")
         };
         var source = Path.Combine(root, m.GetProperty("source").GetString()!);
         if (candidate)
@@ -68,7 +70,7 @@ internal static class CalypsoInputs
         var key = Convert.ToHexString(hash.GetHashAndReset());
         var output = Environment.GetEnvironmentVariable("CALYPSO_GENERATED_DIRECTORY") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad");
-        return new(ga, hull, candidate || accepted == "I", Path.Combine(Path.GetFullPath(output),
-            candidate ? "arr-002-review" : "accepted", key[..16]), root);
+        return new(ga, hull, candidate || accepted is "I" or "J", Path.Combine(Path.GetFullPath(output),
+            candidate ? "arr-002-review" : "accepted", key[..16]), root, (candidate ? m.GetProperty("candidate").GetProperty("revision").GetString() : accepted) == "J");
     }
 }

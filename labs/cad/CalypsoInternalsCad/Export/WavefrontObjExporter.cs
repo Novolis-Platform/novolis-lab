@@ -34,7 +34,10 @@ internal static class WavefrontObjExporter
 
         foreach (var entity in cad.Entities)
         {
-            var mesh = CadEntityTessellator.TryTessellate(entity);
+            // A vaulted space carries its own clipped occupancy mesh.
+            var mesh = CadEntityTessellator.TryTessellate(entity.Kind=="space" && entity.MeshVertices is {Count:>0}
+                ? new CadEntity { Kind="mesh",MeshVertices=entity.MeshVertices,MeshIndices=entity.MeshIndices }
+                : entity);
             if (mesh is null || mesh.TriangleCount == 0)
             {
                 skipped++;

@@ -496,6 +496,7 @@ internal static partial class CalypsoLockGenerator
     internal static (float Thickness, float Up, float KeelTop) RampSection()
     {
         var hold = LoadLock().Hold!;
+        if (Session.CalypsoInputs.Crown) return (0,0,hold.KeelTop);
         if (hold.ApronThickness <= 0 || hold.KeelTop <= 0 || hold.ApronUp - hold.ApronThickness/2 <= hold.KeelTop)
             throw new InvalidDataException("Apron slot conflicts with keel");
         return (hold.ApronThickness,hold.ApronUp,hold.KeelTop);
@@ -875,7 +876,7 @@ internal static partial class CalypsoLockGenerator
         IntegrateInteriorHatches(entities, loa, deckUps);
         AddCompartmentBoundaryClosures(entities);
         if (CalypsoCad.Session.CalypsoInputs.UsesArr002)
-            RecessArrangementWalls(entities, lockDoc, loa);
+            if (!Session.CalypsoInputs.Crown) RecessArrangementWalls(entities, lockDoc, loa);
         ClampAllBoxesInside(entities, loa);
         AddExteriorFromLock(entities, lockDoc, loa, beam, oah);
 
@@ -889,6 +890,7 @@ internal static partial class CalypsoLockGenerator
         {
             CutArrangementDoors(entities, lockDoc, loa, deckUps);
             AddPressureBoundaries(entities);
+            if (Session.CalypsoInputs.Crown) AddCrownFitout(entities,lockDoc,loa);
             // The plate mesh already contains the portal. Keep the semantic
             // wall host on the header rather than filling the walk-through.
             foreach (var header in entities.Where(e => e.Kind == "wall" && e.Name!.StartsWith("hatch-host-PASS-")))
@@ -1536,7 +1538,7 @@ internal static partial class CalypsoLockGenerator
         // Aft taper changes the local width only. FootprintPlanRing clips each
         // section independently so the stern does not narrow the fore hatches.
         if (CalypsoCad.Session.CalypsoInputs.UsesArr002 && comp.Id == "HOLD")
-            return new ClippedClear(y0, y1, up0, up1, zA, zB, true, false);
+            return new ClippedClear(y0, y1, up0, up1, zA, zB, true, Session.CalypsoInputs.Crown);
 
         var halfBeam = float.PositiveInfinity;
         var height = float.PositiveInfinity;
@@ -1872,7 +1874,7 @@ internal static partial class CalypsoLockGenerator
         || IsVerticalCoreSpace(id);
 
     private static bool IsVaultedCompartment(LockCompartment? comp) =>
-        comp?.Vault is not null
+        (comp?.Id=="HOLD" && Session.CalypsoInputs.Crown) || comp?.Vault is not null
         || string.Equals(comp?.Id, "LOUNGE", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsVaultedClear(ClippedClear clear) => clear.Vaulted;
@@ -3707,7 +3709,7 @@ internal static partial class CalypsoLockGenerator
         var doorW = RequirePositive(hold.DoorW, "hold.DOOR_W");
         var doorH = RequirePositive(hold.DoorH, "hold.DOOR_H");
         var sill = RequirePositive(hold.Sill, "hold.SILL");
-        var apron = RequirePositive(hold.ApronD, "hold.APRON_D");
+        var apron = Session.CalypsoInputs.Crown ? 0 : RequirePositive(hold.ApronD, "hold.APRON_D");
 
         // Layout before frame internals — walls may fabricate later from the same definitions.
         var compartmentLayout = BuildCompartmentLayout(lockDoc, topo, bhStationMap);
@@ -6928,9 +6930,23 @@ internal static partial class CalypsoLockGenerator
                     Hardware("seat-horizontal-"+sign, new(0,sign*(half.Y-w/2),-.02f), new(half.X,w/2,.02f));
                     Hardware("seat-vertical-"+sign, new(sign*(half.X-w/2),0,-.02f), new(w/2,half.Y-w,.02f));
                     var x = sign*(half.X+.06f);
-                    Hardware("hinge-slide-"+sign, new(x,-half.Y,-.04f-hold.UnseatTravel/2),
-                        new(.06f,.06f,.04f+hold.UnseatTravel/2));
-                    for (var n=0;n<4;n++)
+                    Hardware("hinge-slide-"+sign, new(x,-half.Y+(Session.CalypsoInputs.Crown ? hold.GuideLift/2 : 0),-.04f-hold.UnseatTravel/2),
+                        new(.06f,.06f+(Session.CalypsoInputs.Crown ? hold.GuideLift/2 : 0),.04f+hold.UnseatTravel/2));
+                    if (Session.CalypsoInputs.Crown)
+                    {
+                        // Outer structural retaining lips oppose cabin pressure. The
+                        // inboard gasket carrier takes the reverse seat. All four
+                        // lips withdraw clear of the leaf before outward rotation.
+                        var face=-(.04f+leafThickness);
+                        Hardware($"bearing-header-{sign}",new(0,sign*(half.Y-w/2),face-.02f),new(half.X,w/2,.02f));
+                        Hardware($"bearing-jamb-{sign}",new(sign*(half.X-w/2),0,face-.02f),new(w/2,half.Y-w,.02f));
+                        Hardware($"manual-drive-{sign}",new(sign*(half.X+.29f),-half.Y+.6f,-.14f),new(.09f,.14f,.08f));
+                        Hardware($"distal-support-{sign}",new(sign*(half.X-.6f),half.Y-hold.SupportInset,-.31f),new(.12f,.27f,.06f));
+                        Hardware($"rigging-eye-{sign}",new(sign*(half.X-.25f),half.Y-.25f,-.29f),new(.065f,.065f,.05f));
+                        for(int k=0;k<hold.CatchPairs;k++)
+                            Hardware($"side-catch-{sign}-{k}",new(x,(k+.5f)*2*half.Y/hold.CatchPairs-half.Y,face/2-.02f),new(.06f,.10f,.02f-face/2));
+                    }
+                    else for (var n=0;n<4;n++)
                         Hardware($"draw-dog-{sign}-{n}", new(x,(n-1.5f)*half.Y/2,-.09f), new(.06f,.10f,.09f));
                 }
             }
@@ -6964,8 +6980,15 @@ internal static partial class CalypsoLockGenerator
                 opening.Properties["hingeBias"] = JsonSerializer.SerializeToElement("OpensOutboard");
                 leaf.Properties["hingeAxis"] = JsonSerializer.SerializeToElement("bottom-transverse");
                 leaf.Properties["unseatTravelM"] = JsonSerializer.SerializeToElement(hold.UnseatTravel);
+                if(Session.CalypsoInputs.Crown)
+                {
+                    leaf.Properties["rollerDeck"]=JsonSerializer.SerializeToElement("flush inboard, horizontal transfer only with supported receiver");
+                    leaf.Properties["guidedRiseM"]=JsonSerializer.SerializeToElement(hold.GuideLift);
+                    leaf.Properties["fallback"]=JsonSerializer.SerializeToElement("mechanically retained twin hand drives and dedicated tackle eyes");
+                }
                 leaf.Properties["releaseInhibit"] = JsonSerializer.SerializeToElement("mechanical differential lock on draw dogs, including hand drive");
-                leaf.Properties["pressureSeating"] = JsonSerializer.SerializeToElement("axial-draw-dogs-continuous-gasket");
+                leaf.Properties["pressureSeating"] = JsonSerializer.SerializeToElement(Session.CalypsoInputs.Crown ?
+                    "guided lift, retractable side catches, four-sided seat, monitored replaceable seals" : "axial-draw-dogs-continuous-gasket");
                 leaf.Properties["travelDegrees"] = JsonSerializer.SerializeToElement(90);
             }
             entities.Add(leaf);
@@ -7974,6 +7997,9 @@ internal static partial class CalypsoLockGenerator
         public double Sill { get; set; }
         [JsonPropertyName("C40_FORE")]
         public double C40Fore { get; set; }
+        [JsonPropertyName("GUIDE_LIFT")] public float GuideLift { get; set; }
+        [JsonPropertyName("SUPPORT_INSET")] public float SupportInset { get; set; }
+        [JsonPropertyName("CATCH_PAIRS")] public int CatchPairs { get; set; }
         [JsonPropertyName("APRON_T")]
         public float ApronThickness { get; set; }
         [JsonPropertyName("APRON_UP")]

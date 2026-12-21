@@ -1630,7 +1630,7 @@ internal sealed class CalypsoRenderer
             DrawPerimeterBulkheads(ring, tubeH, openings, cutaway: true, cutPt, cutN);
         }
 
-        if (interior && showSpacePartitions)
+        if (interior && showSpacePartitions && !(space.Name=="HOLD" && space.MeshVertices is {Count:>0}))
         {
             if (showFinish)
             {

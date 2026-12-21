@@ -52,7 +52,7 @@ internal sealed class HullKnucklePath
         var rings = new List<(float Y, float Up)[]>(zs.Count);
         foreach (var z in zs)
         {
-            var ring = hull.InnerOctagonRing(z, skinInset);
+            var ring = hull.PlatingRing(z, skinInset);
             if (ring.Length != KnuckleCount)
                 throw new InvalidOperationException(
                     $"Expected {KnuckleCount}-vertex knuckle ring at z={z:0.##}; got {ring.Length}.");

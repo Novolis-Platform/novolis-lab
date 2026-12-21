@@ -51,7 +51,9 @@ internal static class HullKnucklePathValidation
             var z0 = z0El.GetSingle();
             var z1 = z1El.GetSingle();
             var midZ = (z0 + z1) * 0.5f;
-            var ring = hull.InnerOctagonRing(midZ, skinInset);
+            var start = hull.PlatingRing(z0,skinInset);
+            var end = hull.PlatingRing(z1,skinInset);
+            var ring = start.Zip(end,(a,b)=>(Y:(a.Y+b.Y)/2,Up:(a.Up+b.Up)/2)).ToArray();
             if (vertex < 0 || vertex >= ring.Length)
             {
                 checks.Add(new SegmentCheck(e.Name, vertex, z0, z1, midZ, float.PositiveInfinity, false));

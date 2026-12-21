@@ -291,8 +291,8 @@ internal static class CalypsoShipbuildingFrames
         string foreFrame,
         string aftFrame)
     {
-        var ring0 = InnerOctagonRing(z0, PlatingJoinInset);
-        var ring1 = InnerOctagonRing(z1, PlatingJoinInset);
+        var ring0 = Geometry.HullGeometry.RequireActive().PlatingRing(z0, PlatingJoinInset);
+        var ring1 = Geometry.HullGeometry.RequireActive().PlatingRing(z1, PlatingJoinInset);
         if (ring0.Length != ring1.Length || ring0.Length < 3)
             return;
         var (cy0, cu0) = ring0.GetSectionCenter();

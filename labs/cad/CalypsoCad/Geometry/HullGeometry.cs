@@ -111,6 +111,17 @@ internal sealed class HullGeometry
         return inset.Length >= 3 ? inset : outer;
     }
 
+    // At the aft tank bay follow the lower hull closely instead of
+    // reserving the ordinary deep service void beneath the cargo floor.
+    // Both adjacent panels and their stringers share each changed chine.
+    public (float Y,float Up)[] PlatingRing(float station,float inset)
+    {
+        var ring=InnerOctagonRing(station,inset);
+        if(!Session.CalypsoInputs.Crown || station < _stations[^2].Z-.1f) return ring;
+        var close=InnerOctagonRing(station,.015f);
+        for(int i=3;i<=5;i++) ring[i]=close[i];
+        return ring;
+    }
     public float HalfBeamInside(float z, float up, float inset)
     {
         SectionAt(z, out var halfB, out var halfH, out var mid, out var cx, out var cy);

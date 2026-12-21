@@ -35,6 +35,7 @@ internal static class CargoFloorSupportGenerator
         {
             var halfB = CalypsoLockGenerator.HalfBeamInsidePublic(z, up, inset);
             var y = halfB - topo.Web * 0.85f;
+            if (Session.CalypsoInputs.Crown && sign>0) y=Math.Min(y,7.02f);
             return y < 0.35f ? float.NaN : sign * y;
         }
 

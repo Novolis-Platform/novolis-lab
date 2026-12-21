@@ -432,7 +432,10 @@ internal static class CalypsoAcceptance
                 e.Name?.StartsWith($"outfit-{cabin}-", StringComparison.OrdinalIgnoreCase) == true);
             Add($"furnished {cabin}", n >= 3, $"pieces={n}");
         }
-        Add("aft ramp solid", doc.Entities.Any(e => string.Equals(e.Name, "ramp-aft", StringComparison.OrdinalIgnoreCase)));
+        if (Session.CalypsoInputs.Crown)
+            Add("single cargo closure and ramp", doc.Entities.Count(e=>e.Name=="ext-access-leaf-CARGO-AFT")==1 &&
+                !doc.Entities.Any(e=>e.Name=="ramp-aft") && doc.Entities.Count(e=>e.Name!.StartsWith("aft-distal-support-"))==2);
+        else Add("aft ramp solid", doc.Entities.Any(e => string.Equals(e.Name, "ramp-aft", StringComparison.OrdinalIgnoreCase)));
         Add("aft door coaming", doc.Entities.Any(e => e.Name?.StartsWith("coaming-aft", StringComparison.OrdinalIgnoreCase) == true));
         var interiorHatches = ShipCad.Openings(doc)
             .Where(o => o.Name is not null

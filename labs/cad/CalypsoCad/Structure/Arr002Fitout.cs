@@ -244,6 +244,7 @@ internal static partial class CalypsoLockGenerator
             Part(id + (side < 0 ? "-washer" : "-bench"), -1, x, floor + 0.45f, spec.UtilityFore + 0.55f, 1.6f, 0.90f, 0.88f);
         }
 
+        if (Session.CalypsoInputs.Crown) return;
         var wc = spec.WcInboard + spec.WcWidth / 2;
         var station = spec.WcFore + spec.WcLength / 2;
         Part("wc-fore", -1, wc, floor + 1.05f, spec.WcFore - 0.02f, spec.WcWidth, 2.1f, 0.04f);

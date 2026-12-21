@@ -1122,7 +1122,21 @@ internal static class CalypsoInteriorGeometryChecks
                 TryWallBounds(w, out var wall)
                 && wall.Y0 <= bounds.Y0 + 0.03f
                 && wall.Y1 >= bounds.Y1 - 0.03f);
-            if (volumeWalls.Count < 3 || fullHeightWalls < 2)
+            if (name=="HOLD" && CalypsoCad.Session.CalypsoInputs.Crown)
+            {
+                var liners=doc.Entities.Where(e=>e.Kind=="mesh" && e.Name!.StartsWith("liner-")).ToArray();
+                foreach(var id in new[]{"liner-port","liner-starboard-fore","liner-starboard-wc","liner-starboard-aft"})
+                {
+                    var edge=liners.SingleOrDefault(e=>e.Name==id);
+                    if(edge?.MeshVertices is not { Count: >= 8 } v || v.Max(p=>p[1]) < bounds.Y1-1.4f ||
+                       v.Min(p=>p[1])>bounds.Y0+(id.EndsWith("-wc") ? 2.46f : .001f))
+                        failures.Add($"incomplete IML liner {id}");
+                }
+                if(volumeWalls.Count<3 || volume.MeshVertices is not {Count:>=12} hull ||
+                    Math.Abs(hull.Max(p=>p[1])-bounds.Y1)>.001f)
+                    failures.Add("missing hold crown or transverse walls");
+            }
+            else if (volumeWalls.Count < 3 || fullHeightWalls < 2)
                 failures.Add($"{name}:boundary walls incomplete ({volumeWalls.Count} total/{fullHeightWalls} full-height)");
         }
 
