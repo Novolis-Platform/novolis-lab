@@ -1,0 +1,31 @@
+namespace CalypsoCad.Session;
+
+// Bit 0 = D1, bit 1 = D2, bit 2 = D3. Zero disallows all opening commands.
+// Requests apply after closed confirmation from all three leaves.
+internal static class AccessInterlock
+{
+    public static int Command(int request, bool docked, bool seal, bool equalized, bool power,
+        bool closedConfirmed, bool crewPressure, bool pumpedDown, bool peerConfirmed, bool manual = false)
+    {
+        if ((!power && !manual) || !closedConfirmed) return 0;
+        return request switch
+        {
+            1 when crewPressure && equalized => 1,
+            2 when crewPressure && !pumpedDown && equalized => 2,
+            4 when docked && seal && equalized && peerConfirmed => 4,
+            4 when !docked && pumpedDown && equalized => 4,
+            _ => 0
+        };
+    }
+
+    // An open leaf must close and be proved closed before another request.
+    // Loss of control power inhibits new motion, never implies a sealed chamber.
+    public static bool CanCyclePressure(int openMask, bool closedConfirmed, bool power) =>
+        power && closedConfirmed && openMask == 0;
+
+    public static bool GoodsTravel(int closedGateMask, bool restrained, bool personPresent, bool power) =>
+        closedGateMask == 7 && restrained && !personPresent && power;
+
+    public static bool CanPressurizeHold(bool seated, bool locked, bool leakTestPassed,
+        bool apronStowed, bool power) => seated && locked && leakTestPassed && apronStowed && power;
+}

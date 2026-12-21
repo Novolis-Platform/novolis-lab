@@ -16,7 +16,7 @@ Dogfood app that turns the Calypso **internals drawing pack** into Novolis CAD c
 
 The lab calls `CalypsoCad`’s lock generator through a project reference and uses the same lock files. It owns the Wavefront export and orbit viewer for the internals pack.
 
-Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default is the accepted arrangement (H). Set `CALYPSO_VARIANT=arr-002` for the review candidate. An engineering check never changes the accepted revision.
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest. `CALYPSO_VARIANT=arr-002` selects the separate review inputs on older H bundles or the same accepted inputs on I bundles. Verification never changes the selected revision.
 
 Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
 

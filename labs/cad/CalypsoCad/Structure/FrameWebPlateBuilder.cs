@@ -55,7 +55,7 @@ internal static class FrameWebPlateBuilder
                 out var gaps, out var decks, out var portals, out var portalBands))
             return;
 
-        if (Session.CalypsoInputs.Candidate)
+        if (Session.CalypsoInputs.UsesArr002)
         {
             // Nest the ring closer to the shell at the pit and the transfer threshold.
             var pit = hatchPortals?.Any(p => p.Y0 > 0 && p.U1 - p.U0 > 8) == true;
@@ -70,7 +70,10 @@ internal static class FrameWebPlateBuilder
         var holeLoops = BuildHoles(
             gaps, portals, portalBands, upMin, upMax, zStem, inset, decks, 0f, bowAligned,
             skipLightening: true, openWebFrame: true);
-        RegisterFabProfile(fabPartId, ring, holeLoops, zStem, web);
+        if (Session.CalypsoInputs.UsesArr002)
+            RegisterFabProfile(fabPartId, ring, [PolygonInset2D.Inset(ring, MathF.Max(.08f,web)).ToList()], zStem, 2*halfDepthZ);
+        else
+            RegisterFabProfile(fabPartId, ring, holeLoops, zStem, web);
 
         EmitOpenWebFrameViz(
             entities, loa, frameId, zStem, web, halfDepthZ,
@@ -107,7 +110,7 @@ internal static class FrameWebPlateBuilder
         var holeLoops = BuildHoles(
             gaps, portals, portalBands, upMin, upMax, zStem, inset, decks, 0f, bowAligned,
             skipLightening: true, openWebFrame: false);
-        RegisterFabProfile(fabPartId, ring, holeLoops, zStem, thickness);
+        var applied = new List<List<(float X,float Y)>>();
 
         var outer = ring.Select(v => (v.Y, v.Up)).ToList();
         var holes = holeLoops
@@ -119,7 +122,9 @@ internal static class FrameWebPlateBuilder
         try
         {
             mesh = PolygonWithHolesExtrude.ExtrudeAlongZ(
-                outer, holes, zCad, halfDepthZ, bulkheadId, out extrudeReport);
+                outer, holes, zCad, halfDepthZ, bulkheadId, out extrudeReport, applied);
+            RegisterFabProfile(fabPartId, ring, Session.CalypsoInputs.UsesArr002 ? applied : holeLoops,
+                zStem, Session.CalypsoInputs.UsesArr002 ? 2*halfDepthZ : thickness);
         }
         catch (Exception ex)
         {
@@ -163,7 +168,7 @@ internal static class FrameWebPlateBuilder
     {
         CalypsoLockGenerator.SectionAtPublic(zStem, out _, out var halfH, out var sectionMid, out _, out _);
         var skinInset = CalypsoShipbuildingFrames.DefaultSkinInset
-                        + WebClearance
+                        + (Session.CalypsoInputs.UsesArr002 && !bowAligned ? .06f : WebClearance)
                         + (bowAligned ? BowExtraClearance : 0f);
         var u0 = sectionMid - halfH + skinInset + web * 0.5f;
         var u1 = sectionMid + halfH - skinInset - web * 0.5f;
@@ -392,7 +397,8 @@ internal static class FrameWebPlateBuilder
                 continue;
             var name = spans.Count == 1 ? chordName : $"{chordName}-seg{segment}";
             PlaceChordExact(
-                entities, loa, name, (y0 + y1) * 0.5f, deckUp, zStem,
+                entities, loa, name, (y0 + y1) * 0.5f,
+                Session.CalypsoInputs.UsesArr002 ? deckUp - chordHalf : deckUp, zStem,
                 length * 0.5f, chordHalf, halfDepthZ, assembly, frameId);
             segment++;
         }
@@ -1022,7 +1028,7 @@ internal static class FrameWebPlateBuilder
         float upMax,
         IReadOnlyList<float> decks)
     {
-        var floors = new List<float> { upMin };
+        var floors = new List<float> { Session.CalypsoInputs.UsesArr002 ? Math.Max(.5f,upMin) : upMin };
         foreach (var d in decks)
         {
             if (d > upMin + 0.15f && d < upMax - 0.4f)
@@ -1033,9 +1039,9 @@ internal static class FrameWebPlateBuilder
         var bands = new List<(float U0, float U1)>();
         for (var i = 0; i < floors.Count; i++)
         {
-            var sill = floors[i] + 0.02f;
+            var sill = floors[i] + (Session.CalypsoInputs.UsesArr002 ? -.04f : .02f);
             var next = i + 1 < floors.Count ? floors[i + 1] : upMax;
-            var head = MathF.Min(sill + PassagePortalClearH, next - 0.12f);
+            var head = MathF.Min(sill + PassagePortalClearH + (Session.CalypsoInputs.UsesArr002 ? .08f : 0f), next - 0.12f);
             if (head > sill + 1.2f)
                 bands.Add((sill, head));
         }

@@ -456,7 +456,7 @@ internal static class CalypsoInteriorGeometryChecks
         CadDocument doc,
         IReadOnlyList<CadEntity> openings)
     {
-        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (!CalypsoCad.Session.CalypsoInputs.UsesArr002)
             return ElevatorAssemblyIsRealRevH(doc, openings);
 
         var failures = new List<string>();
@@ -562,7 +562,7 @@ internal static class CalypsoInteriorGeometryChecks
             return new Result("aft cargo door clear of structure and walls", false, "aft coaming geometry incomplete");
         }
 
-        if (CalypsoCad.Session.CalypsoInputs.Candidate &&
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002 &&
             (Math.Abs(stbdBox.X0 - portBox.X1 - 14) > .001f || Math.Abs(headBox.Y0 - sillBox.Y1 - 8.5f) > .001f))
             return new Result("finished cargo opening", false, "Coaming encroaches on 14 x 8.5 m aperture");
 
@@ -572,7 +572,7 @@ internal static class CalypsoInteriorGeometryChecks
             // The finished DK−1 cargo floor and its bearing edge are allowed to
             // terminate at the threshold; the walkable door clear starts above it.
             MathF.Max(sillBox.Y1 + 0.02f, 0.65f),
-            (CalypsoCad.Session.CalypsoInputs.Candidate ? headBox.Y0 : headBox.Y1) - 0.02f,
+            (CalypsoCad.Session.CalypsoInputs.UsesArr002 ? headBox.Y0 : headBox.Y1) - 0.02f,
             MathF.Min(portBox.Z0, stbdBox.Z0) - 0.04f,
             MathF.Max(portBox.Z1, stbdBox.Z1) + 0.04f);
         var failures = new List<string>();
@@ -886,7 +886,7 @@ internal static class CalypsoInteriorGeometryChecks
         IReadOnlyList<CadEntity> spaces,
         IReadOnlyList<CadEntity> openings)
     {
-        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (!CalypsoCad.Session.CalypsoInputs.UsesArr002)
             return AirlockFitoutIsFunctionalRevH(doc, spaces, openings);
 
         var failures = new List<string>();
@@ -1525,7 +1525,10 @@ internal static class CalypsoInteriorGeometryChecks
 
                 var hatchCenter = OpeningCenter(hatch);
                 var hatchWidth = hatch.X1 - hatch.X0;
-                if (MathF.Abs(hatchCenter.X - actualCenterX) > 0.03f
+                var scheduledX = CalypsoCad.Session.CalypsoInputs.UsesArr002
+                    ? Structure.CalypsoLockGenerator.HatchCenterX(hatchId) : actualCenterX;
+                if (MathF.Abs(hatchCenter.X - scheduledX) > 0.03f
+                    || hatch.X0 < bounds.X0 || hatch.X1 > bounds.X1
                     || MathF.Abs(hatchCenter.Z - bounds.Z1) > 0.08f
                     || MathF.Abs(hatchWidth - (float)InternalsLockCabinPatch.DoorPass) > 0.03f
                     || hatch.Z1 < bounds.Z1 - 0.05f)
@@ -1669,7 +1672,7 @@ internal static class CalypsoInteriorGeometryChecks
                 continue;
             }
 
-            if (CalypsoCad.Session.CalypsoInputs.Candidate && owner == "ELEV_S" &&
+            if (CalypsoCad.Session.CalypsoInputs.UsesArr002 && owner == "ELEV_S" &&
                 (HasStringProperty(entity, "elevatorComponent", "car-floor") ||
                  HasStringProperty(entity, "elevatorComponent", "landing-sill")))
             {

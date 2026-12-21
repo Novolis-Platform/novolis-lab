@@ -49,7 +49,7 @@ internal static class CalypsoShipbuildingFrames
         IReadOnlyList<float> deckUps,
         float tPlate)
     {
-        var inset = PlatingJoinInset;
+        var inset = Session.CalypsoInputs.UsesArr002 ? .09f : PlatingJoinInset;
         AddPerimeterRingAtInset(entities, loa, frameId, zStem, web, halfDepthZ, inset);
         if (deckUps.Count == 0)
             return;
@@ -61,7 +61,7 @@ internal static class CalypsoShipbuildingFrames
         // Floor chord only — full athwart span; cargo void above remains clear.
         CalypsoLockGenerator.TryAddStructureBar(
             entities, loa, $"{frameId}-chord-{floorUp:0.#}-holdfloor",
-            0f, Session.CalypsoInputs.Candidate ? floorUp - chordHalf : floorUp, zStem, halfY, chordHalf, halfDepthZ,
+            0f, Session.CalypsoInputs.UsesArr002 ? floorUp - chordHalf : floorUp, zStem, halfY, chordHalf, halfDepthZ,
             meta: new StructuralSolidMeta(
                 StructuralRoles.TransverseFrame, frameId.Contains('-')
                     ? string.Join('-', frameId.Split('-').Take(2))
@@ -328,7 +328,7 @@ internal static class CalypsoShipbuildingFrames
             if (inward.LengthSquared() < 1e-8f)
                 inward = System.Numerics.Vector3.UnitX;
 
-            if (Session.CalypsoInputs.Candidate && Math.Abs(wa0.X - wb0.X) < .001f &&
+            if (Session.CalypsoInputs.UsesArr002 && Math.Abs(wa0.X - wb0.X) < .001f &&
                 Math.Abs(wa0.X - wa1.X) < .001f)
             {
                 var door = CalypsoLockGenerator.SidePortals().FirstOrDefault(p =>

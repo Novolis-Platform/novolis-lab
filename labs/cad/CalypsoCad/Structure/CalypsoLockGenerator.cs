@@ -72,7 +72,7 @@ internal static partial class CalypsoLockGenerator
         int RadiatorPanelCount,
         int FlightComputerCount,
         int BatteryCount,
-        int ForwardDockingPortCount)
+        int DockingPortCount)
     {
         public static FunctionalSystemsSnapshot Missing(string detail) =>
             new(false, detail, 0, 0, 0, 0f, 0f, 0f, 0f, 0f, 0, 0, 0, 0, 0, 0);
@@ -227,7 +227,7 @@ internal static partial class CalypsoLockGenerator
             missing.Add("systems.lifeSupport");
         if (avionics is null)
             missing.Add("systems.avionics");
-        if (docking?.Collar is null)
+        if (Session.CalypsoInputs.UsesArr002 ? docking?.Collar is not null || docking?.SidePorts is not ["D3-P", "D3-S"] : docking?.Collar is null)
             missing.Add("systems.docking.collar");
         if (thermal is not null && (thermal.PanelMounts?.Count ?? 0) < 2)
             missing.Add("systems.thermal.panelMounts[2]");
@@ -259,7 +259,7 @@ internal static partial class CalypsoLockGenerator
                            && propulsion?.Rcs?.ClusterCount >= 4
                            && avionics?.FlightComputers >= 3
                            && power?.BatteryCount >= 2
-                           && docking?.ForwardPorts >= 1
+                           && (Session.CalypsoInputs.UsesArr002 ? docking?.ForwardPorts == 0 : docking?.ForwardPorts >= 1)
                            && operations.TurnaroundDays > 0;
         if (!validNumbers)
             missing.Add("invalid functional design-basis values");
@@ -283,7 +283,7 @@ internal static partial class CalypsoLockGenerator
             thermal!.PanelMounts!.Count,
             avionics!.FlightComputers,
             power!.BatteryCount,
-            docking!.ForwardPorts);
+            Session.CalypsoInputs.UsesArr002 ? docking!.SidePorts.Length : docking!.ForwardPorts);
     }
 
     internal static BoundaryIntegritySnapshot ReadBoundaryIntegrity()
@@ -296,7 +296,7 @@ internal static partial class CalypsoLockGenerator
         var closures = integrity.RatedClosures ?? [];
         var penetrations = integrity.Penetrations ?? [];
         var missing = new List<string>();
-        var requiredClosures = new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" };
+        var requiredClosures = Session.CalypsoInputs.UsesArr002 ? new[] { "D3-P", "D3-S", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" } : new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" };
         var closureIds = closures
             .Where(c => !string.IsNullOrWhiteSpace(c.Id))
             .Select(c => c.Id!)
@@ -493,12 +493,22 @@ internal static partial class CalypsoLockGenerator
         return true;
     }
 
+    internal static (float Thickness, float Up, float KeelTop) RampSection()
+    {
+        var hold = LoadLock().Hold!;
+        if (hold.ApronThickness <= 0 || hold.KeelTop <= 0 || hold.ApronUp - hold.ApronThickness/2 <= hold.KeelTop)
+            throw new InvalidDataException("Apron slot conflicts with keel");
+        return (hold.ApronThickness,hold.ApronUp,hold.KeelTop);
+    }
+
     internal static IEnumerable<(float Z, float Up, float Width, float Height, float X)> SidePortals()
     {
         var doc = LoadLock();
         foreach (var h in doc.Hatches!.Where(h => h.Id!.StartsWith("D3-")))
             yield return ((float)h.Z, (float)h.Up, (float)h.ClearW, (float)h.ClearH, (float)h.Y);
     }
+
+    internal static float HatchCenterX(string id) => (float)LoadLock().Hatches!.Single(h=>h.Id==id).Y;
 
     private static CalypsoLockDocument LoadLock()
     {
@@ -805,6 +815,18 @@ internal static partial class CalypsoLockGenerator
                 continue;
             if (!openingById.TryGetValue($"D1-{letter}", out var inner))
                 continue;
+            if (Session.CalypsoInputs.UsesArr002)
+            {
+                var chamber = spaceByKey[SpaceKey($"AIRLOCK_B_{side}", 0)];
+                var middle = openingById[$"D2-{letter}"];
+                outer.Properties!["externalAccess"] = JsonSerializer.SerializeToElement(true);
+                outer.Properties["dockedTo"] = JsonSerializer.SerializeToElement("SEALED-TUNNEL");
+                outer.Properties["boundaryInterfaceId"] = JsonSerializer.SerializeToElement(outer.Name);
+                entities.Add(ShipCad.CreatePressureVolume($"Dressing {side}", [vestibule.Id], "dressing", 101.3f));
+                entities.Add(ShipCad.CreatePressureVolume($"Pump-down {side}", [chamber.Id], "vacuum-lock", 101.3f));
+                entities.Add(ShipCad.CreateAirlock($"L-Airlock {side}", chamber.Id, outer.Id, middle.Id));
+                continue;
+            }
             entities.Add(ShipCad.CreateAirlock($"L-Airlock {side}", vestibule.Id, outer.Id, inner.Id));
         }
 
@@ -852,7 +874,7 @@ internal static partial class CalypsoLockGenerator
         AddPassagewayHatchFrames(entities, lockDoc, loa, deckUps);
         IntegrateInteriorHatches(entities, loa, deckUps);
         AddCompartmentBoundaryClosures(entities);
-        if (CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002)
             RecessArrangementWalls(entities, lockDoc, loa);
         ClampAllBoxesInside(entities, loa);
         AddExteriorFromLock(entities, lockDoc, loa, beam, oah);
@@ -863,9 +885,18 @@ internal static partial class CalypsoLockGenerator
         OpeningDerivation.Apply(entities);
         EnsurePassageOpeningHosts(entities, loa, deckUps);
         EnsureLiveOpeningHosts(entities, loa, deckUps);
-        if (CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
             CutArrangementDoors(entities, lockDoc, loa, deckUps);
+            AddPressureBoundaries(entities);
+            // The plate mesh already contains the portal. Keep the semantic
+            // wall host on the header rather than filling the walk-through.
+            foreach (var header in entities.Where(e => e.Kind == "wall" && e.Name!.StartsWith("hatch-host-PASS-")))
+            {
+                header.A![1] += header.Height;
+                header.B![1] += header.Height;
+                header.Height = WallThickness;
+            }
         }
         // Vertical-core openings are horizontal deck penetrations, not wall
         // hatches. Add them after wall-host derivation so they cannot be
@@ -877,7 +908,7 @@ internal static partial class CalypsoLockGenerator
         var loaLabel = loa.ToString("0.###", CultureInfo.InvariantCulture);
         var cad = new CadDocument
         {
-            Name = $"Calypso — Rev {lockRev}{(CalypsoCad.Session.CalypsoInputs.Candidate ? " REVIEW ONLY" : "")} (CAL-INT-DK-001 / LOA {loaLabel})",
+            Name = $"Calypso — Rev {lockRev}{(CalypsoCad.Session.CalypsoInputs.UsesArr002 ? " ARR-002" : "")} (CAL-INT-DK-001 / LOA {loaLabel})",
             Generator = new CadGenerator { Name = "CalypsoCad.Lock", Version = "2026.1.0" },
             CreatedAt = stamp,
             ModifiedAt = stamp,
@@ -955,7 +986,7 @@ internal static partial class CalypsoLockGenerator
             functional.RadiatorPanelCount,
             functional.FlightComputerCount,
             functional.BatteryCount,
-            functional.ForwardDockingPortCount,
+            functional.DockingPortCount,
         });
         cad.Properties["boundaryIntegrity"] = JsonSerializer.SerializeToElement(new
         {
@@ -1164,7 +1195,7 @@ internal static partial class CalypsoLockGenerator
         float loa,
         IReadOnlyList<float> deckUps)
     {
-        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (!CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
             AddElevatorLandingOpeningsRevH(entities, lockDoc, loa, deckUps);
             return;
@@ -1174,7 +1205,7 @@ internal static partial class CalypsoLockGenerator
         const float clearW = 1.0f;
         const float clearH = 2.10f;
         var centerY = (float)definition.Y0;
-        var aftStem = ((float)definition.Z0 + (float)definition.Z1) * 0.5f;
+        var aftStem = ((float)definition.Z0 + (float)definition.Z1) * 0.5f - lockDoc.Arrangement!.LiftDoorOffset;
 
         foreach (var (deck, floor) in new[] { (-1, deckUps[0]), (0, deckUps[1]), (1, deckUps[2]) })
         {
@@ -1504,7 +1535,7 @@ internal static partial class CalypsoLockGenerator
 
         // Aft taper changes the local width only. FootprintPlanRing clips each
         // section independently so the stern does not narrow the fore hatches.
-        if (CalypsoCad.Session.CalypsoInputs.Candidate && comp.Id == "HOLD")
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002 && comp.Id == "HOLD")
             return new ClippedClear(y0, y1, up0, up1, zA, zB, true, false);
 
         var halfBeam = float.PositiveInfinity;
@@ -2202,11 +2233,11 @@ internal static partial class CalypsoLockGenerator
             }
         }
 
-        var ends = CalypsoCad.Session.CalypsoInputs.Candidate
+        var ends = CalypsoCad.Session.CalypsoInputs.UsesArr002
             ? pts.Where(p => MathF.Abs(p[2] - aftZ) <= 0.08f).ToList() : pts;
         var xMin = ends.Min(p => p[0]);
         var xMax = ends.Max(p => p[0]);
-        var surround = CalypsoCad.Session.CalypsoInputs.Candidate ? WallThickness : 0;
+        var surround = CalypsoCad.Session.CalypsoInputs.UsesArr002 ? WallThickness : 0;
         var doorHalf = MathF.Min(MathF.Max(0f, doorW * 0.5f + surround), MathF.Max(0f, (xMax - xMin) * 0.5f - 0.1f));
         var doorTop = MathF.Min(floorY + height, doorSill + MathF.Max(0f, doorH) + surround);
         var top = floorY + height;
@@ -3086,15 +3117,13 @@ internal static partial class CalypsoLockGenerator
             if (ring.Count < 3)
                 return;
 
-            if (CalypsoCad.Session.CalypsoInputs.Candidate)
+            if (CalypsoCad.Session.CalypsoInputs.UsesArr002 && outwardHint.Z < 0)
             {
                 var door = root.GetProperty("door");
-                var dock = LoadLock().Systems!.Docking!;
-                var forward = outwardHint.Z > 0;
-                var w = forward ? (float)dock.CollarClearDiameter : door.GetProperty("DOOR_W").GetSingle();
-                var h = forward ? w : door.GetProperty("DOOR_H").GetSingle();
-                var sill = forward ? (float)dock.Collar!.Up - h / 2 : door.GetProperty("SILL").GetSingle();
-                var x = forward ? (float)dock.Collar!.Y : 0;
+                var w = door.GetProperty("DOOR_W").GetSingle();
+                var h = door.GetProperty("DOOR_H").GetSingle();
+                var sill = door.GetProperty("SILL").GetSingle();
+                const float x = 0;
                 var (points, triangles) = PolygonWithHolesExtrude.TriangulateOuterMinusRectHoles(
                     ring.Select(v => (v.X, v.Y)).ToList(),
                     [[(x-w/2,sill), (x-w/2,sill+h), (x+w/2,sill+h), (x+w/2,sill)]], shellName);
@@ -3589,7 +3618,7 @@ internal static partial class CalypsoLockGenerator
         // Semantic hull authority — generators should prefer Geometry.HullGeometry over these statics.
         Geometry.HullGeometry.SetActive(new Geometry.HullGeometry(ActiveStations, ActiveOahMid)
         {
-            Sections = CalypsoCad.Session.CalypsoInputs.Candidate
+            Sections = CalypsoCad.Session.CalypsoInputs.UsesArr002
                 ? stations.OrderBy(s => s.ZFromStem).Select(s => s.Verts is { Count: 8 } verts
                     ? verts.Select(v => ((float)v.Y, (float)v.Up)).ToArray()
                     : throw new InvalidDataException($"Expected eight loft vertices at {s.Id}")).ToArray()
@@ -3643,7 +3672,7 @@ internal static partial class CalypsoLockGenerator
             FrameStations = frames,
             OpenAtriumSpans = CollectOpenAtriumSpans(lockDoc),
             VerticalWellSpans = CollectVerticalWellSpans(lockDoc),
-            CoreOpenings = CalypsoCad.Session.CalypsoInputs.Candidate
+            CoreOpenings = CalypsoCad.Session.CalypsoInputs.UsesArr002
                 ? lockDoc.Compartments!.Where(c => IsVerticalCoreSpace(c.Id)).OrderBy(c => c.Y0)
                     .Select(c => ((float)c.Z0, (float)c.Z1, (float)c.Y0, (float)c.Y1)).ToList()
                 : [],
@@ -3982,6 +4011,14 @@ internal static partial class CalypsoLockGenerator
         var portals = new List<FrameWebPlateBuilder.WebPlatePortal>();
         var roomH = lockDoc.Decks?.RoomH is > 1 ? (float)lockDoc.Decks.RoomH : 3.5f;
 
+        // A dressing room straddles the forward crossing web. Its pressure
+        // perimeter runs around the room, not down the middle of the bench.
+        if (Session.CalypsoInputs.UsesArr002)
+            foreach (var room in lockDoc.Airlocks!.Where(r=>r.Id!.StartsWith("AIRLOCK_A_") &&
+                         r.Z0 < zStem-.1 && r.Z1 > zStem+.1))
+                portals.Add(new((float)room.Y0-.04f,(float)room.Y1+.04f,
+                    (float)room.Up0-.04f,(float)room.Up1+.04f,CenterOnSpine:false));
+
         // The stair and elevator are genuine vertical penetrations through
         // transverse webs. Give frame/BH fabrication one full-height portal at
         // each core instead of leaving a web or chord across the well.
@@ -3992,7 +4029,7 @@ internal static partial class CalypsoLockGenerator
             // those bearing faces: doing so overlaps the adjacent passage opening and
             // turns a rectangular pressure-BH cut into a non-rectangular union.
             // Only interior transverse webs get the vertical-well portal.
-            var inset = CalypsoCad.Session.CalypsoInputs.Candidate ? 0.075f : 0.45f;
+            var inset = CalypsoCad.Session.CalypsoInputs.UsesArr002 ? 0.075f : 0.45f;
             if (zStem > (float)core.Z0 + inset
                 && zStem < (float)core.Z1 - inset)
             {
@@ -4011,7 +4048,8 @@ internal static partial class CalypsoLockGenerator
             // Athwart CORR/ACCESS tracks come from CollectAthwartPassageGaps.  Hatch
             // openings that pierce a transverse web/BH are separate portals: they must
             // also cut any frame, bulkhead, chord, or deck beam that lands on the station.
-            if (!id.StartsWith("D1-", StringComparison.OrdinalIgnoreCase)
+            var cabin = Session.CalypsoInputs.UsesArr002 && (id.StartsWith("CREW") || id.StartsWith("PAX"));
+            if (!cabin && !id.StartsWith("D1-", StringComparison.OrdinalIgnoreCase)
                 && !id.StartsWith("D2-", StringComparison.OrdinalIgnoreCase)
                 && !id.StartsWith("D3-", StringComparison.OrdinalIgnoreCase)
                 && !id.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase))
@@ -4035,11 +4073,11 @@ internal static partial class CalypsoLockGenerator
 
             var sill = midUp - ch * 0.5f;
             // Restore the scheduled clear height after the 40 mm plate edge inset.
-            var allowance = CalypsoCad.Session.CalypsoInputs.Candidate && id.StartsWith("D2-") ? .04f : 0f;
-            var head = midUp + ch * 0.5f;
+            var allowance = CalypsoCad.Session.CalypsoInputs.UsesArr002 && (cabin || id.StartsWith("D2-")) ? .04f : 0f;
+            var head = Session.CalypsoInputs.UsesArr002 && id.StartsWith("D2-") ? (float)hatch.Up + ch/2 : midUp + ch * 0.5f;
             portals.Add(new FrameWebPlateBuilder.WebPlatePortal(
-                cy - cw * 0.55f - margin,
-                cy + cw * 0.55f + margin,
+                cy - (cabin ? cw/2 + .06f : cw * 0.55f + margin),
+                cy + (cabin ? cw/2 + .06f : cw * 0.55f + margin),
                 sill - allowance,
                 head + allowance));
         }
@@ -4607,9 +4645,49 @@ internal static partial class CalypsoLockGenerator
                      || string.Equals(name, "ACCESS", StringComparison.OrdinalIgnoreCase))
             {
                 var walkHalfY = MathF.Min(0.32f, spanY * 0.22f);
-                PlaceInSpace(entities, loa, space, $"{prefix}-walk-deck", midY, floor + 0.03f, midZ, walkHalfY, 0.025f, spanZ * 0.46f, [0.38f, 0.4f, 0.44f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-rail-inboard", minY + 0.1f, floor + 0.88f, midZ, 0.035f, 0.035f, spanZ * 0.44f, [0.58f, 0.6f, 0.64f], "outfit");
-                PlaceInSpace(entities, loa, space, $"{prefix}-rail-outboard", maxY - 0.1f, floor + 0.88f, midZ, 0.035f, 0.035f, spanZ * 0.44f, [0.58f, 0.6f, 0.64f], "outfit");
+                if (!Session.CalypsoInputs.UsesArr002)
+                    PlaceInSpace(entities, loa, space, $"{prefix}-walk-deck", midY, floor + 0.03f, midZ, walkHalfY, 0.025f, spanZ * 0.46f, [0.38f, 0.4f, 0.44f], "outfit");
+                // Split each rail at the actual doors, including the shared atrium.
+                foreach (var (side, edge) in new[] { ("inboard", minY + .1f), ("outboard", maxY - .1f) })
+                {
+                    var start = midZ - spanZ * .44f;
+                    var end = midZ + spanZ * .44f;
+                    if (Session.CalypsoInputs.UsesArr002 && name.StartsWith("CORR_"))
+                        end = MathF.Min(end, maxStem - 2.4f);
+                    var segment = 0;
+                    void Rail(float a, float b)
+                    {
+                        if (b - a <= .1f) return;
+                        var suffix = segment++ == 0 ? "" : "-" + segment;
+                        PlaceInSpace(entities, loa, space, $"{prefix}-rail-{side}{suffix}", edge, floor + .88f,
+                            (a+b)/2, .035f, .035f, (b-a)/2, [.58f,.6f,.64f], "outfit");
+                    }
+                    if (Session.CalypsoInputs.UsesArr002)
+                    {
+                        foreach (var door in lockDoc.Hatches!.Where(h => h.Deck == space.Deck &&
+                            (h.From == name || h.To == name) && Math.Abs(h.Y - edge) < .4).OrderBy(h => h.Z))
+                        {
+                            var pad = (float)door.ClearW / 2 + .15f;
+                            Rail(start, Math.Min(end, (float)door.Z - pad));
+                            start = Math.Max(start, (float)door.Z + pad);
+                        }
+                    }
+                    if (Session.CalypsoInputs.UsesArr002 && name == "ACCESS" && edge > 0)
+                    {
+                        var core = RequiredCompartment(lockDoc, "ELEV_S");
+                        var opening = (float)(core.Z0 + core.Z1)/2 - lockDoc.Arrangement!.LiftDoorOffset;
+                        Rail(start,opening-.7f);
+                        start = opening+.7f;
+                    }
+                    if (Session.CalypsoInputs.UsesArr002 && name == "CORR_S" && edge > 6 && space.Deck == 0)
+                    {
+                        var rack = lockDoc.Arrangement!.RackStation;
+                        Rail(start,rack-.6f);
+                        start = rack+.6f;
+                    }
+                    Rail(start, end);
+                }
+
                 var count = Math.Max(2, (int)(spanZ / 3.5f));
                 for (var i = 0; i < count; i++)
                 {
@@ -4854,7 +4932,7 @@ internal static partial class CalypsoLockGenerator
         float spanY,
         float spanZ)
     {
-        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (!CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
             AddAirlockFitoutRevH(entities, loa, space, name, minY, maxY, floor, ceil, minStem, maxStem, spanY, spanZ);
             return;
@@ -4896,31 +4974,31 @@ internal static partial class CalypsoLockGenerator
 
         // A thin, anti-skid floor finish gives the chamber a readable boundary
         // without becoming the old raised slab across the hatch openings.
-        PlaceInSpace(entities, loa, space, $"{prefix}-deck", midY, floor + 0.025f, midStem,
+        PlaceInSpace(entities, loa, space, $"{prefix}-deck", midY, floor - 0.025f, midStem,
             MathF.Max(0.25f, spanY * 0.45f), 0.025f, MathF.Max(0.35f, spanZ * 0.45f),
             deckColor, "airlock anti-skid deck finish");
 
-        // D1 is the athwartship access hatch; D2/D3 are fore/aft pressure doors.
+        // D1 is the athwartship access hatch; D2 faces aft and D3 faces outboard.
         // Keep all thresholds below the equipment-clear start height (80 mm).
         if (isStageA)
         {
             PlaceInSpace(entities, loa, space, $"{prefix}-threshold-inner",
-                inboardY - inward * 0.10f, floor + 0.035f, maxStem - 1f,
-                0.075f, 0.035f, 0.54f, thresholdColor, "D1 pressure-hatch threshold");
+                inboardY - inward * 0.10f, floor + 0.0075f, maxStem - 1f,
+                0.075f, 0.0075f, 0.60f, thresholdColor, "D1 pressure-hatch threshold");
             PlaceInSpace(entities, loa, space, $"{prefix}-threshold-interstage",
-                midY, floor + 0.035f, maxStem - 0.07f,
-                MathF.Min(0.54f, spanY * 0.40f), 0.035f, 0.065f,
+                (float)LoadLock().Hatches!.Single(h=>h.Id=="D2-"+(isPort?"P":"S")).Y, floor + 0.0075f, maxStem - 0.07f,
+                MathF.Min(0.60f, spanY * 0.40f), 0.0075f, 0.065f,
                 thresholdColor, "D2 pressure-hatch threshold");
         }
         else
         {
             PlaceInSpace(entities, loa, space, $"{prefix}-threshold-interstage",
-                midY, floor + 0.035f, minStem + 0.07f,
-                MathF.Min(0.54f, spanY * 0.40f), 0.035f, 0.065f,
+                (float)LoadLock().Hatches!.Single(h=>h.Id=="D2-"+(isPort?"P":"S")).Y, floor + 0.0075f, minStem + 0.07f,
+                MathF.Min(0.60f, spanY * 0.40f), 0.0075f, 0.065f,
                 thresholdColor, "D2 pressure-hatch threshold");
             PlaceInSpace(entities, loa, space, $"{prefix}-threshold-outer",
-                outboardY + inward * 0.07f, floor + 0.035f, midStem,
-                0.065f, 0.035f, MathF.Min(0.54f, spanZ * 0.40f),
+                outboardY + inward * 0.07f, floor + 0.0075f, midStem,
+                0.065f, 0.0075f, MathF.Min(0.60f, spanZ * 0.40f),
                 thresholdColor, "D3 vacuum-hatch threshold");
         }
 
@@ -4928,7 +5006,7 @@ internal static partial class CalypsoLockGenerator
         // is offset from the clear aperture, so a closed leaf can seal without
         // a control box becoming a hidden obstruction.
         var controlPositions = isStageA
-            ? new[] { minStem + spanZ * 0.50f, minStem + 0.34f }
+            ? new[] { minStem + spanZ * 0.50f, maxStem - 1.54f }
             : new[] { maxStem - 0.34f, minStem + 0.34f };
         var controlLabels = isStageA ? new[] { "inner", "interstage" } : new[] { "interstage", "outer" };
         for (var i = 0; i < controlPositions.Length; i++)
@@ -4953,11 +5031,11 @@ internal static partial class CalypsoLockGenerator
                 MathF.Max(0.6f, spanY * 0.5f - 0.18f), 1.15f, 0.30f,
                 lockerColor, "EVA suit lockers", "airlock suit preparation", LayerUtil, ShapeUtil);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-prep-bench",
-                outboardY + inward * 0.225f, floor + 0.46f, minStem + spanZ * 0.52f,
-                0.225f, 0.045f, MathF.Min(1.2f, spanZ * 0.30f),
+                outboardY + inward * 0.225f, floor + 0.46f, minStem + spanZ * 0.425f,
+                0.225f, 0.045f, MathF.Min(.86f, spanZ * 0.30f),
                 lockerColor, "fold-down EVA preparation bench", "airlock suit preparation", LayerUtil, ShapeUtil);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-prep-bench-pad",
-                outboardY + inward * 0.225f, floor + 0.54f, minStem + spanZ * 0.52f,
+                outboardY + inward * 0.225f, floor + 0.54f, minStem + spanZ * 0.425f,
                 MathF.Min(0.17f, spanY * 0.13f), 0.035f, MathF.Min(0.46f, spanZ * 0.12f),
                 [0.48f, 0.52f, 0.58f], "bench restraint pad", "airlock suit preparation", LayerUtil, ShapeUtil);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-suit-service-panel",
@@ -5012,7 +5090,7 @@ internal static partial class CalypsoLockGenerator
         {
             var y = side < 0f ? minY + 0.07f : maxY - 0.07f;
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-panel-{(side < 0f ? "port" : "stbd")}",
-                y, floor + 1.05f, midStem, 0.025f, 0.34f, MathF.Min(0.34f, spanZ * 0.18f),
+                y, floor + 1.05f, Session.CalypsoInputs.UsesArr002 ? midStem - .8f : midStem, 0.025f, 0.34f, MathF.Min(0.34f, spanZ * 0.18f),
                 panel, "access trunk service panel", "access trunk", LayerCorr, ShapeCorridor);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-cableway-{(side < 0f ? "port" : "stbd")}",
                 y, ceil - 0.22f, midStem, 0.05f, 0.07f, MathF.Min(0.65f, spanZ * 0.28f),
@@ -5158,7 +5236,7 @@ internal static partial class CalypsoLockGenerator
             var zStem = minStem + spanZ * t;
             foreach (var side in new[] { -1f, 1f })
             {
-                if (CalypsoCad.Session.CalypsoInputs.Candidate && i == 2)
+                if (CalypsoCad.Session.CalypsoInputs.UsesArr002 && i == 2)
                     continue; // leave both utility working bays clear
                 var y = side < 0f ? minY + 0.70f : maxY - 0.70f;
                 var label = side < 0f ? "port" : "stbd";
@@ -5273,7 +5351,7 @@ internal static partial class CalypsoLockGenerator
         float spanY,
         float spanZ)
     {
-        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (!CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
             AddVerticalStairFitoutRevH(entities, lockDoc, loa, space, minY, maxY, minStem, maxStem, spanY, spanZ);
             return;
@@ -5282,14 +5360,14 @@ internal static partial class CalypsoLockGenerator
         var prefix = "outfit-STAIRS_P";
         var deckUps = DeckStructureElevations(lockDoc);
         var clearWidth = MathF.Min(1.25f, MathF.Max(0.90f, spanY - 0.80f));
-        var stairYPort = minY + clearWidth * 0.5f;
-        var stairYStbd = maxY - clearWidth * 0.5f;
+        var stairYPort = minY + clearWidth * 0.5f + .12f;
+        var stairYStbd = maxY - clearWidth * 0.5f - .12f;
         var landingY = (minY + maxY) * 0.5f;
         var landingHalfY = MathF.Max(clearWidth * 0.5f, spanY * 0.5f - 0.08f);
         const float landingDepth = 1.2f;
         const float run = 2.8f;
         var nearStem = minStem + landingDepth * 0.5f;
-        var farStem = minStem + landingDepth * 1.5f + run + 0.12f;
+        var farStem = minStem + landingDepth * 1.5f + run;
         if (farStem + landingDepth * 0.5f > maxStem + 0.001f)
             throw new InvalidOperationException("Stair shaft cannot accommodate the required treads and landings.");
         var mid01 = (deckUps[0] + deckUps[1]) * 0.5f;
@@ -5347,8 +5425,8 @@ internal static partial class CalypsoLockGenerator
         if (rise < 1.0f)
             return;
 
-        var availableRun = MathF.Abs(lastStem - firstStem) - 0.12f;
-        var risers = CalypsoCad.Session.CalypsoInputs.Candidate ? 10 : Math.Max(2, (int)MathF.Ceiling(rise / 0.19f));
+        var availableRun = MathF.Abs(lastStem - firstStem) - (Session.CalypsoInputs.UsesArr002 ? 0f : 0.12f);
+        var risers = CalypsoCad.Session.CalypsoInputs.UsesArr002 ? 10 : Math.Max(2, (int)MathF.Ceiling(rise / 0.19f));
         var treadDepth = availableRun / risers;
         if (treadDepth < 0.20f || treadDepth > 0.34f)
             return;
@@ -5389,7 +5467,7 @@ internal static partial class CalypsoLockGenerator
         // These are compact switchback flights. Keep both handrails inside
         // the canonical core boundary; an outward offset would turn the
         // guardrail into an orphan outside STAIRS_P in the compartment map.
-        var railOffset = MathF.Max(0.07f, clearWidth * 0.5f - 0.06f);
+        var railOffset = Session.CalypsoInputs.UsesArr002 ? clearWidth / 2 + .035f : MathF.Max(0.07f, clearWidth * 0.5f - 0.06f);
         for (var sideIndex = 0; sideIndex < 2; sideIndex++)
         {
             var side = sideIndex == 0 ? -1f : 1f;
@@ -5560,7 +5638,7 @@ internal static partial class CalypsoLockGenerator
         float spanY,
         float spanZ)
     {
-        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (!CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
             AddElevatorFitoutRevH(entities, loa, space, minY, maxY, floor, ceil, minStem, maxStem, spanY, spanZ);
             return;
@@ -5584,6 +5662,7 @@ internal static partial class CalypsoLockGenerator
         var prefix = "outfit-ELEV_S";
         var midY = (minY + maxY) * 0.5f;
         var midStem = (minStem + maxStem) * 0.5f;
+        var doorMid = midY - LoadLock().Arrangement!.LiftDoorOffset;
         var doorStem = maxStem - 0.08f;
         var doorHalfY = 0.50f;
         var doorHalfUp = 1.05f;
@@ -5597,17 +5676,17 @@ internal static partial class CalypsoLockGenerator
         // aligned with the generated ELEV-S-DOOR-* opening at the inboard side of
         // the shaft, rather than floating in the middle of the room.
         Place($"{prefix}-door-sill-d{space.Deck}",
-            midY, floor - 0.07f, doorStem, doorHalfY + 0.04f, 0.07f, 0.07f,
+            doorMid, floor - 0.07f, doorStem, doorHalfY + 0.04f, 0.07f, 0.07f,
             sillColor, "landing-sill");
         foreach (var side in new[] { -1f, 1f })
         {
             var sideName = side < 0f ? "port" : "stbd";
             Place($"{prefix}-door-frame-{sideName}-d{space.Deck}",
-                midY + side * (doorHalfY + 0.07f), floor + doorHalfUp, doorStem,
-                0.055f, doorHalfUp, 0.055f, doorColor, "landing-door-frame");
+                doorMid + side * (doorHalfY + 0.07f), floor + doorHalfUp, doorStem,
+                0.055f, doorHalfUp, 0.015f, doorColor, "landing-door-frame");
             Place($"{prefix}-door-leaf-{sideName}-d{space.Deck}",
-                midY + side * 0.25f, floor + doorHalfUp, doorStem,
-                0.245f, doorHalfUp - 0.04f, 0.025f, doorColor, "landing-door-leaf");
+                doorMid + side * 0.25f, floor + doorHalfUp, doorStem - (side < 0 ? .034f : .069f),
+                0.245f, doorHalfUp - 0.04f, 0.015f, doorColor, "landing-door-leaf");
 
             // The rails are segmented by deck for fabrication, but together
             // form a continuous guide system from DK−1 through DK+1.
@@ -5622,7 +5701,7 @@ internal static partial class CalypsoLockGenerator
         }
 
         Place($"{prefix}-lintel-d{space.Deck}",
-            midY, floor + doorHalfUp * 2f + 0.06f, doorStem,
+            doorMid, floor + doorHalfUp * 2f + 0.06f, doorStem,
             doorHalfY + 0.07f, 0.055f, 0.055f, doorColor, "landing-door-frame");
         Place($"{prefix}-call-panel-d{space.Deck}",
             maxY - 0.22f, floor + 1.20f, maxStem - 0.48f,
@@ -5647,11 +5726,11 @@ internal static partial class CalypsoLockGenerator
             {
                 var sideName = side < 0f ? "port" : "stbd";
                 Place($"{prefix}-car-side-{sideName}",
-                    midY + side * (carHalfY - 0.045f), carFloor + carHalfUp, carStem,
-                    0.045f, carHalfUp, carHalfZ, carColor, "car-side-wall");
+                    midY + side * (carHalfY - 0.045f), carFloor + carHalfUp, carStem - .04f,
+                    0.045f, carHalfUp, carHalfZ - .04f, carColor, "car-side-wall");
                 Place($"{prefix}-car-door-leaf-{sideName}",
-                    midY + side * 0.25f, carFloor + carHalfUp, doorStem - 0.14f,
-                    0.245f, carHalfUp - 0.04f, 0.025f, doorColor, "car-door-leaf");
+                    doorMid + side * 0.25f, carFloor + carHalfUp, doorStem - (side < 0 ? .12f : .155f),
+                    0.245f, carHalfUp - 0.08f, 0.015f, doorColor, "car-door-leaf");
             }
             Place($"{prefix}-car-rear",
                 midY, carFloor + carHalfUp, carStem - carHalfZ + 0.045f,
@@ -5682,7 +5761,7 @@ internal static partial class CalypsoLockGenerator
         var entity = entities[^1];
         entity.Properties ??= new Dictionary<string, JsonElement>();
         entity.Properties["verticalCore"] = JsonSerializer.SerializeToElement("ELEV_S");
-        if (CalypsoCad.Session.CalypsoInputs.Candidate && component is "car-floor" or "landing-sill")
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002 && component is "car-floor" or "landing-sill")
             entity.Points![0][1] = up; // Recess into the pit below the finished landing.
         entity.Properties["elevatorAssembly"] = JsonSerializer.SerializeToElement(true);
         entity.Properties["elevatorComponent"] = JsonSerializer.SerializeToElement(component);
@@ -5955,7 +6034,7 @@ internal static partial class CalypsoLockGenerator
             applianceY, floor + counterHeight + 0.08f, minStem + spanZ * 0.26f,
             applianceDepth * 0.5f, 0.06f, 0.42f, [0.72f, 0.77f, 0.80f], "potable-water sink", "water and waste", 1.10f);
         PlaceLivingFixture(entities, loa, space, $"{prefix}-cooktop",
-            applianceY, floor + counterHeight + 0.075f, minStem + spanZ * 0.52f,
+            applianceY, floor + counterHeight + 0.075f, minStem + spanZ * 0.425f,
             applianceDepth * 0.5f, 0.055f, 0.48f, [0.28f, 0.30f, 0.32f], "induction cooktop", "food service", 1.10f);
         PlaceLivingFixture(entities, loa, space, $"{prefix}-cold-store",
             applianceY, floor + 0.88f, minStem + spanZ * 0.78f,
@@ -5977,7 +6056,7 @@ internal static partial class CalypsoLockGenerator
             tableWidth * 0.5f, 0.045f, tableDepth * 0.5f, [0.42f, 0.36f, 0.30f],
             "fold-down meal table", "habitation", 1.10f);
         PlaceLivingFixture(entities, loa, space, $"{prefix}-service-panel",
-            maxY - 0.13f, floor + 1.55f, minStem + spanZ * 0.52f,
+            maxY - 0.13f, floor + 1.55f, minStem + spanZ * (Session.CalypsoInputs.UsesArr002 ? .68f : .52f),
             0.07f, 0.24f, 0.28f, [0.26f, 0.48f, 0.54f], "galley service isolation panel", "ECLSS and power", 1.10f);
     }
 
@@ -6174,7 +6253,10 @@ internal static partial class CalypsoLockGenerator
         hz = MathF.Min(MathF.Abs(hz), MathF.Max(0.04f, (maxStem - minStem) * 0.45f));
         var yLo = minY + hy + 0.02f;
         var yHi = maxY - hy - 0.02f;
-        var uLo = floor + hu + 0.02f;
+        var finish = Session.CalypsoInputs.UsesArr002 && (name.StartsWith("outfit-AIRLOCK_") &&
+            (name.EndsWith("-deck") || name.Contains("-threshold-")) || name=="outfit-CROSSING-deck-plate");
+        var uLo = finish ? floor-hu : floor + hu + 0.02f;
+        if (finish && !name.Contains("-threshold-")) up = uLo;
         var uHi = ceil - hu - 0.02f;
         var zLo = minStem + hz + 0.02f;
         var zHi = maxStem - hz - 0.02f;
@@ -6380,13 +6462,13 @@ internal static partial class CalypsoLockGenerator
                 0.77f, 0.78f, 0.56f, new Vector3(0.52f, 0.48f, 0.72f), [0.44f, 0.40f, 0.46f], LayerEng, ShapeEng,
                 "P-SYS-ECLSS-WASTE");
             PlaceSystemRelative(entities, loa, eng, "sys-avionics-flight", "avionics", "flight-computers",
-                0.23f, 0.82f, 0.84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
+                0.23f, 0.82f, Session.CalypsoInputs.UsesArr002 ? .9f : .84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
                 "P-SYS-AVIONICS-FLIGHT");
             PlaceSystemRelative(entities, loa, eng, "sys-avionics-nav", "avionics", "navigation",
-                0.50f, 0.82f, 0.84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
+                0.50f, 0.82f, Session.CalypsoInputs.UsesArr002 ? .9f : .84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
                 "P-SYS-AVIONICS-NAV");
             PlaceSystemRelative(entities, loa, eng, "sys-avionics-comm", "avionics", "communications",
-                0.77f, 0.82f, 0.84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
+                0.77f, 0.82f, Session.CalypsoInputs.UsesArr002 ? .9f : .84f, new Vector3(0.50f, 0.45f, 0.62f), [0.28f, 0.46f, 0.58f], LayerEng, ShapeEng,
                 "P-SYS-AVIONICS-COMM");
             PlaceSystemRelative(entities, loa, eng, "sys-thermal-manifold", "thermal", "primary-manifold",
                 0.50f, 0.24f, 0.50f, new Vector3(0.72f, 0.28f, 1.45f), [0.50f, 0.28f, 0.24f], LayerEng, ShapeEng,
@@ -6663,29 +6745,26 @@ internal static partial class CalypsoLockGenerator
         }
 
         var collar = systems.Docking?.Collar;
-        if (collar is not null && CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
-            // Keep the lock mating plane. A clear trunk joins it to the bow and bridge.
-            var r = (float)systems.Docking!.CollarClearDiameter / 2;
-            var z = (float)collar.ZFromStem;
-            var up = (float)collar.Up;
-            var aft = (float)RequiredCompartment(lockDoc, "BRIDGE").Z0;
-            void Member(string suffix, float x, float y, float halfX, float halfUp, float stem, float halfZ)
+            foreach (var door in lockDoc.Hatches!.Where(h => h.Id is "D3-P" or "D3-S"))
             {
-                var piece = MakeSystemBox("sys-docking-collar-forward" + suffix, LayerStruct, ShapeHullExt,
-                    LockToWorld(x, y, stem, loa), new(halfX, halfUp, halfZ), [0.46f, 0.50f, 0.56f],
-                    "docking", "forward-pressure-collar", true, "external pressure interface",
-                    "P-SYS-DOCKING-COLLAR-FWD" + suffix);
-                piece.Properties!["boundaryInterfaceId"] = JsonSerializer.SerializeToElement("DOCK-FWD");
-                piece.Properties["clearDiameterM"] = JsonSerializer.SerializeToElement(2 * r);
-                entities.Add(piece);
-            }
-            foreach (var sign in new[] { -1, 1 })
-            {
-                Member(sign < 0 ? "" : "-top", 0, up + sign * (r + 0.12f), r + 0.24f, 0.12f, z, (float)collar.HalfZ);
-                Member($"-side-{sign}", sign * (r + 0.12f), up, 0.12f, r, z, (float)collar.HalfZ);
-                Member($"-trunk-horizontal-{sign}", 0, up + sign * (r + 0.02f), r + 0.04f, 0.02f, aft / 2, aft / 2);
-                Member($"-trunk-vertical-{sign}", sign * (r + 0.02f), up, 0.02f, r, aft / 2, aft / 2);
+                var sign = Math.Sign(door.Y);
+                var halfHeight = (float)door.ClearH / 2;
+                var halfWidth = (float)door.ClearW / 2;
+                foreach (var side in new[] { -1, 1 })
+                foreach (var vertical in new[] { true, false })
+                {
+                    var rim = vertical ? new Vector3(.05f, halfHeight, .05f) : new Vector3(.05f, .05f, halfWidth + .1f);
+                    var up = (float)door.Up + (vertical ? 0 : side * (halfHeight + .05f));
+                    var station = (float)door.Z + (vertical ? side * (halfWidth + .05f) : 0);
+                    var id = $"{door.Id}-{(vertical ? "jamb" : "rim")}-{side}";
+                    var seal = MakeSystemBox($"sys-dock-{id}", LayerStruct, ShapeHullExt,
+                        LockToWorld((float)door.Y + sign * .05f, up, station, loa), rim, [.46f,.5f,.56f],
+                        "docking", "side-pressure-collar", true, "D3 tunnel seal", "P-SYS-DOCK-" + id);
+                    seal.Properties!["boundaryInterfaceId"] = JsonSerializer.SerializeToElement(door.Id);
+                    entities.Add(seal);
+                }
             }
         }
         else if (collar is not null)
@@ -6826,6 +6905,37 @@ internal static partial class CalypsoLockGenerator
             var leafThickness = MathF.Max(0.06f, (float)access.LeafThickness);
             var leafCenter = center + normalVector * (leafThickness * 0.5f + 0.04f);
             var half = ExternalClosureHalfExtents(clearW, clearH, leafThickness, normal);
+            var seated = Session.CalypsoInputs.UsesArr002 && id == "CARGO-AFT";
+            var hold = LoadLock().Hold!;
+            if (seated)
+            {
+                var w = hold.SeatWidth;
+                if (w <= 0 || hold.UnseatTravel <= 0)
+                    throw new InvalidDataException("Missing hatch seat or unseating travel");
+                half += new Vector3(w,w,0);
+                // Fixed closed-loop gasket on the transom. Side carriages translate
+                // the bottom trunnions outboard before the leaf swings down.
+                void Hardware(string key, Vector3 delta, Vector3 size)
+                {
+                    var part = MakeSolid("aft-" + key, LayerDoor, ShapeHullExt, center + delta, size,
+                        [0.54f,0.48f,0.3f], "closure", "P-AFT-" + SanitizePartId(key));
+                    part.Deck = deck;
+                    part.Properties!["exterior"] = JsonSerializer.SerializeToElement(true);
+                    part.Properties["interiorOnly"] = JsonSerializer.SerializeToElement(false);
+                    part.Properties["boundaryInterfaceId"] = JsonSerializer.SerializeToElement(id);
+                    entities.Add(part);
+                }
+                foreach (var sign in new[] {-1,1})
+                {
+                    Hardware("seat-horizontal-"+sign, new(0,sign*(half.Y-w/2),-.02f), new(half.X,w/2,.02f));
+                    Hardware("seat-vertical-"+sign, new(sign*(half.X-w/2),0,-.02f), new(w/2,half.Y-w,.02f));
+                    var x = sign*(half.X+.06f);
+                    Hardware("hinge-slide-"+sign, new(x,-half.Y,-.04f-hold.UnseatTravel/2),
+                        new(.06f,.06f,.04f+hold.UnseatTravel/2));
+                    for (var n=0;n<4;n++)
+                        Hardware($"draw-dog-{sign}-{n}", new(x,(n-1.5f)*half.Y/2,-.09f), new(.06f,.10f,.09f));
+                }
+            }
             var leaf = MakeSolid(
                 $"ext-access-leaf-{id}",
                 LayerDoor,
@@ -6851,6 +6961,14 @@ internal static partial class CalypsoLockGenerator
             leaf.Properties["boundaryInterfaceId"] = JsonSerializer.SerializeToElement(id);
             leaf.Properties["leafState"] = JsonSerializer.SerializeToElement("closed");
             leaf.Properties["accessType"] = JsonSerializer.SerializeToElement(access.Type ?? "external-hatch");
+            if (seated)
+            {
+                opening.Properties["hingeBias"] = JsonSerializer.SerializeToElement("OpensOutboard");
+                leaf.Properties["hingeAxis"] = JsonSerializer.SerializeToElement("bottom-transverse");
+                leaf.Properties["unseatTravelM"] = JsonSerializer.SerializeToElement(hold.UnseatTravel);
+                leaf.Properties["pressureSeating"] = JsonSerializer.SerializeToElement("axial-draw-dogs-continuous-gasket");
+                leaf.Properties["travelDegrees"] = JsonSerializer.SerializeToElement(90);
+            }
             entities.Add(leaf);
         }
     }
@@ -6956,7 +7074,7 @@ internal static partial class CalypsoLockGenerator
                 ? (float)hold.C40Fore
                 : throw new InvalidOperationException("Lock missing C40 fore station");
         var zMid = LockToWorld(0, 0, c40Fore + c40L * 0.5f, loa).Z;
-        var sled = CalypsoCad.Session.CalypsoInputs.Candidate ? RequirePositive(hold.SledHeight, "hold.SLED_H") : 0f;
+        var sled = CalypsoCad.Session.CalypsoInputs.UsesArr002 ? RequirePositive(hold.SledHeight, "hold.SLED_H") : 0f;
         var left = -gridW * 0.5f;
         for (var col = 0; col < cols; col++)
         {
@@ -7016,7 +7134,7 @@ internal static partial class CalypsoLockGenerator
             : 0.5f;
         var catwalkAft = c40Fore - c40Gap;
         var catwalkAvailable = MathF.Max(0f, catwalkAft - catwalkFore);
-        if (CalypsoCad.Session.CalypsoInputs.Candidate)
+        if (CalypsoCad.Session.CalypsoInputs.UsesArr002)
         {
             AddMezzanines(entities, lockDoc, loa, catwalkFore, catwalkAvailable);
             return;
@@ -7198,6 +7316,7 @@ internal static partial class CalypsoLockGenerator
         if (height <= 0.5f)
             return;
 
+        var engineering = name.StartsWith("eng-", StringComparison.Ordinal);
         var ladderId = name;
         var sideSign = string.Equals(side, "port", StringComparison.OrdinalIgnoreCase) ? -1f : 1f;
         var stringerOffset = ladderWidth * 0.5f;
@@ -7216,15 +7335,15 @@ internal static partial class CalypsoLockGenerator
                 LockToWorld(localCenter.X, localCenter.Y, localCenter.Z, loa),
                 half,
                 ladderColor,
-                "cargo-catwalk-ladder",
+                engineering ? "engineering-ladder" : "cargo-catwalk-ladder",
                 $"P-CARGO-{SanitizePartId(memberName)}");
             member.Deck = fromDeck;
-            member.Properties!["cargoCatwalk"] = JsonSerializer.SerializeToElement(true);
-            member.Properties["catwalkLadder"] = JsonSerializer.SerializeToElement(true);
+            member.Properties![engineering ? "engineeringAccess" : "cargoCatwalk"] = JsonSerializer.SerializeToElement(true);
+            member.Properties[engineering ? "engineeringLadder" : "catwalkLadder"] = JsonSerializer.SerializeToElement(true);
             member.Properties["ladderAssembly"] = JsonSerializer.SerializeToElement(true);
             member.Properties["ladderId"] = JsonSerializer.SerializeToElement(ladderId);
             member.Properties["ladderSide"] = JsonSerializer.SerializeToElement(side);
-            member.Properties["ladderEnd"] = JsonSerializer.SerializeToElement(CalypsoCad.Session.CalypsoInputs.Candidate ? "fore" : "aft");
+            member.Properties["ladderEnd"] = JsonSerializer.SerializeToElement(engineering ? "atrium" : CalypsoCad.Session.CalypsoInputs.UsesArr002 ? "fore" : "aft");
             member.Properties["ladderFromDeck"] = JsonSerializer.SerializeToElement(fromDeck);
             member.Properties["ladderToDeck"] = JsonSerializer.SerializeToElement(toDeck);
             member.Properties["ladderComponent"] = JsonSerializer.SerializeToElement(component);
@@ -7483,6 +7602,7 @@ internal static partial class CalypsoLockGenerator
     private sealed class LockDocking
     {
         public int ForwardPorts { get; set; }
+        public string[] SidePorts { get; set; } = [];
         public string? CargoTransfer { get; set; }
         public int EvaAirlocks { get; set; }
         public double CollarClearDiameter { get; set; }
@@ -7855,6 +7975,16 @@ internal static partial class CalypsoLockGenerator
         public double Sill { get; set; }
         [JsonPropertyName("C40_FORE")]
         public double C40Fore { get; set; }
+        [JsonPropertyName("APRON_T")]
+        public float ApronThickness { get; set; }
+        [JsonPropertyName("APRON_UP")]
+        public float ApronUp { get; set; }
+        [JsonPropertyName("SEAT_WIDTH")]
+        public float SeatWidth { get; set; }
+        [JsonPropertyName("UNSEAT_TRAVEL")]
+        public float UnseatTravel { get; set; }
+        [JsonPropertyName("KEEL_TOP")]
+        public float KeelTop { get; set; }
         [JsonPropertyName("SLED_H")]
         public double SledHeight { get; set; }
         [JsonPropertyName("APRON_D")]

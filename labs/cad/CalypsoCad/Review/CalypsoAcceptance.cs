@@ -85,7 +85,11 @@ internal static class CalypsoAcceptance
                 && id.ValueKind == System.Text.Json.JsonValueKind.String
                 && !string.IsNullOrWhiteSpace(id.GetString())),
             $"systems={functionalSystems.Count}");
-        Add("forward docking collar geometry",
+        if (Session.CalypsoInputs.UsesArr002)
+            Add("two side collars and no bridge port", new[] { "D3-P", "D3-S" }.All(id =>
+                functionalSystems.Count(e => HasString(e,"boundaryInterfaceId",id) && HasString(e,"system","docking")) == 4)
+                && !doc.Entities.Any(e => e.Name?.Contains("DOCK-FWD") == true || e.Name == "sys-docking-collar-forward"));
+        else Add("forward docking collar geometry",
             functionalSystems.Any(e => string.Equals(e.Name, "sys-docking-collar-forward", StringComparison.OrdinalIgnoreCase)
                                        && HasString(e, "system", "docking")));
         Add("remote propellant service boundary",
@@ -94,7 +98,7 @@ internal static class CalypsoAcceptance
                                        && HasString(e, "feedsCompartment", "FUEL")
                                        && HasBool(e, "exterior", true)
                                        && HasString(e, "boundaryInterfaceId", "PROP-SERVICE-PORT")));
-        var requiredBoundaryInterfaces = new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" };
+        var requiredBoundaryInterfaces = Session.CalypsoInputs.UsesArr002 ? new[] { "D3-P", "D3-S", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" } : new[] { "DOCK-FWD", "PROP-SERVICE-PORT", "RADIATOR-PORT", "RADIATOR-STBD", "CARGO-AFT" };
         Add("rated boundary geometry traceability",
             requiredBoundaryInterfaces.All(id => functionalSystems.Any(e => HasString(e, "boundaryInterfaceId", id))),
             $"interfaces={string.Join(",", boundaryIntegrity.ClosureIds)}");
@@ -122,7 +126,7 @@ internal static class CalypsoAcceptance
             .ToList();
         Add("external access openings", externalAccessOpenings.Count >= 3,
             $"openings={externalAccessOpenings.Count}");
-        Add("external closure leaves", functionalSystems.Count(e => HasString(e, "subsystem", "external-closure")) >= 3,
+        Add("external closure leaves", functionalSystems.Count(e => HasString(e, "subsystem", "external-closure")) + doc.Entities.Count(e => e.Name is "D3-P-pressure-leaf-1" or "D3-S-pressure-leaf-1") >= (Session.CalypsoInputs.UsesArr002 ? 4 : 3),
             $"leaves={functionalSystems.Count(e => HasString(e, "subsystem", "external-closure"))}");
         Add("engines remain external components",
             mainEngines.Count > 0 && mainEngines.All(e => HasBool(e, "externalComponent", true)
@@ -154,6 +158,11 @@ internal static class CalypsoAcceptance
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+        if (Session.CalypsoInputs.UsesArr002)
+            Add("engineering access at both sides on all levels", new[] { "port", "stbd" }.All(side =>
+                new[] { 0, 1 }.All(level => doc.Entities.Any(e => HasBool(e, "engineeringLadder", true)
+                    && HasString(e, "ladderId", $"eng-{side}-{level}-ladder")))) &&
+                doc.Entities.Count(e => e.Kind == "opening" && e.Name!.StartsWith("ENG-")) == 6);
         Add("hold catwalk ladders", ladderIds.Count == 4,
             $"assemblies={ladderIds.Count}; components={catwalkLadders.Count}");
         Add("hold catwalk ladder sides", catwalkLadders
@@ -664,7 +673,7 @@ internal static class CalypsoAcceptance
             $"c40={c40Count}; longitudinal={c40LongitudinalStations}; abreast={c40AthwartPositions}; high={c40VerticalPositions}");
         Add(
             "airlock leaves both sides",
-            CalypsoCad.Session.CalypsoInputs.Candidate
+            CalypsoCad.Session.CalypsoInputs.UsesArr002
                 ? new[] { "D1-P", "D2-P", "D3-P", "D1-S", "D2-S", "D3-S" }
                     .All(id => ShipCad.Openings(doc).Any(o => o.Name == id && ShipCad.GetLeafState(o) == ShipLeafState.Closed))
                 : doc.Entities.Any(e => string.Equals(e.Name, "outfit-AIRLOCK_A_port-leaf", StringComparison.OrdinalIgnoreCase))

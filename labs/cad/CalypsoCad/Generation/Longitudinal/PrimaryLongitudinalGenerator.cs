@@ -25,7 +25,7 @@ internal static class PrimaryLongitudinalGenerator
             ordinaryFrames.Select(f => f.ZStem),
             bulkheads.Select(b => b.ZStem));
 
-        // True keel: lower hull centerline, full structural length.
+        var aft = Session.CalypsoInputs.UsesArr002 ? CalypsoLockGenerator.RampSection().KeelTop - webH : up;
         LongitudinalRunEmitter.Emit(
             entities, loa, topo.Web, joints,
             new LongitudinalRunEmitter.RunSpec(
@@ -38,7 +38,7 @@ internal static class PrimaryLongitudinalGenerator
                 Z0: topo.ZStart,
                 Z1: topo.ZEnd,
                 YAtStem: _ => 0f,
-                Purpose: "Lower hull centerline keel girder"));
+                Purpose: "Lower hull centerline keel girder", UpAtStem: z => z > topo.HoldFore ? aft : up));
 
         // Propulsion thrust: centerline through ENG between CROSS-AFT and HOLD fore.
         var thrustZ0 = MathF.Max(topo.ZStart, 23f);

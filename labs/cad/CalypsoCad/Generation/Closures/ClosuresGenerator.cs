@@ -19,7 +19,7 @@ internal static class ClosuresGenerator
         var stern = loa - tShell - web * 0.5f - 0.04f;
         var halfW = doorW * 0.5f;
         // H dimensioned the coaming centrelines. ARR-002 specifies finished clear dimensions.
-        var review = Session.CalypsoInputs.Candidate;
+        var review = Session.CalypsoInputs.UsesArr002;
         var offset = review ? -web * 0.5f : web * 0.5f;
         var jamb = review ? halfW + web * 0.5f : halfW;
         var jambHalfHeight = review ? doorH * 0.5f : doorH * 0.5f - web;
@@ -38,10 +38,10 @@ internal static class ClosuresGenerator
             meta: coamingMeta);
         if (review)
         {
-            // Retracted ramp below the cargo floor. Its deployed span is checked separately.
+            var section = CalypsoLockGenerator.RampSection();
             CalypsoLockGenerator.TryAddStructureBar(
-                entities, loa, "ramp-aft", 0, sill + 0.06f, stern - web - apronD / 2,
-                halfW, 0.04f, apronD / 2, meta: coamingMeta);
+                entities, loa, "ramp-aft", 0, section.Up, stern - web - apronD / 2,
+                halfW, section.Thickness / 2, apronD / 2, meta: coamingMeta);
             return;
         }
         var rampHalf = MathF.Max(0.3f, (apronD - 0.2f) * 0.5f);

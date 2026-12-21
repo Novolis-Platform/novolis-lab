@@ -19,7 +19,7 @@ internal static class LongitudinalRunEmitter
         float Z0,
         float Z1,
         Func<float, float> YAtStem,
-        string? Purpose = null);
+        string? Purpose = null, Func<float,float>? UpAtStem = null);
 
     /// <summary>
     /// Place bar segments from <paramref name="z0"/> to <paramref name="z1"/>, cutting at sorted joint stations.
@@ -59,12 +59,13 @@ internal static class LongitudinalRunEmitter
                 continue;
 
             var name = $"{run.RunId}-s{i}";
+            var up = run.UpAtStem?.Invoke(zc) ?? run.Up;
             var ok = CalypsoLockGenerator.TryAddStructureBar(
                 entities,
                 loa,
                 name,
                 y,
-                run.Up,
+                up,
                 zc,
                 run.HalfCrossY,
                 run.HalfUp,
@@ -73,7 +74,7 @@ internal static class LongitudinalRunEmitter
                     run.Role,
                     run.AssemblyId,
                     StationZ: zc,
-                    DeckUp: run.Up,
+                    DeckUp: up,
                     Joins: null));
             if (ok)
                 placed++;

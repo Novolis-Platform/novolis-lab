@@ -39,7 +39,7 @@ internal static class PolygonWithHolesExtrude
         float zCad,
         float halfThicknessZ,
         string? partId,
-        out ExtrudeReport report)
+        out ExtrudeReport report, List<List<(float X, float Y)>>? applied = null)
     {
         ArgumentNullException.ThrowIfNull(outer);
         ArgumentNullException.ThrowIfNull(holes);
@@ -75,6 +75,7 @@ internal static class PolygonWithHolesExtrude
 
         holePts = MergeRectHoles(holePts, id);
         var expectedOpenings = holePts.Count;
+        applied?.AddRange(holePts);
 
         var (flat, tris) = TriangulateOuterMinusRectHoles(outerPts, holePts, id);
         ValidateMaterialCoverage(tris, flat, outerPts, holePts, id, out var materialArea);

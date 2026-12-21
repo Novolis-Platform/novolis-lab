@@ -10,6 +10,8 @@ namespace CalypsoCad.Fabrication;
 /// <summary>CAL-MFG-002 automated fabrication release (full vessel).</summary>
 public static class CalypsoFabReleaseEmitter
 {
+    private static readonly JsonSerializerOptions ProfileJson = new(FabricationJson.Options) { IncludeFields = true };
+
     public const string PackageId = "CAL-MFG-002";
 
     public static string DefaultOutputDirectory =>
@@ -80,7 +82,7 @@ public static class CalypsoFabReleaseEmitter
         File.WriteAllText(weldsPath, JsonSerializer.Serialize(welds, FabricationJson.Options));
 
         var manifestPath = Path.Combine(outDir, "calypso-fab-manifest.json");
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, FabricationJson.Options));
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, ProfileJson));
 
         var bom = new ShipBom
         {
@@ -95,14 +97,14 @@ public static class CalypsoFabReleaseEmitter
         // Hash the complete, final document separately for file transfer.
         manifest.ContentHashes["calypso-fab-manifest.json"] = HullFabExporter.Sha256File(manifestPath);
         manifest.ContentHashes["bom.json"] = HullFabExporter.Sha256File(bomPath);
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, FabricationJson.Options));
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, ProfileJson));
 
         ShipFabReleaseDocument.Attach(cad, manifest);
         File.WriteAllText(cadPath, JsonSerializer.Serialize(cad, CadJson.Options));
 
         var htmlPath = Path.Combine(outDir, $"{PackageId}.html");
         WriteHtml(htmlPath, manifest, hull);
-        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, FabricationJson.Options));
+        File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, ProfileJson));
 
         File.WriteAllText(manifestPath + ".sha256", HullFabExporter.Sha256File(manifestPath) + "\n");
         CopyDocPointer(outDir);

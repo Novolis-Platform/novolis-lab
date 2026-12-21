@@ -97,7 +97,7 @@ internal static class CriticalStructureConnectivity
 
                 var deckAsm = DeckAssemblyFor(deckUp, topo);
                 var seatName = $"{frameName}-deckseat-d{deckUp:0.#}";
-                var up = deckUp - (hold && Session.CalypsoInputs.Candidate ? seatHu : tPlate * 0.45f);
+                var up = deckUp - (hold && Session.CalypsoInputs.UsesArr002 ? seatHu : tPlate * 0.45f);
                 // A continuous transverse seat would bridge the open stair and lift shafts.
                 var edge = halfY * 0.88f;
                 var left = -edge;

@@ -251,15 +251,17 @@ internal static class InternalsBlueprintEmitter
                 zs.Add(z);
         }
 
+        if (Session.CalypsoInputs.UsesArr002)
+            zs[3] = L.Hatches.Single(h=>h.Id=="D3-S").Z;
         zs = zs.OrderBy(z => z).Take(6).ToList();
         var cols = Math.Min(3, Math.Max(1, zs.Count));
         var rows = (int)Math.Ceiling(zs.Count / (double)cols);
         var cellW = (drawW - 16) / cols;
-        var cellH = (drawH - 90) / rows;
+        var cellH = (drawH - 145) / rows;
 
         var sb = new StringBuilder(64_000);
         BeginSvg(sb, "CAL-INT-SEC-001", "TRANSVERSE SECTIONS", L);
-        SheetChrome(sb, "CAL-INT-SEC-001", "TRANSVERSE SECTIONS", "LOOKING AFT · PORT LEFT", "1:200", L);
+        SheetChrome(sb, "CAL-INT-SEC-001", "TRANSVERSE SECTIONS", "LOOKING AFT · STBD LEFT", "1:200", L);
 
         for (var i = 0; i < zs.Count; i++)
         {
@@ -273,7 +275,7 @@ internal static class InternalsBlueprintEmitter
 
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 72, 300, 64, new[]
         {
-            "1. LOOKING AFT: PORT (−Y) LEFT, STBD (+Y) RIGHT.",
+            "1. LOOKING AFT: STBD (+Y) LEFT, PORT (−Y) RIGHT.",
             "2. HULL OUTLINE FROM LOCK LOFT AT STATION.",
             "3. DECK PLATE TOPS FROM CADJSON WHERE PRESENT.",
             "4. CORR / ACCESS TRACKS MARKED AS VERTICAL CLEAR BANDS.",
@@ -294,10 +296,10 @@ internal static class InternalsBlueprintEmitter
         HatchTable(sb, L, tableX, tableY, tableW, 310);
 
         var holdY = tableY + 318;
-        ViewLabel(sb, tableX, holdY, "F — HOLD PACK (PLAN)  SCALE 1:150");
+        ViewLabel(sb, tableX, holdY, "F — HOLD PACK (PLAN)");
         DrawHoldPlan(sb, L, tableX + 10, holdY + 12, tableW - 20, 140, out double _);
 
-        NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 70, 260, 62, new[]
+        NotesBlock(sb, FrameX + 300, FrameY + FrameH - TbH - 70, 260, 62, new[]
         {
             "1. PERSONNEL LEAF CLEAR 1.0 × 2.1 UNLESS NOTED.",
             "2. CORRIDOR / WT LEAF CLEAR 2.0 × 2.1.",
@@ -321,7 +323,7 @@ internal static class InternalsBlueprintEmitter
         HatchTable(sb, L, tableX, tableY, tableW, 360, maxRows: 55);
 
         // Typical personnel + corridor elevations (schematic clear boxes).
-        var elevY = tableY + 380;
+        var elevY = tableY + 306;
         ViewLabel(sb, tableX, elevY, "TYPICAL LEAF ELEVATIONS (CLEAR)");
         DrawOpeningElevation(sb, tableX + 20, elevY + 16, 1.0, 2.1, "PERSONNEL 1.0×2.1");
         DrawOpeningElevation(sb, tableX + 160, elevY + 16, 2.0, 2.1, "CORR / WT 2.0×2.1");
@@ -349,12 +351,12 @@ internal static class InternalsBlueprintEmitter
         BeginSvg(sb, "CAL-INT-HOLD-001", "CARGO HOLD ARRANGEMENT", L);
         SheetChrome(sb, "CAL-INT-HOLD-001", "CARGO HOLD", "HOLD PACK · C40 · AFT DOOR", "1:125", L);
         ViewLabel(sb, drawX, drawY + 10, "F — HOLD PACK (PLAN) FULL");
-        DrawHoldPlan(sb, L, drawX + 20, drawY + 24, drawW - 40, drawH * 0.55, out var sHold);
-        ScaleCallout(sb, drawX + 20, drawY + drawH * 0.55 + 20, sHold, "HOLD");
+        DrawHoldPlan(sb, L, drawX + 20, drawY + 24, drawW - 40, drawH * 0.48, out var sHold);
+        ScaleCallout(sb, drawX + 20, drawY + drawH * 0.48 + 20, sHold, "HOLD");
 
         // Hold footprint on deck −1 context strip
-        ViewLabel(sb, drawX, drawY + drawH * 0.62, "G — HOLD IN DECK −1 CONTEXT");
-        DrawDeckPlan(sb, L, -1, drawX + 10, drawY + drawH * 0.62 + 12, drawW - 20, drawH * 0.28, out _,
+        ViewLabel(sb, drawX, drawY + drawH * 0.55, "G — HOLD IN DECK −1 CONTEXT");
+        DrawDeckPlan(sb, L, -1, drawX + 10, drawY + drawH * 0.55 + 12, drawW - 20, drawH * 0.20, out _,
             DeckAnnotMode.CadDimensions);
 
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 72, 300, 64, new[]
@@ -495,7 +497,7 @@ internal static class InternalsBlueprintEmitter
 
         var floor = deck switch { -1 => L.DkM1, 0 => L.Dk0, _ => L.Dk1 };
         sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor)}\" class=\"ol\" fill=\"none\"/>");
-        if (deck == 1)
+        if (deck == 1 || Session.CalypsoInputs.UsesArr002)
         {
             sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor + 2.1)}\" fill=\"none\" stroke=\"#9a541a\" stroke-width=\"0.6\" stroke-dasharray=\"2 1\"/>");
             sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor + 3.2)}\" fill=\"none\" stroke=\"#646d78\" stroke-width=\"0.4\" stroke-dasharray=\"3 2\"/>");
@@ -834,38 +836,24 @@ internal static class InternalsBlueprintEmitter
     {
         var hold = L.Hold;
         var packL = hold.HoldL;
-        var packW = L.Beam - 1.0;
-        scale = Math.Min(w / (packL + hold.ApronD), h / packW) * 0.85;
-        var ox = x + 20;
-        var oy = y + h * 0.5;
-
-        // Hold rectangle (fore = right of pack toward bow in full ship; here local: hatch left, C40 mid, apron left of hatch? Stern left: door at left)
-        var doorX = ox;
-        var holdLen = packL * scale;
-        sb.Append(
-            $"<rect x=\"{F(doorX)}\" y=\"{F(oy - packW * 0.5 * scale)}\" width=\"{F(holdLen)}\" height=\"{F(packW * scale)}\" class=\"ol\" fill=\"none\"/>");
-
-        // Door
-        var dw = hold.DoorW * scale;
-        var dh = 4.0;
-        sb.Append(
-            $"<rect x=\"{F(doorX - 1)}\" y=\"{F(oy - dw * 0.5)}\" width=\"{F(dh)}\" height=\"{F(dw)}\" class=\"hatch\"/>");
-        sb.Append($"<text x=\"{F(doorX + 6)}\" y=\"{F(oy)}\" class=\"room\">DOOR {Nice(hold.DoorW)}×{Nice(hold.DoorH)}</text>");
-
-        // C40 cells
-        var c40X = doorX + (hold.RampGap + hold.C40L) * scale; // from aft: ramp then C40 — wait aft is left
-        // Layout aft→fore: door | ramp gap | C40 | catwalk gap | catwalk
-        var xC40 = doorX + hold.RampGap * scale;
-        for (var col = 0; col < L.C40Columns; col++)
+        var plan=L.Generated.Entities.First(e=>e.Kind=="space" && e.Name=="HOLD").Points!;
+        var packW=plan.Max(p=>p[0])-plan.Min(p=>p[0]);
+        scale=Math.Min(w/(packL+hold.ApronD),h/packW)*.82;
+        var doorX=x+hold.ApronD*scale+5;
+        var oy=y+h/2;
+        var s=scale;
+        var outline=string.Join(" L ",plan.Select(p=>$"{F(doorX+(L.Loa/2+p[2])*s)},{F(oy-p[0]*s)}"));
+        sb.Append($"<path d='M {outline} Z' class='ol' fill='none'/>");
+        sb.Append($"<rect x='{F(doorX-hold.ApronD*s)}' y='{F(oy-hold.DoorW*s/2)}' width='{F(hold.ApronD*s)}' height='{F(hold.DoorW*s)}' stroke='#165d89' stroke-dasharray='3 1' fill='none'/>");
+        sb.Append($"<text x='{F(doorX-hold.ApronD*s/2)}' y='{F(oy)}' class='room' text-anchor='middle'>APRON {Nice(hold.ApronD)}</text>");
+        var aft=doorX+hold.RampGap*s;
+        for(int col=0;col<L.C40Columns;col++)
         {
-            var cx = xC40 + (col + 0.5) * (hold.C40W + hold.Cell) * scale;
-            sb.Append(
-                $"<rect x=\"{F(cx - hold.C40W * 0.5 * scale)}\" y=\"{F(oy - hold.C40W * 0.15 * scale)}\" width=\"{F(hold.C40W * scale)}\" height=\"{F(hold.C40W * 0.3 * scale)}\" class=\"space\"/>");
+            var dy=(col-(L.C40Columns-1)*.5)*(hold.C40W+hold.Cell);
+            sb.Append($"<rect data-c40='{col}' x='{F(aft)}' y='{F(oy+(dy-hold.C40W/2)*s)}' width='{F(hold.C40L*s)}' height='{F(hold.C40W*s)}' class='space'/>");
         }
-
-        sb.Append($"<text x=\"{F(xC40 + hold.C40L * 0.5 * scale)}\" y=\"{F(oy - 12)}\" class=\"room\" text-anchor=\"middle\">C40 1 DEEP × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH</text>");
-        DimH(sb, doorX, oy + packW * 0.5 * scale + 8, doorX + holdLen, oy + packW * 0.5 * scale + 8, $"HOLD PACK {Nice(packL)}");
-        _ = c40X;
+        sb.Append($"<text x='{F(aft+hold.C40L*s/2)}' y='{F(oy+1)}' class='room' text-anchor='middle'>C40 × {L.C40Columns} × {L.C40Tiers}</text>");
+        DimH(sb,doorX,oy+packW*s/2+6,doorX+packL*s,oy+packW*s/2+6,$"HOLD {Nice(packL)}");
     }
 
     private static void DrawTransverseSection(
@@ -887,11 +875,14 @@ internal static class InternalsBlueprintEmitter
         var ox = x + w * 0.5;
         var oy = y + h - 10; // keel
 
-        // Outer hull box (loft half-beam × up range)
         var top = oy - upMax * scale;
         var bot = oy - upMin * scale;
-        sb.Append(
-            $"<rect x=\"{F(ox - hb * scale)}\" y=\"{F(top)}\" width=\"{F(hb * 2 * scale)}\" height=\"{F(Math.Abs(bot - top))}\" class=\"ol\" fill=\"none\"/>");
+        var contour = LockDraftGeometry.StationVertsAt(L.Loft,zStem);
+        var hullPath = string.Join(" L ",contour.Select(v=>$"{F(ox-v.Y*scale)},{F(oy-v.Up*scale)}"));
+        var clip = $"section-{F(x)}-{F(y)}".Replace('.', '-');
+        sb.Append($"<defs><clipPath id='{clip}'><path d='M {hullPath} Z'/></clipPath></defs>");
+        sb.Append($"<path data-station='{F(zStem)}' d='M {hullPath} Z' class='ol' fill='none'/>");
+        sb.Append($"<g clip-path='url(#{clip})'>");
         CenterLine(sb, ox, top, ox, bot);
 
         // Deck plate tops
@@ -903,25 +894,39 @@ internal static class InternalsBlueprintEmitter
             var yy = oy - up * scale;
             sb.Append(
                 $"<line x1=\"{F(ox - hb * scale)}\" y1=\"{F(yy)}\" x2=\"{F(ox + hb * scale)}\" y2=\"{F(yy)}\" class=\"thin\"/>");
-            sb.Append($"<text x=\"{F(ox + hb * scale + 2)}\" y=\"{F(yy + 1)}\" class=\"anno\">DK {name}</text>");
+            sb.Append($"</g><text x=\"{F(ox + hb * scale + 2)}\" y=\"{F(yy + 1)}\" class=\"anno\">DK {name}</text><g clip-path=\"url(#{clip})\">");
         }
 
-        // Spaces that straddle this station
-        foreach (var c in L.Compartments.Where(c => c.Z0 - 0.05 <= zStem && zStem <= c.Z1 + 0.05))
+        // Intersect each generated footprint, including all repeated deck instances.
+        foreach (var room in L.Generated.Entities.Where(e=>e.Kind=="space" && e.Points is { Count: >= 3 }))
         {
-            var y0 = Math.Max(c.Y0, -hb);
-            var y1 = Math.Min(c.Y1, hb);
-            if (y1 <= y0 + 0.05)
-                continue;
-            var u0 = Math.Max(c.Up0, upMin);
-            var u1 = Math.Min(c.Up1, upMax);
-            if (u1 <= u0 + 0.05)
-                continue;
-            var cls = c.Id is not null && c.Id.StartsWith("CORR", StringComparison.Ordinal) ? "corr" : "space";
-            sb.Append(
-                $"<rect x=\"{F(ox - y1 * scale)}\" y=\"{F(oy - u1 * scale)}\" width=\"{F((y1 - y0) * scale)}\" height=\"{F((u1 - u0) * scale)}\" class=\"{cls}\"/>");
+            var ring = room.Points!;
+            var at = L.Loa/2-zStem;
+            var cuts = new List<double>();
+            for (int i=0;i<ring.Count;i++)
+            {
+                var a=ring[i];
+                var b=ring[(i+1)%ring.Count];
+                if ((a[2]>at)==(b[2]>at)) continue;
+                cuts.Add(a[0]+(at-a[2])*(b[0]-a[0])/(b[2]-a[2]));
+            }
+            cuts.Sort();
+            for (int i=1;i<cuts.Count;i+=2)
+            {
+                var u0=ring[0][1];
+                var u1=room.Name=="LOUNGE" ? upMax : u0+room.Height;
+                var cls=room.Name?.StartsWith("CORR")==true ? "corr" : "space";
+                sb.Append($"<rect x='{F(ox-cuts[i]*scale)}' y='{F(oy-u1*scale)}' width='{F((cuts[i]-cuts[i-1])*scale)}' height='{F((u1-u0)*scale)}' class='{cls}'/>");
+            }
         }
-
+        foreach(var opening in L.Generated.Entities.Where(e=>e.Kind=="opening" && e.Footprint is {Count:>=3} && e.Height>0))
+        {
+            var fp=opening.Footprint!;
+            if(fp.Min(p=>p[2])>L.Loa/2-zStem || fp.Max(p=>p[2])<L.Loa/2-zStem) continue;
+            var left=ox-fp.Max(p=>p[0])*scale;
+            var width=(fp.Max(p=>p[0])-fp.Min(p=>p[0]))*scale;
+            sb.Append($"<rect x='{F(left)}' y='{F(oy-(fp[0][1]+opening.Height)*scale)}' width='{F(width)}' height='{F(opening.Height*scale)}' class='hatch'/>");
+        }
         // Passage tracks (CORR inner/outer) as vertical guides
         foreach (var yFace in new[]
                  {
@@ -936,8 +941,9 @@ internal static class InternalsBlueprintEmitter
                 $"<line x1=\"{F(sx)}\" y1=\"{F(top)}\" x2=\"{F(sx)}\" y2=\"{F(bot)}\" class=\"bh\"/>");
         }
 
+        sb.Append("</g>");
         sb.Append($"<text x=\"{F(ox - hb * scale)}\" y=\"{F(y + 8)}\" class=\"anno\">STBD</text>");
-        sb.Append($"<text x=\"{F(ox + hb * scale)}\" y=\"{F(y + 8)}\" class=\"anno\" text-anchor=\"end\">S</text>");
+        sb.Append($"<text x=\"{F(ox + hb * scale)}\" y=\"{F(y + 8)}\" class=\"anno\" text-anchor=\"end\">PORT</text>");
     }
 
     private static void DrawOpeningElevation(
@@ -985,8 +991,8 @@ internal static class InternalsBlueprintEmitter
     private static void HatchTable(StringBuilder sb, LockSnapshot L, double x, double y, double w, double maxH,
         int maxRows = 0)
     {
-        var cols = new[] { 0.10, 0.06, 0.22, 0.14, 0.16, 0.16, 0.16 }; // fractions of w
-        var headers = new[] { "ID", "DK", "FROM → TO", "CLEAR", "FACE", "Y", "Z" };
+        var cols = new[] { 0.16, 0.04, 0.22, 0.10, 0.36, 0.06, 0.06 }; // fractions of w
+        var headers = new[] { "ID", "DK", "FROM → TO", "CLEAR", "FACE / MECHANISM / NORMAL / SEAT TOWARD", "Y", "Z" };
         var rowH = 5.2;
         var byHeight = (int)((maxH - 12) / rowH) - 1;
         var n = Math.Min(L.Hatches.Count, maxRows > 0 ? Math.Min(maxRows, byHeight) : byHeight);
@@ -1007,13 +1013,17 @@ internal static class InternalsBlueprintEmitter
             var h = L.Hatches[r];
             var ry = hy + (r + 1) * rowH;
             cx = x;
+            var face=h.Faces ?? "";
+            var p=L.Generated.Entities.FirstOrDefault(e=>e.Kind=="opening" && e.Name==h.Id)?.Properties;
+            if(p!=null && p.TryGetValue("mechanism",out var mechanism))
+                face=$"{mechanism} / {p["leafState"]} / {p["seatToward"]}";
             var cells = new[]
             {
                 h.Id ?? "",
                 h.Deck.ToString(CultureInfo.InvariantCulture),
                 $"{h.From} → {h.To}",
                 $"{Nice(h.ClearW)}×{Nice(h.ClearH)}",
-                h.Faces ?? "",
+                face,
                 Nice(h.Y),
                 Nice(h.Z),
             };
@@ -1026,6 +1036,16 @@ internal static class InternalsBlueprintEmitter
             }
         }
 
+        if (Session.CalypsoInputs.UsesArr002)
+        {
+            var lines=new[]{
+                "Pressure capsule and independent closing spring. Positive dogs retain reverse load. Equalize, inspect and rearm manually.",
+                "D1 magnetic hold-open. D2/D3 slide on opposed guides and seat separately. Sills 15 mm. Equalized manual drive.",
+                "Docked transfer through sealed tunnel. Authorized EVA pump-down is separate from uncontrolled pressure loss."
+            };
+            for(int i=0;i<lines.Length;i++)
+                sb.Append($"<text x='{F(x)}' y='{F(hy+(n+2+i)*rowH)}' class='anno'>{lines[i]}</text>");
+        }
         if (L.Hatches.Count > n)
             sb.Append(
                 $"<text x=\"{F(x)}\" y=\"{F(hy + (n + 1.6) * rowH)}\" class=\"anno\">… {L.Hatches.Count - n} ADDITIONAL OPENINGS IN LOCK JSON</text>");

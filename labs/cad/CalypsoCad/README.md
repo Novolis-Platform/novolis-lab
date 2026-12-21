@@ -40,7 +40,7 @@ Do not put generic CAD types here — extend `Novolis.Cad.Primitives` / `Novolis
 
 ## Vessel inputs
 
-Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default is the accepted arrangement (H). Set `CALYPSO_VARIANT=arr-002` for the review candidate. An engineering check never changes the accepted revision.
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest. `CALYPSO_VARIANT=arr-002` selects the separate review inputs on older H bundles or the same accepted inputs on I bundles. Verification never changes the selected revision.
 
 Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
 
@@ -51,8 +51,12 @@ Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\
 | Frames | Open transverse web frames at `frames.bayM` (ring + chords); few pressure `bh-*` |
 | Hold | HILS-C40 **1 deep × 5 abreast × 3 high**; aft door **14×8.5** |
 | Bridge | Rev I spatial fitout reference: **8×8×2.7 m clear**, 10×2 video wall, 2×2 station banks |
-| Systems | Functional fiction baseline: 2 main engines, 4 RCS clusters, dual radiators, reactor/battery buses, ECLSS, avionics, docking collar, service port; see `engineering/source/CAL-INT-SYS-001.txt` |
+| Systems | Functional fiction baseline: 2 main engines, 4 RCS clusters, dual radiators, reactor/battery buses, ECLSS, avionics, two side docking interfaces, service port; see `engineering/source/CAL-INT-SYS-001.txt` |
 | Decks | **−1 @ 0.5 · 0 @ 4.4 · +1 @ 8.0** (lock plate tops) |
+
+## Arrangement verification
+
+From this directory, run `dotnet run --file scripts/verify-calypso-arrangement.cs` after the I model, drawings and fabrication package are generated. It reads the emitted solids, openings, sheet coordinates and cut profiles. The report, station table and service overlay are written under the selected output directory. The pressure tests model command and passive release states. Capacity, materials qualification and emergency closure timing require independent engineering evidence.
 
 ## Run
 

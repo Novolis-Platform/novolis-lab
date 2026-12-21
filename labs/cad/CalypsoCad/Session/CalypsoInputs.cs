@@ -9,13 +9,13 @@ namespace CalypsoCad.Session;
 internal static class CalypsoInputs
 {
     private static readonly Lazy<Selection> Current = new(Resolve);
-    private sealed record Selection(string Arrangement, string Hull, bool Candidate, string Output, string Vessel);
+    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel);
     public static string Arrangement => Current.Value.Arrangement;
     public static string Hull => Current.Value.Hull;
-    public static bool Candidate => Current.Value.Candidate;
+    public static bool UsesArr002 => Current.Value.UsesArr002;
     public static string Output => Current.Value.Output;
     public static string Preview => Path.Combine(Current.Value.Vessel, "engineering", "checks",
-        Candidate ? "arr-002" : "accepted");
+        UsesArr002 ? "arr-002" : "accepted");
     public static string Project => ProjectFromSource();
     private static string ProjectFromSource([System.Runtime.CompilerServices.CallerFilePath] string path = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, ".."));
@@ -37,10 +37,11 @@ internal static class CalypsoInputs
         var m = json.RootElement;
         if (m.GetProperty("schema").GetString() != "calypso-vessel-v1")
             throw new InvalidDataException("Expected calypso-vessel-v1.");
+        var accepted = m.GetProperty("accepted").GetString();
         var candidate = Environment.GetEnvironmentVariable("CALYPSO_VARIANT") switch
         {
             null or "" or "accepted" => false,
-            "arr-002" => true,
+            "arr-002" => accepted != "I",
             _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted or arr-002.")
         };
         var source = Path.Combine(root, m.GetProperty("source").GetString()!);
@@ -67,7 +68,7 @@ internal static class CalypsoInputs
         var key = Convert.ToHexString(hash.GetHashAndReset());
         var output = Environment.GetEnvironmentVariable("CALYPSO_GENERATED_DIRECTORY") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad");
-        return new(ga, hull, candidate, Path.Combine(Path.GetFullPath(output),
+        return new(ga, hull, candidate || accepted == "I", Path.Combine(Path.GetFullPath(output),
             candidate ? "arr-002-review" : "accepted", key[..16]), root);
     }
 }
