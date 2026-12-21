@@ -17,13 +17,7 @@ internal sealed partial class MainWindow
         Margin = new Thickness(0, 6, 0, 12),
     };
     private readonly List<Button> _ledButtons = [];
-    private readonly ColorPicker _ledColor = new()
-    {
-        Color = Colors.Lime,
-        IsAlphaEnabled = false,
-        IsAlphaVisible = false,
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-    };
+    private readonly ColorPicker _ledColor = CreateCompactColorPicker(Colors.Lime);
     private readonly TextBlock _ledSummary = new()
     {
         Text = "Read the F_K16 to load the 16 per-key colors.",
@@ -174,7 +168,7 @@ internal sealed partial class MainWindow
         }
     }
 
-    private async Task WriteLedMapAsync()
+    private async Task WriteLedMapAsync(bool confirm = true)
     {
         if (_legacySession is null)
         {
@@ -182,7 +176,8 @@ internal sealed partial class MainWindow
             return;
         }
 
-        if (!await ConfirmAsync("Write LED map?", "Write the 16 per-key colors to the F_K16?"))
+        if (confirm
+            && !await ConfirmAsync("Write LED map?", "Write the 16 per-key colors to the F_K16?"))
         {
             return;
         }
@@ -235,7 +230,7 @@ internal sealed partial class MainWindow
         _macroSummary.Text = $"Staged macro {slot} with {events.Count} event(s).";
     }
 
-    private async Task WriteMacrosAsync()
+    private async Task WriteMacrosAsync(bool confirm = true)
     {
         if (_legacySession is null || _macros is null)
         {
@@ -244,7 +239,8 @@ internal sealed partial class MainWindow
         }
 
         StageSelectedMacro();
-        if (!await ConfirmAsync("Write macros?", "Write the staged macro tables to the F_K16?"))
+        if (confirm
+            && !await ConfirmAsync("Write macros?", "Write the staged macro tables to the F_K16?"))
         {
             return;
         }

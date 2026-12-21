@@ -23,6 +23,7 @@ public sealed class App : Application
             var window = new MainWindow();
             desktop.MainWindow = window;
             UiAgent = AgentHost.Attach(window, "novolis-avalonia-agent-macropadlab");
+            Program.AttachAgentSurface(window);
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Novolis.Avalonia.Agent;
 using Novolis.IO.ConnectedDevices;
 using Profile = Novolis.Avalonia.GraphicalProfile.GraphicalProfile;
 
@@ -41,7 +42,11 @@ internal sealed partial class MainWindow : Window
     private readonly Button _readButton;
     private readonly Button _saveButton;
     private readonly Button _writeAllButton;
+    private readonly Button _stageEverydayButton;
     private readonly Button _stageSafeButton;
+    private readonly Control _actionTypeField;
+    private readonly Control _legacyActionTypeField;
+    private readonly Control _parameter3Field;
     private readonly Button _profileButton;
     private readonly ComboBox _lightingMode;
     private readonly Slider _lightingBrightness;
@@ -91,10 +96,10 @@ internal sealed partial class MainWindow : Window
     public MainWindow()
     {
         Title = "Novolis FeiMa F_K16";
-        Width = 1440;
-        Height = 900;
-        MinWidth = 1100;
-        MinHeight = 700;
+        Width = 1600;
+        Height = 1000;
+        MinWidth = 980;
+        MinHeight = 640;
         Profile.ApplyWindowChrome(this);
 
         _statusText = new TextBlock
@@ -268,20 +273,7 @@ internal sealed partial class MainWindow : Window
         };
         _lightingBrightness = CreateLightingSlider();
         _lightingSpeed = CreateLightingSlider();
-        _lightingColor = new ColorPicker
-        {
-            Color = Colors.Red,
-            IsAlphaEnabled = false,
-            IsAlphaVisible = false,
-            IsColorPaletteVisible = true,
-            IsColorSpectrumVisible = true,
-            IsColorComponentsVisible = true,
-            IsComponentSliderVisible = true,
-            IsComponentTextInputVisible = false,
-            IsHexInputVisible = false,
-            IsColorModelVisible = false,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
+        _lightingColor = CreateCompactColorPicker(Colors.Red);
         _lightingBrightnessValue = CreateLightingValueLabel();
         _lightingSpeedValue = CreateLightingValueLabel();
         _lightingCustom = new CheckBox
@@ -327,20 +319,32 @@ internal sealed partial class MainWindow : Window
                 LightingSliderField(_lightingSpeed, _lightingSpeedValue)));
         devicePanel.Children.Add(Field("Color", _lightingColor));
         devicePanel.Children.Add(_lightingCustom);
-        var lightingButtons = new Grid
+        var lightingButtons = new StackPanel
         {
-            ColumnDefinitions = new ColumnDefinitions("*,*"),
-            ColumnSpacing = 8,
+            Spacing = 8,
             Children =
             {
                 _readLightingButton,
                 _writeLightingButton,
             },
         };
-        Grid.SetColumn(_writeLightingButton, 1);
-        devicePanel.Children.Add(lightingButtons);
+        var deviceScroll = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = devicePanel,
+        };
+        var deviceColumn = new Grid
+        {
+            RowDefinitions = new RowDefinitions("*,Auto"),
+        };
+        lightingButtons.Margin = new Thickness(0, 8, 0, 0);
+        Grid.SetRow(lightingButtons, 1);
+        deviceColumn.Children.Add(deviceScroll);
+        deviceColumn.Children.Add(lightingButtons);
         _profileButton = CreateButton("Select profile", SelectProfile);
         _saveButton = CreateButton("Write selected action", SaveSelectedAction);
+        _stageEverydayButton = CreateButton("Stage everyday numpad", StageEverydayMap);
         _stageSafeButton = CreateButton("Stage safe testing map", StageSafeTestingMap);
         _writeAllButton = CreateButton("Write staged changes", WriteStagedActions);
 
@@ -372,7 +376,7 @@ internal sealed partial class MainWindow : Window
             AcceptsReturn = true,
             TextWrapping = TextWrapping.NoWrap,
             FontFamily = Profile.MonoFont,
-            MinHeight = 120,
+            MinHeight = 72,
             Background = Profile.BackgroundBrush,
             Foreground = Profile.TextBrush,
         };
@@ -381,7 +385,12 @@ internal sealed partial class MainWindow : Window
         _clearActivityButton = CreateButton("Clear raw log", ClearActivityLog);
         _clearActivityButton.HorizontalAlignment = HorizontalAlignment.Left;
 
-        var actionEditorPanel = new StackPanel
+        _actionTypeField = Field("Action type", _actionType);
+        _legacyActionTypeField = Field("Factory action type", _legacyActionType);
+        _parameter3Field = Field(_parameter3Label, _parameter3);
+        _legacyActionTypeField.IsVisible = false;
+
+        var actionEditorFields = new StackPanel
         {
             Spacing = 8,
             Children =
@@ -389,31 +398,48 @@ internal sealed partial class MainWindow : Window
                 Heading("Action editor"),
                 new TextBlock
                 {
-                    Text = "The friendly action view is backed by the device's raw action bytes. " +
-                        "The current factory firmware stores three bytes per slot; newer WebHub " +
-                        "firmware stores four. Parameter labels follow the selected action type, " +
-                        "while raw bytes remain visible. Writes are explicit and read back for verification.",
+                    Text = "Pick a key, choose the named action, then write it. " +
+                        "Factory firmware stores three bytes per slot. Writes are explicit and read back.",
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = Profile.MutedBrush,
                 },
                 _actionSummary,
-                Field("Action type", _actionType),
-                Field("Factory action type", _legacyActionType),
+                _actionTypeField,
+                _legacyActionTypeField,
                 Field(_parameter1Label, _parameter1),
                 Field(_parameter2Label, _parameter2),
-                Field(_parameter3Label, _parameter3),
+                _parameter3Field,
                 _modifierChoiceField,
                 _keyboardUsageChoiceField,
                 _consumerUsageChoiceField,
-                _saveButton,
-                _stageSafeButton,
-                _writeAllButton,
                 new Separator { Margin = new Thickness(0, 8) },
                 Heading("Stored profile"),
                 _profileBox,
                 _profileButton,
             },
         };
+        var actionEditorButtons = new StackPanel
+        {
+            Spacing = 8,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                _saveButton,
+                _stageEverydayButton,
+                _stageSafeButton,
+                _writeAllButton,
+            },
+        };
+        var actionEditorPanel = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(actionEditorButtons, Dock.Bottom);
+        actionEditorPanel.Children.Add(actionEditorButtons);
+        actionEditorPanel.Children.Add(
+            new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = actionEditorFields,
+            });
 
         var rawPanel = new StackPanel
         {
@@ -453,13 +479,14 @@ internal sealed partial class MainWindow : Window
 
         var detailTabs = new TabControl
         {
+            VerticalAlignment = VerticalAlignment.Stretch,
             Items =
             {
-                new TabItem { Header = "Action editor", Content = actionEditorPanel },
-                new TabItem { Header = "LED map", Content = BuildLedMapPanel() },
-                new TabItem { Header = "Macros", Content = BuildMacroPanel() },
-                new TabItem { Header = "Raw KVP", Content = rawPanel },
-                new TabItem { Header = "Wire log", Content = wirePanel },
+                new TabItem { Header = "Keys", Content = actionEditorPanel },
+                new TabItem { Header = "LEDs", Content = ScrollTab(BuildLedMapPanel()) },
+                new TabItem { Header = "Macros", Content = ScrollTab(BuildMacroPanel()) },
+                new TabItem { Header = "Raw", Content = ScrollTab(rawPanel) },
+                new TabItem { Header = "Wire", Content = ScrollTab(wirePanel) },
             },
         };
 
@@ -494,14 +521,14 @@ internal sealed partial class MainWindow : Window
 
         var body = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("320,*,390"),
-            RowDefinitions = new RowDefinitions("*,180,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("280,*,420"),
+            RowDefinitions = new RowDefinitions("*,160,Auto"),
             ColumnSpacing = 12,
             Margin = new Thickness(12),
         };
-        AddPanel(body, devicePanel, 0);
+        AddPanel(body, deviceColumn, 0, scroll: false);
         AddPanel(body, padPanel, 1);
-        AddPanel(body, detailTabs, 2);
+        AddPanel(body, detailTabs, 2, scroll: false);
         Grid.SetRow(activityPanel, 1);
         Grid.SetColumnSpan(activityPanel, 3);
         body.Children.Add(activityPanel);
@@ -521,6 +548,7 @@ internal sealed partial class MainWindow : Window
         root.Children.Add(_statusBar);
         root.Children.Add(body);
         Content = root;
+        TagAgentControls();
 
         Closed += (_, _) =>
         {
@@ -531,7 +559,11 @@ internal sealed partial class MainWindow : Window
             _legacySession?.Dispose();
             _catalog.Dispose();
         };
-        Opened += (_, _) => RefreshDevices();
+        Opened += (_, _) =>
+        {
+            FitToWorkingArea();
+            RefreshDevices();
+        };
     }
 
     private void RefreshDevices()
@@ -556,6 +588,9 @@ internal sealed partial class MainWindow : Window
         _loadedActions = Enumerable.Repeat(WebHubMacroPadAction.Disabled, 25).ToArray();
         _actionType.IsVisible = true;
         _legacyActionType.IsVisible = false;
+        _actionTypeField.IsVisible = true;
+        _legacyActionTypeField.IsVisible = false;
+        _parameter3Field.IsVisible = true;
         _profileBox.IsVisible = true;
         _profileButton.IsVisible = true;
         SetActionControlsEnabled(false);
@@ -1057,6 +1092,7 @@ internal sealed partial class MainWindow : Window
                 : Profile.WarningBrush);
             _readButton.IsEnabled = true;
             _saveButton.IsEnabled = false;
+            _stageEverydayButton.IsEnabled = false;
             _stageSafeButton.IsEnabled = false;
             _writeAllButton.IsEnabled = false;
             _profileButton.IsEnabled = false;
@@ -1067,6 +1103,7 @@ internal sealed partial class MainWindow : Window
             SetStatus("Select the 6D7D:DCFC vendor configuration interface.");
             _readButton.IsEnabled = false;
             _saveButton.IsEnabled = false;
+            _stageEverydayButton.IsEnabled = false;
             _stageSafeButton.IsEnabled = false;
             _writeAllButton.IsEnabled = false;
             _profileButton.IsEnabled = false;
@@ -1136,6 +1173,7 @@ internal sealed partial class MainWindow : Window
 
             SetActionControlsEnabled(true);
             _profileButton.IsEnabled = true;
+            SelectAction(0);
             SetStatus(
                 $"Read {actions.Count} actions from profile {info.ActiveProfile}.",
                 Profile.AccentFillBrush);
@@ -1165,6 +1203,9 @@ internal sealed partial class MainWindow : Window
         _legacyMode = true;
         _actionType.IsVisible = false;
         _legacyActionType.IsVisible = true;
+        _actionTypeField.IsVisible = false;
+        _legacyActionTypeField.IsVisible = true;
+        _parameter3Field.IsVisible = false;
         _profileBox.IsVisible = false;
         _profileButton.IsVisible = false;
 
@@ -1195,6 +1236,7 @@ internal sealed partial class MainWindow : Window
 
         SetActionControlsEnabled(true);
         SetLightingControlsEnabled(true, true);
+        SelectAction(0);
         SetStatus(
             "Factory action table loaded. Writes are flash-backed and read back for verification.",
             Profile.WarningBrush);
@@ -1404,7 +1446,7 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private async Task SaveSelectedLegacyAction()
+    private async Task SaveSelectedLegacyAction(bool confirm = true)
     {
         if (_legacySession is null || _selectedAction < 0)
         {
@@ -1416,12 +1458,15 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        var confirmed = await ConfirmAsync(
-            "Write factory-firmware action?",
-            $"Write action {_selectedAction} ({ActionLabel(_selectedAction)}) to flash?");
-        if (!confirmed)
+        if (confirm)
         {
-            return;
+            var confirmed = await ConfirmAsync(
+                "Write factory-firmware action?",
+                $"Write action {_selectedAction} ({ActionLabel(_selectedAction)}) to flash?");
+            if (!confirmed)
+            {
+                return;
+            }
         }
 
         try
@@ -1484,6 +1529,23 @@ internal sealed partial class MainWindow : Window
         }
     }
 
+    private void StageEverydayMap(object? sender, RoutedEventArgs args)
+    {
+        if (!_legacyMode)
+        {
+            SetStatus(
+                "The everyday numpad map is for the factory F_K16 firmware.",
+                Profile.WarningBrush);
+            return;
+        }
+
+        StageLegacyPreset(
+            KeytronLegacyPresets.CreateEverydayMap(),
+            "Staged everyday numpad: 7 8 9 /, 4 5 6 -, 1 2 3 +, 0 . Enter Backspace. " +
+            "Knobs stay on media controls. Write staged changes to flash the pad.",
+            "STAGED factory everyday numpad map (not written): ");
+    }
+
     private void StageSafeTestingMap(object? sender, RoutedEventArgs args)
     {
         if (_legacyMode)
@@ -1537,20 +1599,41 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        var preset = KeytronLegacyPresets.CreateUsefulMap();
+        StageLegacyPreset(
+            KeytronLegacyPresets.CreateUsefulMap(),
+            "Staged safe map: keys 1–12 are F13–F24; keys 13–16 and all knobs " +
+            "use consumer/media controls only.",
+            "STAGED factory safe testing map (not written): ");
+    }
+
+    private void StageLegacyPreset(
+        IReadOnlyList<KeytronLegacyAction> preset,
+        string status,
+        string diagnosticPrefix)
+    {
+        if (_legacySession is null || _loadedLegacyActions.Length != 25)
+        {
+            SetStatus(
+                "Read the factory F_K16 action table before staging a knob map.",
+                Profile.WarningBrush);
+            return;
+        }
+
         for (var index = 0; index < _legacyActions.Length; index++)
         {
             _legacyActions[index] = preset[index];
             UpdateActionButton(index);
         }
 
+        if (_selectedAction >= 0)
+        {
+            SelectLegacyAction(_selectedAction);
+        }
+
         _writeAllButton.IsEnabled = HasPendingChanges();
-        SetStatus(
-            "Staged safe map: keys 1–12 are F13–F24; keys 13–16 and all knobs " +
-            "use consumer/media controls only.",
-            Profile.WarningBrush);
+        SetStatus(status, Profile.WarningBrush);
         AppendDiagnostic(
-            "STAGED factory safe testing map (not written): " +
+            diagnosticPrefix +
             string.Join(
                 " | ",
                 preset.Select(
@@ -1627,7 +1710,7 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private async Task WriteStagedLegacyActions()
+    private async Task WriteStagedLegacyActions(bool confirm = true)
     {
         if (_legacySession is null)
         {
@@ -1643,12 +1726,15 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
-        var confirmed = await ConfirmAsync(
-            "Write factory-firmware changes?",
-            $"Write {pending.Length} staged action(s) to F_K16 flash?");
-        if (!confirmed)
+        if (confirm)
         {
-            return;
+            var confirmed = await ConfirmAsync(
+                "Write factory-firmware changes?",
+                $"Write {pending.Length} staged action(s) to F_K16 flash?");
+            if (!confirmed)
+            {
+                return;
+            }
         }
 
         try
@@ -2044,6 +2130,7 @@ internal sealed partial class MainWindow : Window
         }
 
         _saveButton.IsEnabled = enabled && _selectedAction >= 0;
+        _stageEverydayButton.IsEnabled = enabled && _legacyMode;
         _stageSafeButton.IsEnabled = enabled;
         _writeAllButton.IsEnabled = enabled && HasPendingChanges();
     }
@@ -2541,6 +2628,7 @@ internal sealed partial class MainWindow : Window
         _legacySession = null;
         _legacyMode = false;
         _saveButton.IsEnabled = false;
+        _stageEverydayButton.IsEnabled = false;
         _stageSafeButton.IsEnabled = false;
         _writeAllButton.IsEnabled = false;
         _profileButton.IsEnabled = false;
@@ -2643,20 +2731,63 @@ internal sealed partial class MainWindow : Window
         return button;
     }
 
-    private static void AddPanel(Grid grid, Control control, int column)
+    private void FitToWorkingArea()
     {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+        {
+            return;
+        }
+
+        var scale = screen.Scaling <= 0 ? 1 : screen.Scaling;
+        var maxWidth = Math.Max(MinWidth, (screen.WorkingArea.Width / scale) - 24);
+        var maxHeight = Math.Max(MinHeight, (screen.WorkingArea.Height / scale) - 24);
+        Width = Math.Min(Width, maxWidth);
+        Height = Math.Min(Height, maxHeight);
+    }
+
+    private static ColorPicker CreateCompactColorPicker(Color color) =>
+        new()
+        {
+            Color = color,
+            IsAlphaEnabled = false,
+            IsAlphaVisible = false,
+            IsColorPaletteVisible = false,
+            IsColorSpectrumVisible = false,
+            IsColorComponentsVisible = true,
+            IsComponentSliderVisible = true,
+            IsComponentTextInputVisible = true,
+            IsHexInputVisible = true,
+            IsColorModelVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            MinHeight = 168,
+        };
+
+    private static Control ScrollTab(Control content) =>
+        new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = content,
+        };
+
+    private static void AddPanel(Grid grid, Control control, int column, bool scroll = true)
+    {
+        Control child = scroll
+            ? new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = control,
+            }
+            : control;
         var panel = new Border
         {
             Background = Profile.SurfaceBrush,
             BorderBrush = Profile.BorderBrush,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12),
-            Child = new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                Content = control,
-            },
+            Child = child,
         };
         Grid.SetColumn(panel, column);
         grid.Children.Add(panel);

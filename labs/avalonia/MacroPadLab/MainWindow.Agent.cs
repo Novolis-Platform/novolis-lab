@@ -1,0 +1,303 @@
+using Avalonia.Threading;
+using Novolis.Avalonia.Agent;
+using Novolis.IO.ConnectedDevices;
+using Profile = Novolis.Avalonia.GraphicalProfile.GraphicalProfile;
+
+namespace MacroPadLab;
+
+internal sealed partial class MainWindow
+{
+    private long _agentRevision;
+
+    internal T InvokeAgent<T>(Func<T> action) =>
+        Dispatcher.UIThread.CheckAccess()
+            ? action()
+            : Dispatcher.UIThread.Invoke(action);
+
+    internal MacroPadLabAgentView CaptureAgentView() =>
+        InvokeAgent(CaptureAgentViewCore);
+
+    internal string AgentRefresh() =>
+        InvokeAgent(() =>
+        {
+            RefreshDevices();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Refreshed.";
+        });
+
+    internal string AgentRead() =>
+        InvokeAgent(() =>
+        {
+            if (_target is null)
+            {
+                RefreshDevices();
+            }
+
+            ReadConfiguration();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Read completed.";
+        });
+
+    internal string AgentSelect(int slot) =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            if (slot is < 0 or > 24)
+            {
+                throw new InvalidOperationException("slot must be 0 through 24.");
+            }
+
+            SelectAction(slot);
+            return $"Selected {ActionLabel(slot)}.";
+        });
+
+    internal string AgentStageEveryday() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            StageLegacyPreset(
+                KeytronLegacyPresets.CreateEverydayMap(),
+                "Staged everyday numpad: 7 8 9 /, 4 5 6 -, 1 2 3 +, 0 . Enter Backspace. " +
+                "Knobs stay on media controls. Write staged changes to flash the pad.",
+                "STAGED factory everyday numpad map (not written): ");
+            BumpAgentRevision();
+            return _statusText.Text ?? "Staged everyday map.";
+        });
+
+    internal string AgentStageSafe() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            StageSafeLegacyMap();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Staged safe map.";
+        });
+
+    internal string AgentSetAction(int slot, byte type, byte parameter1, byte parameter2) =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            if (slot is < 0 or > 24)
+            {
+                throw new InvalidOperationException("slot must be 0 through 24.");
+            }
+
+            _legacyActions[slot] = new KeytronLegacyAction(
+                (KeytronLegacyActionType)type,
+                parameter1,
+                parameter2);
+            UpdateActionButton(slot);
+            SelectAction(slot);
+            _writeAllButton.IsEnabled = HasPendingChanges();
+            BumpAgentRevision();
+            return $"Staged {ActionLabel(slot)} = {_legacyActions[slot].Description}.";
+        });
+
+    internal string AgentWriteSelected() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            SaveSelectedLegacyAction(confirm: false).GetAwaiter().GetResult();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Wrote selected action.";
+        });
+
+    internal string AgentWriteStaged() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            WriteStagedLegacyActions(confirm: false).GetAwaiter().GetResult();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Wrote staged actions.";
+        });
+
+    internal string AgentReadLighting() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            ReadLighting(null, null!);
+            return DescribeLightingSettings(_lightingSettings);
+        });
+
+    internal string AgentWriteLighting(
+        byte? mode,
+        byte? brightness,
+        byte? speed,
+        byte? red,
+        byte? green,
+        byte? blue) =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            var (currentRed, currentGreen, currentBlue) = _lightingSettings.ToRgb();
+            var settings = KeytronLegacyLightingSettings.FromRgb(
+                red ?? currentRed,
+                green ?? currentGreen,
+                blue ?? currentBlue,
+                mode ?? _lightingSettings.EffectMode,
+                brightness ?? _lightingSettings.MasterBrightness,
+                speed ?? _lightingSettings.AnimationSpeed);
+            WriteLightingCore(settings);
+            BumpAgentRevision();
+            return _statusText.Text ?? DescribeLightingSettings(_lightingSettings);
+        });
+
+    internal string AgentSetLed(int key, byte red, byte green, byte blue) =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            if (key is < 0 or > 15)
+            {
+                throw new InvalidOperationException("key must be 0 through 15.");
+            }
+
+            _ledColors[key] = new KeytronLegacyLedColor(red, green, blue);
+            RefreshLedButtons();
+            SelectLed(key);
+            BumpAgentRevision();
+            return $"Staged key {key + 1} LED {_ledColors[key]}.";
+        });
+
+    internal string AgentWriteLeds() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            WriteLedMapAsync(confirm: false).GetAwaiter().GetResult();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Wrote LED map.";
+        });
+
+    internal string AgentStageMacro(int slot, string events) =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            if (slot is < 0 or > 15)
+            {
+                throw new InvalidOperationException("slot must be 0 through 15.");
+            }
+
+            _macroSlot.SelectedIndex = slot;
+            _macroEvents.Text = events;
+            StageSelectedMacro();
+            BumpAgentRevision();
+            return _macroSummary.Text ?? $"Staged macro {slot}.";
+        });
+
+    internal string AgentWriteMacros() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            WriteMacrosAsync(confirm: false).GetAwaiter().GetResult();
+            BumpAgentRevision();
+            return _statusText.Text ?? "Wrote macros.";
+        });
+
+    internal string AgentVerify() =>
+        InvokeAgent(() =>
+        {
+            if (_target is null || _legacySession is null)
+            {
+                RefreshDevices();
+            }
+
+            if (_legacySession is null)
+            {
+                throw new InvalidOperationException(
+                    "The exact 6D7D:DCFC FeiMa F_K16 is not connected.");
+            }
+
+            ReadLegacyConfiguration();
+            var view = CaptureAgentViewCore();
+            if (!view.Loaded || view.Actions.Length != 25)
+            {
+                throw new InvalidOperationException("The F_K16 action table did not load.");
+            }
+
+            return
+                $"verified connected={view.Connected} loaded={view.Loaded} " +
+                $"pending={view.Pending} everyday={view.EverydayMatch} " +
+                $"lighting={view.Lighting} macros={view.MacroCount} " +
+                $"key1={view.Actions[0]}";
+        });
+
+    private MacroPadLabAgentView CaptureAgentViewCore()
+    {
+        var actions = _legacyMode && _legacyActions.Length == 25
+            ? _legacyActions.Select(
+                    (action, index) =>
+                        $"{ActionLabel(index)}={action.Description} [{Convert.ToHexString(action.ToByteArray())}]")
+                .ToArray()
+            : [];
+        var everyday = KeytronLegacyPresets.CreateEverydayMap();
+        var everydayMatch = actions.Length == 25
+            && Enumerable.Range(0, 25).All(index => _legacyActions[index] == everyday[index])
+            ? "true"
+            : "false";
+        var activity = _activityLog.Text ?? string.Empty;
+        var lastActivity = activity.Length <= 240
+            ? activity
+            : activity[^240..];
+
+        return new MacroPadLabAgentView
+        {
+            Connected = _target is not null,
+            Loaded = _legacyMode && _legacyActions.Length == 25,
+            Status = _statusText.Text ?? string.Empty,
+            SelectedSlot = _selectedAction,
+            Pending = HasPendingChanges(),
+            Revision = _agentRevision,
+            Lighting = DescribeLightingSettings(_lightingSettings),
+            LedMap = string.Join(" ", _ledColors.Select(color => Convert.ToHexString(color.ToByteArray()))),
+            MacroCount = _macros?.Macros.Count(macro => !macro.IsEmpty) ?? 0,
+            Actions = actions,
+            EverydayMatch = everydayMatch,
+            LastActivity = lastActivity.ReplaceLineEndings(" | "),
+        };
+    }
+
+    private void TagAgentControls()
+    {
+        AgentProperties.SetId(_readButton, "pad.read");
+        AgentProperties.SetId(_saveButton, "pad.writeSelected");
+        AgentProperties.SetId(_stageEverydayButton, "pad.stageEveryday");
+        AgentProperties.SetId(_stageSafeButton, "pad.stageSafe");
+        AgentProperties.SetId(_writeAllButton, "pad.writeStaged");
+        AgentProperties.SetId(_writeLightingButton, "pad.writeLighting");
+        AgentProperties.SetId(_readLightingButton, "pad.readLighting");
+        AgentProperties.SetId(_statusText, "pad.status");
+    }
+
+    private void EnsureLoaded()
+    {
+        if (_legacySession is null || !_legacyMode || _legacyActions.Length != 25)
+        {
+            throw new InvalidOperationException(
+                "Read the factory F_K16 action table before this command.");
+        }
+    }
+
+    private void BumpAgentRevision() => _agentRevision++;
+
+    private void WriteLightingCore(KeytronLegacyLightingSettings settings)
+    {
+        if (_legacySession is null)
+        {
+            throw new InvalidOperationException(
+                "Read the connected F_K16 configuration before applying lighting.");
+        }
+
+        _legacyLighting = _legacySession.WriteLighting(settings);
+        if (_legacyLighting.TryGetSettings(out var accepted))
+        {
+            settings = accepted;
+        }
+
+        _lightingSettings = settings;
+        ApplyLightingSettingsToEditor();
+        SetStatus(
+            $"Lighting command completed ({DescribeLightingSettings(settings)}).",
+            Profile.AccentFillBrush);
+        AppendDiagnostic($"FACTORY LIGHTING WRITE: {_legacyLighting.RawHex}");
+        UpdateRawKvp();
+    }
+}

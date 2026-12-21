@@ -10,14 +10,25 @@ macro index/unit tables recovered from the vendor tool on the original USB
 stick. Writes are explicit, staged changes are read back, and factory-reset
 and bootloader commands are not exposed.
 
-The “Stage safe testing map” action assigns F13–F24 to the first 12 keys and
-consumer/media controls to the remaining keys and all knobs. It also corrects
-the inverted volume direction. “Write staged changes” is the explicit flash
-write.
+“Stage everyday numpad” assigns ordinary typing keys to the 4×4 pad
+(`7 8 9 /`, `4 5 6 -`, `1 2 3 +`, `0 . Enter Backspace`) and media controls
+to the knobs. “Stage safe testing map” assigns F13–F24 to the first 12 keys
+and consumer/media controls to the remaining keys and all knobs. It also
+corrects the inverted volume direction. “Write staged changes” is the
+explicit flash write.
 
 A key can play a stored macro by choosing action type `0x07` and a macro slot.
 The Macros tab edits press/release events and delays, then writes the packed
 tables. The LED map tab edits the 16 per-key colors used by the Custom effect.
+
+The lab exposes the Avalonia UI agent on pipe
+`novolis-avalonia-agent-macropadlab` and the domain agent surface on
+`http://127.0.0.1:18801`. Flash writes require an approval token.
+
+```powershell
+curl http://127.0.0.1:18801/agent/snapshot
+curl -X POST http://127.0.0.1:18801/agent/command -H "content-type: application/json" -d "{\"actionId\":\"pad.verify\"}"
+```
 
 Run locally with:
 
