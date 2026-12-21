@@ -12,7 +12,8 @@ internal static partial class CalypsoLockGenerator
         float[] ArmoryCenters, float LockerWidth, float LockerDepth,
         float WcFore, float WcInboard, float WcWidth, float WcLength,
         float UtilityFore, float UtilityAft, float UtilityInner, float EngineeringLadderX, float EngineeringLadderStation,
-        float LiftDoorOffset, float EngineeringBridgeStation, float RackStation);
+        float LiftDoorOffset, float EngineeringBridgeStation, float RackStation,
+        float ChamberCeiling, float CanisterDiameter, float CanisterLength);
 
     private static void AddMezzanines(List<CadEntity> entities, CalypsoLockDocument doc, float loa,
         float fore, float available)
@@ -110,6 +111,23 @@ internal static partial class CalypsoLockGenerator
             entities.Add(part);
         }
 
+        foreach(var side in new[]{"port","stbd"})
+        {
+            var chamber=doc.Airlocks!.Single(a=>a.Id=="AIRLOCK_B_"+side);
+            var ceiling=decks[1]+spec.ChamberCeiling;
+            Part("B-pressure-ceiling-"+side,0,(float)(chamber.Y0+chamber.Y1)/2,ceiling+.025f,
+                (float)(chamber.Z0+chamber.Z1)/2,(float)(chamber.Y1-chamber.Y0),.05f,(float)(chamber.Z1-chamber.Z0));
+            var roomA=doc.Airlocks!.Single(a=>a.Id=="AIRLOCK_A_"+side);
+            var x=side=="port" ? (float)roomA.Y0+.40f : (float)roomA.Y1-.40f;
+            for(var i=0;i<2;i++)
+            {
+                var tankStation=(float)roomA.Z0+.825f+spec.CanisterLength/2+i*(spec.CanisterLength+.05f);
+                Part($"EAC-{side}-{i+1}",0,x,decks[1]+.02f+spec.CanisterDiameter/2,tankStation,
+                    spec.CanisterDiameter,spec.CanisterDiameter,spec.CanisterLength);
+                entities[^1].Properties!["mount"]=JsonSerializer.SerializeToElement(
+                    "independent deck cradle, guarded valve and manual regulated line to B");
+            }
+        }
         var engine = RequiredCompartment(doc, "ENG");
         foreach (var sign in new[] { -1, 1 })
         {
@@ -173,6 +191,9 @@ internal static partial class CalypsoLockGenerator
             var w = (float)door.ClearW;
             var h = (float)door.ClearH;
             var inner = x - Math.Sign(x) * 0.11f;
+            Part(door.Id+"-manual-vent-crank",0,x-Math.Sign(x)*.06f,up,z+.78f,.08f,.22f,.14f);
+            entities[^1].Properties!["function"]=JsonSerializer.SerializeToElement(
+                "exterior recess, trapped mechanical vent key, differential indicator and captive manual drive");
             foreach (var sign in new[] { -1, 1 })
             {
                 Part($"{door.Id}-jamb-{sign}", 0, inner, up, z + sign * (w + 0.10f) / 2, 0.204f, h, 0.10f);
@@ -182,9 +203,10 @@ internal static partial class CalypsoLockGenerator
 
         // Opposed halves withdraw perpendicular to the gasket before sliding
         // across the chamber side of the liner. Guides stay outside the head.
-        foreach (var door in doc.Hatches!.Where(h=>h.Id!.StartsWith("D2-") || h.Id.StartsWith("D3-")))
+        foreach (var door in doc.Hatches!.Where(h=>h.Id!.StartsWith("D1-") || h.Id.StartsWith("D2-") || h.Id.StartsWith("D3-")))
         {
-            var atShell=door.Id!.StartsWith("D3-");
+            var dressing=door.Id!.StartsWith("D1-");
+            var atShell=dressing || door.Id.StartsWith("D3-");
             var sign=Math.Sign(door.Y);
             var w=(float)door.ClearW;
             var h=(float)door.ClearH;
@@ -196,13 +218,14 @@ internal static partial class CalypsoLockGenerator
                 Part(door.Id+"-"+name,0,x,y,z,atShell ? depth : width,height,atShell ? width : depth);
                 entities[^1].Properties!["closureFor"]=JsonSerializer.SerializeToElement(door.Id);
             }
-            var plane=atShell ? .40f : .22f;
-            Panel("guide",0,plane+.03f,up+h/2+.075f,2*w+.06f,.07f,.10f);
+            var plane=dressing ? -.22f : atShell ? .40f : .22f;
+            var travel=dressing ? -1 : 1;
+            Panel("guide",0,plane+travel*.03f,up+h/2+.075f,2*w+.06f,.07f,.10f);
             foreach(var s in new[]{-1,1})
             {
-                Panel("pressure-leaf-"+s,s*w/4,plane,up,w/2,h,.06f);
-                Panel("seat-"+s,s*(w/2+.025f),plane-.06f,up,.05f,h,.06f);
-                Panel("dog-"+s,s*(w/2+.05f),plane+.04f,up+h/2+.024f,.10f,.040f,.10f);
+                Panel("pressure-leaf-"+s,s*w/4,plane,up,w/2,h+.02f,dressing ? .04f : .06f);
+                Panel("seat-"+s,s*(w/2+.025f),plane-travel*(dressing ? .035f : .06f),up,.05f,h,dressing ? .03f : .06f);
+                Panel("dog-"+s,s*(w/2+.05f),plane+travel*.04f,up+h/2+.035f,.10f,.040f,.10f);
             }
         }
 
@@ -377,7 +400,7 @@ internal static partial class CalypsoLockGenerator
         {
             var id=door.Name!;
             var outer=id.StartsWith("D3-");
-            var sliding=outer || id.StartsWith("D2-");
+            var sliding=outer || id.StartsWith("D2-") || id.StartsWith("D1-");
             var dressing=id.StartsWith("D1-");
             var hold=id.StartsWith("HOLD-");
             var cabin=id.StartsWith("CREW") || id.StartsWith("PAX");
@@ -391,17 +414,22 @@ internal static partial class CalypsoLockGenerator
             props["manual"]=JsonSerializer.SerializeToElement("equalize, inspect, open and recock");
             props["seatToward"]=JsonSerializer.SerializeToElement(cabin ? "CROSSING" : hold ? "HOLD" :
                 outer ? "SPACE" : (dressing ? "AIRLOCK_A_" : "AIRLOCK_B_")+(id.EndsWith("-P") ? "port" : "stbd"));
-            if(sliding) continue;
+            if(sliding)
+            {
+                props["securityLock"]=JsonSerializer.SerializeToElement(dressing);
+                props["joint"]=JsonSerializer.SerializeToElement("rebated sill, overlapping head and sealed center joint");
+                continue;
+            }
             var fp=door.Footprint!;
-            var along=dressing ? 2 : 0;
+            const int along=0;
             var width=fp.Max(p=>p[along])-fp.Min(p=>p[along]);
             var center=OpeningFootprintCenter(door)+Vector3.UnitY*door.Height/2;
             var sign=Math.Sign(center.X);
-            var axis=dressing ? Vector3.UnitZ : Vector3.UnitX;
-            var into=dressing ? -sign*Vector3.UnitX : (hold ? Vector3.UnitZ : -Vector3.UnitZ);
-            var hingeSide=dressing ? 1 : hold ? -sign : 1;
-            var pivot=center+axis*(hingeSide*(width/2-.04f))+into*(hold ? .36f : cabin ? .16f : .10f);
-            // D1 normally shut. Cabin and hold leaves park against their jamb.
+            var axis=Vector3.UnitX;
+            var into=(hold ? Vector3.UnitZ : -Vector3.UnitZ);
+            var hingeSide=hold ? -sign : 1;
+            var pivot=center+axis*(hingeSide*(width/2-.04f))+into*(hold ? .36f : .16f);
+            // Cabin and hold leaves park against their jamb.
             var closed=pivot-axis*(hingeSide*(width/2-.04f));
             var parked=pivot+into*((width-.08f)/2);
             props["pivot"]=JsonSerializer.SerializeToElement(new[]{pivot.X,pivot.Y,pivot.Z});
@@ -409,8 +437,8 @@ internal static partial class CalypsoLockGenerator
             props["parkedCenter"]=JsonSerializer.SerializeToElement(new[]{parked.X,parked.Y,parked.Z});
             var length=width/2;
             var half=Vector3.UnitY*(door.Height/2)+
-                Vector3.Abs(dressing ? axis : into)*length+Vector3.Abs(dressing ? into : axis)*.026f;
-            var leaf=MakeSolid(id+"-swing-leaf",LayerDoor,ShapeUtil,dressing ? closed : parked,half,
+                Vector3.Abs(into)*length+Vector3.Abs(axis)*.026f;
+            var leaf=MakeSolid(id+"-swing-leaf",LayerDoor,ShapeUtil,parked,half,
                 [.42f,.56f,.61f],"arrangement-fitout","P-SWING-"+id);
             leaf.Deck=door.Deck;
             leaf.Properties!["closureFor"]=JsonSerializer.SerializeToElement(id);

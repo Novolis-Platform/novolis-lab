@@ -4983,8 +4983,8 @@ internal static partial class CalypsoLockGenerator
         if (isStageA)
         {
             PlaceInSpace(entities, loa, space, $"{prefix}-threshold-inner",
-                inboardY - inward * 0.10f, floor + 0.0075f, maxStem - 1f,
-                0.075f, 0.0075f, 0.60f, thresholdColor, "D1 pressure-hatch threshold");
+                inboardY - inward * 0.10f, floor + 0.0075f, (float)LoadLock().Hatches!.Single(h=>h.Id=="D1-"+(isPort?"P":"S")).Z,
+                0.05f, 0.0075f, 0.60f, thresholdColor, "D1 pressure-hatch threshold");
             PlaceInSpace(entities, loa, space, $"{prefix}-threshold-interstage",
                 (float)LoadLock().Hatches!.Single(h=>h.Id=="D2-"+(isPort?"P":"S")).Y, floor + 0.0075f, maxStem - 0.07f,
                 MathF.Min(0.60f, spanY * 0.40f), 0.0075f, 0.065f,
@@ -5021,21 +5021,19 @@ internal static partial class CalypsoLockGenerator
                 $"{controlLabels[i]} hatch status lamp", "airlock indication", LayerUtil, ShapeUtil);
         }
 
-        // A-stage suit preparation: fold-down bench and restrained equipment
-        // panel on the outboard wall.  The bench is deliberately forward of D1
-        // and leaves the D1-to-D2 route open.
+        // Removable bench over independent emergency gas assemblies.
         if (isStageA)
         {
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-suit-lockers",
-                midY, floor + 1.15f, minStem + 0.30f,
+                midY, floor + 1.15f, minStem + 0.48f,
                 MathF.Max(0.6f, spanY * 0.5f - 0.18f), 1.15f, 0.30f,
                 lockerColor, "EVA suit lockers", "airlock suit preparation", LayerUtil, ShapeUtil);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-prep-bench",
-                outboardY + inward * 0.225f, floor + 0.46f, minStem + spanZ * 0.425f,
-                0.225f, 0.045f, MathF.Min(.86f, spanZ * 0.30f),
-                lockerColor, "fold-down EVA preparation bench", "airlock suit preparation", LayerUtil, ShapeUtil);
+                outboardY + inward * 0.40f, floor + 0.46f, minStem + 2.30f,
+                0.225f, 0.045f, 1.50f,
+                lockerColor, "removable EVA preparation bench", "airlock suit preparation", LayerUtil, ShapeUtil);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-prep-bench-pad",
-                outboardY + inward * 0.225f, floor + 0.54f, minStem + spanZ * 0.425f,
+                outboardY + inward * 0.40f, floor + 0.54f, minStem + spanZ * 0.425f,
                 MathF.Min(0.17f, spanY * 0.13f), 0.035f, MathF.Min(0.46f, spanZ * 0.12f),
                 [0.48f, 0.52f, 0.58f], "bench restraint pad", "airlock suit preparation", LayerUtil, ShapeUtil);
             PlaceTechnicalFitout(entities, loa, space, $"{prefix}-suit-service-panel",
@@ -5051,8 +5049,8 @@ internal static partial class CalypsoLockGenerator
             0.035f, 0.035f, MathF.Min(1.05f, MathF.Max(0.50f, (spanZ - 1.20f) * 0.5f)),
             safetyColor, "continuous handhold rail", "airlock crew restraint", LayerUtil, ShapeUtil);
 
-        // Flush overhead luminaires make the narrow chamber readable without
-        // reducing the 3.2 m pressure-volume height or hanging a beam across it.
+        if (!isStageA) ceil = floor + LoadLock().Arrangement!.ChamberCeiling;
+        // Keep lights below the chamber pressure ceiling.
         var lightCount = spanZ > 3.7f ? 2 : 1;
         for (var i = 0; i < lightCount; i++)
         {
@@ -6966,6 +6964,7 @@ internal static partial class CalypsoLockGenerator
                 opening.Properties["hingeBias"] = JsonSerializer.SerializeToElement("OpensOutboard");
                 leaf.Properties["hingeAxis"] = JsonSerializer.SerializeToElement("bottom-transverse");
                 leaf.Properties["unseatTravelM"] = JsonSerializer.SerializeToElement(hold.UnseatTravel);
+                leaf.Properties["releaseInhibit"] = JsonSerializer.SerializeToElement("mechanical differential lock on draw dogs, including hand drive");
                 leaf.Properties["pressureSeating"] = JsonSerializer.SerializeToElement("axial-draw-dogs-continuous-gasket");
                 leaf.Properties["travelDegrees"] = JsonSerializer.SerializeToElement(90);
             }

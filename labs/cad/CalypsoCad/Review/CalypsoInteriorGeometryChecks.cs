@@ -962,7 +962,8 @@ internal static class CalypsoInteriorGeometryChecks
                 room.Y0 + 0.08f,
                 MathF.Min(room.Y1 - 0.45f, room.Y0 + 1.95f),
                 room.Z0 + 0.35f,
-                room.Z1 - (stageA ? 0.65f : 0.35f));
+                // Forward liner takes 170 mm before the 600 mm locker bank.
+                room.Z1 - (stageA ? 0.80f : 0.35f));
             foreach (var solid in doc.Entities.Where(e =>
                          e.Kind == "box"
                          && (e.Name?.StartsWith(roomPrefix, StringComparison.OrdinalIgnoreCase) == true

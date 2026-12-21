@@ -1040,7 +1040,7 @@ internal static class InternalsBlueprintEmitter
         {
             var lines=new[]{
                 "Pressure capsule and independent closing spring. Positive dogs retain reverse load. Equalize, inspect and rearm manually.",
-                "D1 magnetic hold-open. D2/D3 slide on opposed guides and seat separately. Sills 15 mm. Equalized manual drive.",
+                "D1 secured. D1-D3 slide on opposed guides. Sills 15 mm. Manual equalization. Two reserves below each bench.",
                 "Docked transfer through sealed tunnel. Authorized EVA pump-down is separate from uncontrolled pressure loss."
             };
             for(int i=0;i<lines.Length;i++)

@@ -160,10 +160,10 @@ foreach (var side in new[] { "P", "S" })
     var corners = Enumerable.Range(0, 4).Select(i => vertices[$"OML.{name}.{i}"]).ToArray();
     var aperture = entities.Single(e => Name(e) == name).GetProperty("footprint").EnumerateArray().Select(Point).ToArray();
     Check(corners.All(p => Math.Abs(p.Y - axis - aperture.Average(a => a.X)) < .001f
-        && Math.Abs(Math.Abs(p.Z - pad - leaf.C.Y) - leaf.H.Y) < .001f
+        && Math.Abs(Math.Abs(p.Z - pad - leaf.C.Y) + .010f - leaf.H.Y) < .001f
         && Math.Abs(Math.Abs(p.X - pad - loa / 2 - leaf.C.Z) - leaf.H.Z) < .001f)
         && Math.Abs(Math.Abs(leaf.C.X) + .40f - Math.Abs(corners[0].Y - axis)) < .001f,
-        name + " leaf, opening and OML aperture coincide");
+        name + " opening and OML aligned with 10 mm head and sill laps");
 }
 var steps = boxes.Where(b => b.Name.Contains("-tread-") && b.Name.Contains("STAIRS_P")).ToArray();
 var headroom = steps.Min(step => boxes.Where(b => b.Min.Y > step.Max.Y + .01f &&
@@ -411,7 +411,7 @@ Clearance(new Box("empty hold yard route",new(6.2f,1.38f,-24.8f),new(.35f,.78f,9
 Clearance(new Box("lower engineering crossover",new(0,1.38f,-11.65f),new(4.5f,.78f,.35f)));
 foreach (var side in new[]{-1,1})
 {
-    Clearance(new Box($"suited D1 approach {side}",new(side*7.64f,5.44f,12.5f),new(1.46f,.95f,.38f)),b=>b.Name.EndsWith("-swing-leaf"));
+    Clearance(new Box($"suited D1 approach {side}",new(side*7.64f,5.44f,12.91f),new(1.46f,.95f,.38f)),b=>b.Name.StartsWith("D1-") && b.Name.Contains("-pressure-leaf-"));
     Clearance(new Box($"suited D2 transfer {side}",new(side*8.58f,5.44f,11.5f),new(.38f,.95f,1.66f)),b=>b.Name.Contains("-pressure-leaf"));
     Clearance(new Box($"suited D3 transfer {side}",new(side*9.92f,5.44f,10.05f),new(1.20f,.95f,.38f)),
         b=>b.Name.Contains("-pressure-leaf"));
@@ -442,7 +442,7 @@ foreach(var (id,opening) in openings)
         foreach(var sign in new[]{-1,1})
         {
             var panel=Part(id+"-pressure-leaf-"+sign);
-            var offset=normal*.055f;
+            var offset=normal*(id.StartsWith("D1-") ? -.020f : .055f);
             Clearance(new Box(panel.Name+" unseat",panel.C+offset/2,panel.H+Vector3.Abs(offset)/2),b=>b==panel);
             Clearance(new Box(panel.Name+" slide",panel.C+offset+sign*along*.31f,panel.H+Vector3.Abs(along)*.31f),b=>b==panel);
         }
@@ -458,24 +458,22 @@ var radius=MathF.Sqrt(wheelbase*wheelbase+loadWidth*loadWidth)/2;
 foreach(var side in new[]{"P","S"})
 {
     var sign=side=="P" ? -1 : 1;
-    var prop=openings["D1-"+side].GetProperty("properties");
-    var openD1=new Box("D1 parked",Point(prop.GetProperty("parkedCenter")),new(.60f,.9925f,.026f));
     var moving=boxes.Where(b=>b.Name.Contains("-pressure-leaf") && b.Name.StartsWith("D") &&
         b.Name.Contains("-"+side+"-")).ToArray();
     var retracted=moving.Select(b=>{
         var dir=b.Name.EndsWith("--1") ? -1 : 1;
-        return b with { C=b.C+(b.Name.StartsWith("D2-") ? new Vector3(dir*.62f,0,-.055f) : new Vector3(-sign*.055f,0,-dir*.62f)) };
-    }).Append(openD1).ToArray();
+        return b with { C=b.C+(b.Name.StartsWith("D2-") ? new Vector3(dir*.62f,0,-.055f) : new Vector3(sign*(b.Name.StartsWith("D1-") ? .020f : -.055f),0,-dir*.62f)) };
+    }).ToArray();
     void Freight(string name,float x,float z,float hx,float hz)
     {
         var path=new Box(side+" "+name,new(sign*x,4.42f+loaded/2,z),new(hx,loaded/2,hz));
-        var interference=Hits(path,b=>moving.Contains(b) || b.Name=="D1-"+side+"-swing-leaf")
+        var interference=Hits(path,b=>moving.Contains(b))
             .Concat(retracted.Where(b=>path.Intersects(b)).Select(b=>b.Name)).ToArray();
         Check(interference.Length==0,path.Name,string.Join(", ",interference.Take(6)));
     }
-    Freight("freight through D1",7.3f,12.5f,2.1f,.40f);
+    Freight("freight through D1",7.3f,12.91f,2.1f,.40f);
     Freight("A staging",8.35f,12.74f,1.05f,.64f);
-    Freight("A turn",8.35f,12.98f,radius,radius);
+    Freight("A turn",8.3925f,12.98f,radius,radius);
     Freight("A alignment",8.465f,12.98f,.515f,1.05f);
     Freight("freight through D2",8.58f,11.515f,.4f,2.515f);
     Freight("B turn",8.58f,10.05f,radius,radius);
@@ -485,9 +483,9 @@ var ratedDoors=openings.Where(pair=>pair.Value.GetProperty("properties").TryGetP
 var protection=study.GetProperty("hatchProtection");
 var pressure=protection.GetProperty("differentialKPa").GetSingle();
 var schedule=File.ReadAllText(Path.Combine(root,"docs","internals","CAL-INT-SCH-001.html"));
-Check(ratedDoors.Length==22 && schedule.Split("slam-shut").Length==19 && schedule.Split("opposed-sliding").Length==5 &&
+Check(ratedDoors.Length==22 && schedule.Split("slam-shut").Length==17 && schedule.Split("opposed-sliding").Length==7 &&
     ratedDoors.All(pair=>schedule.Contains(pair.Key) && pair.Value.GetProperty("properties").GetProperty("retention")
-        .GetString()!.Contains("both directions")), "18 passive and four sliding pressure boundaries scheduled");
+        .GetString()!.Contains("both directions")), "16 swinging and six sliding pressure boundaries scheduled");
 foreach(var group in ratedDoors.GroupBy(d=>d.Value.GetProperty("properties").GetProperty("seatToward").GetString()))
 {
     var doorsInZone=group.ToArray();
@@ -520,6 +518,25 @@ Check(AccessInterlock.Command(4,false,false,true,false,true,false,true,false,tru
       "manual equalized EVA and docked operation, B isolated during pump-down");
 foreach(var side in new[]{"port","stbd"})
 {
+    var geometry=ga.RootElement.GetProperty("arrangement");
+    var bench=Part($"outfit-AIRLOCK_A_{side}-prep-bench");
+    var lockers=Part($"outfit-AIRLOCK_A_{side}-suit-lockers");
+    var sign=side=="port" ? -1 : 1;
+    var cap=Part("B-pressure-ceiling-"+side);
+    var volumeB=4*cap.H.X*cap.H.Z*(cap.Min.Y-4.4f);
+    var gas=geometry.GetProperty("usableGasM3").GetSingle();
+    var tanks=boxes.Where(b=>b.Name.StartsWith("EAC-"+side+"-")).ToArray();
+    Check(tanks.Length==2 && tanks.All(t=>t.Max.Y<bench.Min.Y && t.Min.X>=bench.Min.X && t.Max.X<=bench.Max.X &&
+        t.Min.Z>=bench.Min.Z && t.Max.Z<=bench.Max.Z && Math.Abs(t.H.Z*2-1.45f)<.001f &&
+        Math.Abs(t.H.X*2-.38f)<.001f && Math.Abs(t.H.Y-t.H.X)<.001f) && !tanks[0].Intersects(tanks[1]) &&
+        Math.Abs(2*lockers.H.Z-.6f)<.001f && lockers.Min.Z>bench.Max.Z,
+        side+" two independent valve-inclusive EAC assemblies below bench");
+    foreach(var bottle in tanks)
+        Clearance(new Box(bottle.Name+" lateral service pull",bottle.C-Vector3.UnitX*(sign*.45f),
+            bottle.H+Vector3.UnitX*.45f),b=>b==bottle);
+    Check(volumeB>0 && gas>volumeB && Math.Abs(cap.Min.Y-6.9f)<.001f &&
+        Part($"outfit-AIRLOCK_B_{side}-overhead-light-1").Max.Y<cap.Min.Y,
+        side+" one EAC restores full A and evacuated B",$"B upper bound {volumeB:F3} m3, margin {gas-volumeB:F3} m3");
     var sills=boxes.Where(b=>b.Name.StartsWith("outfit-AIRLOCK_") && b.Name.Contains(side+"-threshold-")).ToArray();
     var sillHeight=protection.GetProperty("sill").GetSingle();
     var clearances=ratedDoors.Where(k=>k.Key.StartsWith("D") && k.Key.EndsWith(side=="port" ? "-P":"-S")).ToArray();
