@@ -2,6 +2,8 @@
 
 Status: author-approved design direction, 2026-12-21; CAD implementation and acceptance pending. This is a change specification, not an as-built drawing or a replacement for machine lock CAL-INT-GA-001 Rev H. Supersede Rev H only after the complete generation and acceptance gates below pass.
 
+A [generated implementation candidate](arr-002-candidate/README.md) is available for review. It is not an accepted revision; the parent-directory Rev H lock and drawings remain authoritative.
+
 ## Datums and retained geometry
 
 All dimensions are metres. Use the existing coordinate convention: zFromStem increases aft from 0 to 69, transverse y is negative port and positive starboard, up is measured from the hull underside. Retain the 69 x 20.8 x 12.4 pressure hull, blunt faceted bow, 17 m fore taper, 4 m aft taper and existing shell loft. Do not increase hull size to make a compartment fit. Retain finished floors at up = 0.5 (-1), 4.4 (0), 8.0 (+1). Use actual sloped inner hull surfaces and structural thicknesses for clearances, not a projected mid-height silhouette.
