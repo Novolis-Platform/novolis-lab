@@ -214,9 +214,7 @@ internal sealed partial class MainWindow
 
         try
         {
-            _legacySession.WriteLedMap(_ledColors);
-            var verified = _legacySession.ReadLedMap();
-            _ledColors = verified.ToArray();
+            WriteAndVerifyLedMap(_ledColors);
             RefreshLedButtons();
             SetStatus("LED map written and read back.", Profile.AccentFillBrush);
             AppendDiagnostic("FACTORY LED MAP WRITE verified");

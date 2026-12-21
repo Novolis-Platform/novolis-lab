@@ -20,11 +20,11 @@ explicit flash write.
 A key can play a stored macro by choosing action type `0x07` and a macro slot.
 The Macros tab edits press/release events and delays, then writes the packed
 tables. The LED map tab edits the 16 per-key colors used by the Custom effect.
-Applying a pad color writes that map, because Custom lighting shows the map.
-The lighting-effect color is HSV (`F_K16.json` ColorMode), stored as three
-big-endian words. RGB bytes in those slots decode as a red/pink fault.
-“Blink SOS” is the color acceptance check: Custom mode, then RGB map pulses
-blue blue blue, red red red, blue blue blue, then the previous map is restored.
+Applying a pad color writes AlwaysOn HSV lighting and the RGB map, then
+rewrites the map after readback so a verify read does not leave the factory
+rainbow on the keys. “Blink SOS” is the color acceptance check: AlwaysOn
+pulses blue blue blue, red red red, blue blue blue with Morse dit/dah timing,
+then the previous lighting and map are restored.
 
 The lab exposes the Avalonia UI agent on pipe
 `novolis-avalonia-agent-macropadlab` and the domain agent surface on

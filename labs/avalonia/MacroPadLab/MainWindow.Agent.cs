@@ -299,7 +299,9 @@ internal sealed partial class MainWindow
         var (red, green, blue) = settings.ToRgb();
         var custom = settings with
         {
-            Mode = (byte)KeytronLegacyLedEffectMode.Custom,
+            Mode = paintAllKeys
+                ? (byte)KeytronLegacyLedEffectMode.AlwaysOn
+                : (byte)KeytronLegacyLedEffectMode.Custom,
             Custom = true,
         };
         _legacyLighting = _legacySession.WriteLighting(custom);
@@ -326,14 +328,7 @@ internal sealed partial class MainWindow
         {
             var color = new KeytronLegacyLedColor(red, green, blue);
             _ledColors = Enumerable.Repeat(color, 16).ToArray();
-            _legacySession.WriteLedMap(_ledColors);
-            _ledColors = _legacySession.ReadLedMap().ToArray();
-            if (_ledColors.Any(item => item != color))
-            {
-                throw new InvalidOperationException(
-                    "LED map readback did not match the requested pad color.");
-            }
-
+            WriteAndVerifyLedMap(_ledColors);
             RefreshLedButtons();
             SelectLed(_selectedLed);
         }
@@ -371,34 +366,26 @@ internal sealed partial class MainWindow
         try
         {
             SetStatus("Blinking SOS…", Profile.WarningBrush);
-            ApplyPadColor(
-                previousLighting with
-                {
-                    Mode = (byte)KeytronLegacyLedEffectMode.Custom,
-                    Custom = true,
-                    Brightness = previousLighting.MasterBrightness == 0
-                        ? (byte)0x6F
-                        : previousLighting.MasterBrightness,
-                    Hue = previousLighting.Hue,
-                    Saturation = previousLighting.Saturation,
-                    Value = previousLighting.Value == 0
-                        ? (byte)0xFF
-                        : previousLighting.Value,
-                },
-                paintAllKeys: false);
+            var brightness = previousLighting.MasterBrightness == 0
+                ? (byte)0x6F
+                : previousLighting.MasterBrightness;
+            _legacySession.SelectCurrentLedEffect();
 
             for (var index = 0; index < SosBlinkPattern.Pulses.Count; index++)
             {
                 var pulse = SosBlinkPattern.Pulses[index];
-                WriteSolidLedMap(pulse.Color);
+                var started = Environment.TickCount64;
+                ShowSosColor(pulse.Color, brightness);
                 verified.Add(
                     $"{pulse.Letter}:{Convert.ToHexString(pulse.Color.ToByteArray())}");
-                Thread.Sleep(pulse.OnMilliseconds);
-                WriteSolidLedMap(SosBlinkPattern.Off);
+                SleepRemaining(started, pulse.OnMilliseconds);
+                started = Environment.TickCount64;
+                ShowSosColor(SosBlinkPattern.Off, brightness: 0);
                 if (index < SosBlinkPattern.Pulses.Count - 1)
                 {
                     var next = SosBlinkPattern.Pulses[index + 1];
-                    Thread.Sleep(
+                    SleepRemaining(
+                        started,
                         next.Letter == pulse.Letter
                             ? SosBlinkPattern.GapMilliseconds
                             : SosBlinkPattern.LetterGapMilliseconds);
@@ -432,27 +419,36 @@ internal sealed partial class MainWindow
         }
     }
 
-    private void WriteSolidLedMap(KeytronLegacyLedColor color)
+    private void ShowSosColor(KeytronLegacyLedColor color, byte brightness)
     {
         if (_legacySession is null)
         {
             throw new InvalidOperationException("The F_K16 session is closed.");
         }
 
-        var map = Enumerable.Repeat(color, 16).ToArray();
-        _legacySession.WriteLedMap(map);
-        var verified = _legacySession.ReadLedMap();
-        if (verified.Any(item => item != color))
-        {
-            throw new InvalidOperationException(
-                $"LED map readback did not match {color}.");
-        }
-
-        _ledColors = verified.ToArray();
+        var lighting = KeytronLegacyLightingSettings.FromRgb(
+            color.Red,
+            color.Green,
+            color.Blue,
+            (byte)KeytronLegacyLedEffectMode.AlwaysOn,
+            brightness,
+            0);
+        _legacySession.WriteLighting(lighting);
+        _legacySession.WriteLedMap(Enumerable.Repeat(color, 16).ToArray());
+        _ledColors = Enumerable.Repeat(color, 16).ToArray();
         RefreshLedButtons();
     }
 
-    private void RestoreLedMap(IReadOnlyList<KeytronLegacyLedColor> colors)
+    private static void SleepRemaining(long startedTick, int milliseconds)
+    {
+        var remaining = milliseconds - (int)(Environment.TickCount64 - startedTick);
+        if (remaining > 0)
+        {
+            Thread.Sleep(remaining);
+        }
+    }
+
+    private void WriteAndVerifyLedMap(IReadOnlyList<KeytronLegacyLedColor> colors)
     {
         if (_legacySession is null)
         {
@@ -460,7 +456,21 @@ internal sealed partial class MainWindow
         }
 
         _legacySession.WriteLedMap(colors);
-        _ledColors = _legacySession.ReadLedMap().ToArray();
+        var verified = _legacySession.ReadLedMap();
+        if (verified.Count != colors.Count
+            || verified.Where((item, index) => item != colors[index]).Any())
+        {
+            throw new InvalidOperationException(
+                "LED map readback did not match the requested colors.");
+        }
+
+        _legacySession.WriteLedMap(verified);
+        _ledColors = verified.ToArray();
+    }
+
+    private void RestoreLedMap(IReadOnlyList<KeytronLegacyLedColor> colors)
+    {
+        WriteAndVerifyLedMap(colors);
         RefreshLedButtons();
         SelectLed(_selectedLed);
     }
