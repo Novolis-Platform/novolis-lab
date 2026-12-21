@@ -140,9 +140,34 @@ internal sealed class CalypsoRenderer
     public void SetInteriorPose(Vector3 eye, Vector3 target)
     {
         _airlockReviewPose = false;
+        _interiorEnsemble = null;
         _interiorEye = eye;
         _interiorTarget = target;
         SanitizeInteriorCamera(_session.SelectedSpace);
+    }
+
+    /// <summary>
+    /// Places a presentation-only inspection camera without clamping it into
+    /// the selected pressure volume.  Dedicated stills use this for a
+    /// controlled cutaway: the live viewer remains a shirtsleeves walkable
+    /// view, while the render can show the complete room from just outside its
+    /// open review side.
+    /// </summary>
+    public void SetInteriorCutawayPose(Vector3 eye, Vector3 target)
+    {
+        _airlockReviewPose = false;
+        _interiorEye = eye;
+        _interiorTarget = target;
+    }
+
+    /// <summary>
+    /// Select a presentation-only review style for a deliberately tight
+    /// interior. This never changes CAD geometry, hierarchy visibility, or
+    /// the walkable volume; it only de-clutters a dedicated still view.
+    /// </summary>
+    public void SetInteriorReviewStyle(string? style)
+    {
+        _interiorEnsemble = string.IsNullOrWhiteSpace(style) ? null : style;
     }
 
     /// <summary>
@@ -617,7 +642,6 @@ internal sealed class CalypsoRenderer
             // wall/furnishing clearance.
             : isCabin ? 0.22f
             : shortSide < 2.8f ? Math.Min(0.95f, shortSide * 0.4f) : 0.55f;
-        var cabinForeEntry = isCabin && _interiorEye.Z > max.Z - 0.25f;
         var floorClear = 0.35f;
         var ceilClear = 0.45f;
         var h = Math.Max(2.2f, space.Height);
@@ -644,8 +668,11 @@ internal sealed class CalypsoRenderer
         else
         {
             eye.X = Math.Clamp(eye.X, min.X + wallClear, max.X - wallClear);
-            eye.Z = Math.Clamp(eye.Z, min.Z + wallClear,
-                cabinForeEntry ? max.Z + 0.75f : max.Z - wallClear);
+            // Cabin review cameras remain inside the pressure volume. The
+            // previous fore-hatch exception placed the eye in the passageway,
+            // where the closed boundary became a giant grey card instead of
+            // showing the cabin fit-out.
+            eye.Z = Math.Clamp(eye.Z, min.Z + wallClear, max.Z - wallClear);
         }
         eye.Y = Math.Clamp(eye.Y, min.Y + floorClear, min.Y + h - ceilClear);
 
@@ -704,7 +731,7 @@ internal sealed class CalypsoRenderer
         // turn a room still into a flat colour card.  Move to the nearest valid
         // face of the offending box, then let the normal bounds clamp keep the
         // eye inside the pressure volume.
-        if (!cabinForeEntry && !airlockReview)
+        if (!airlockReview)
             KeepInteriorCameraOutsideRoomBoxes(space, min, max, wallClear, floorClear, ceilClear, h, ref eye);
 
         _interiorEye = eye;
@@ -928,7 +955,9 @@ internal sealed class CalypsoRenderer
         // when the OML shell is hidden for structure/fitout inspection.
         var pressureHullVisible = _session.Visibility.IsEffectivelyVisible(Model.ShipHierarchyIds.PressureHullShell)
                                    && (_session.VisualLayers & CalypsoVisualLayers.HullShell) != 0;
-        if ((_session.ViewMode == CalypsoViewMode.Orbit || cutaway) && pressureHullVisible)
+        if ((_session.ViewMode == CalypsoViewMode.Orbit || cutaway)
+            && pressureHullVisible
+            && !IsDedicatedInteriorReviewStyle())
         {
             if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
                 DrawExteriorShellWire(cutaway && !solidOrbit, frameCutPt, frameCutN);
@@ -983,6 +1012,14 @@ internal sealed class CalypsoRenderer
                         DrawSpace(entity);
                         break;
                     case "wall":
+                        // Dedicated room stills already draw the selected
+                        // compartment boundary as a thin inspection cue.  A
+                        // second full wall entity would turn that cutaway into
+                        // an opaque slab (especially in ENG and the cabins).
+                        // Keep physical walls in the live viewer, orbit, wire,
+                        // and ordinary interior modes.
+                        if (IsDedicatedInteriorReviewStyle())
+                            break;
                         DrawWall(entity);
                         break;
                     case "opening":
@@ -1055,6 +1092,36 @@ internal sealed class CalypsoRenderer
                             && _interiorEnsemble is "catwalk-clean" or "walk-clean"
                             && IsStructureBox(entity))
                             break;
+                        // Dedicated room stills are inspection cutaways.  The
+                        // live interior viewer keeps these structural members,
+                        // but a full-span BH/deck-seat box has no place in a
+                        // shirtsleeves room image and can cover the actual
+                        // fit-out from a perfectly valid camera pose.
+                        if (IsDedicatedInteriorReviewStyle()
+                            && IsReviewStructuralClutter(entity))
+                            break;
+                        // Dedicated stills are single-compartment reviews.
+                        // Do not let a legacy Deck=0 box, a neighboring
+                        // catwalk, or an unrelated utility record leak into
+                        // the selected room just because its physical deck
+                        // field is broad or stale.
+                        if (IsDedicatedInteriorReviewStyle()
+                            && !IsDedicatedReviewFitoutBox(entity))
+                            break;
+                        // The elevator-car shell is a generated fit-out
+                        // assembly, not a room wall.  The dedicated car still
+                        // keeps its floor and redraws the shell as an outline
+                        // below; drawing the side/rear/ceiling boxes here
+                        // would put the camera inside opaque plates.
+                        if (_interiorEnsemble == "elevator-review"
+                            && IsElevatorReviewBlockingPart(entity))
+                            break;
+                        // Engines are external components.  Their mounting
+                        // blocks belong in orbit/structure inspection, not in
+                        // the shirtsleeves engineering-volume still.
+                        if (_interiorEnsemble == "engineering-review"
+                            && IsEngineeringExternalMount(entity))
+                            break;
                         // Interior corridors: distant frame webs read as floating orange bars — keep local structure only.
                         if (_session.ViewMode == CalypsoViewMode.Interior
                             && IsStructureBox(entity)
@@ -1082,6 +1149,13 @@ internal sealed class CalypsoRenderer
                     case "cylinder":
                     case "cone":
                     case "wedge":
+                        // Dedicated room stills are scoped to the selected
+                        // compartment's named fit-out. Primitive exterior
+                        // records do not carry the same ownership metadata as
+                        // boxes and would otherwise leak a distant dais or
+                        // service component into a cabin/engineering review.
+                        if (IsDedicatedInteriorReviewStyle())
+                            break;
                         if (_session.WireMeshMode == CalypsoWireMeshMode.Wire)
                             CalypsoExterior.DrawWireOne(_world, entity);
                         else if (cutaway)
@@ -1098,6 +1172,9 @@ internal sealed class CalypsoRenderer
                         // camera while the already-validated portal remains readable.
                         if (_interiorEnsemble is "catwalk-clean" or "walk-clean"
                             && StructureInspectionPalette.IsHeavyBulkhead(entity))
+                            break;
+                        if (IsDedicatedInteriorReviewStyle()
+                            && IsReviewStructuralClutter(entity))
                             break;
                         if (IsStructureMesh(entity))
                         {
@@ -1130,6 +1207,9 @@ internal sealed class CalypsoRenderer
                         break;
             }
         }
+
+        if (_interiorEnsemble == "elevator-review")
+            DrawElevatorReviewCar();
 
         // Highlight shirt-sleeves cutouts in frame/BH webs (wire + cutaway structure reads).
         if (_session.Visibility.IsEffectivelyVisible(Model.ShipHierarchyIds.ClearanceVolumes)
@@ -1554,13 +1634,17 @@ internal sealed class CalypsoRenderer
         {
             if (showFinish)
             {
-                if (vaulted)
+                if (IsDedicatedInteriorReviewStyle())
+                    DrawInteriorReviewOverhead(ring, h, cutaway, cutPt, cutN);
+                else if (vaulted)
                     DrawVaultedLoungeCeiling(space, ring, min, max, cutaway, cutPt, cutN);
                 else
                     DrawCeilingAndLightStrip(center, size, encloseH, cutaway, cutPt, cutN);
             }
 
-            if (vaulted)
+            if (IsDedicatedInteriorReviewStyle())
+                DrawInteriorReviewBoundary(ring, encloseH, cutaway, cutPt, cutN);
+            else if (vaulted)
                 DrawVaultedPerimeterBulkheads(space, ring, openings, cutaway, cutPt, cutN);
             else
                 DrawPerimeterBulkheads(ring, encloseH, openings, cutaway, cutPt, cutN);
@@ -1576,6 +1660,74 @@ internal sealed class CalypsoRenderer
             return false;
         BoundsOf(pts.Select(SvgCoords.FromArray).ToArray(), out var min, out var max);
         return Math.Min(max.X - min.X, max.Z - min.Z) < 2.8f;
+    }
+
+    private bool IsDedicatedInteriorReviewStyle() =>
+        _session.ViewMode == CalypsoViewMode.Interior
+        && (_interiorEnsemble is "cabin-review"
+            or "engineering-review"
+            or "elevator-review"
+            or "stairs-review");
+
+    private static bool IsReviewStructuralClutter(CadEntity entity)
+    {
+        // Do not use size heuristics here.  A large real stair landing or
+        // elevator car part is still useful; semantic structure ownership is
+        // the stable boundary for these presentation-only cutaways.
+        return IsStructureBox(entity) || IsStructureMesh(entity);
+    }
+
+    private bool IsDedicatedReviewFitoutBox(CadEntity entity)
+    {
+        var name = entity.Name ?? string.Empty;
+        if (_interiorEnsemble == "cabin-review")
+        {
+            var room = _session.SelectedSpace?.Name;
+            return room is not null
+                   && name.StartsWith($"outfit-{room}-", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (_interiorEnsemble == "engineering-review")
+        {
+            if (name.StartsWith("outfit-ENG-", StringComparison.OrdinalIgnoreCase))
+                return true;
+            return name.StartsWith("sys-", StringComparison.OrdinalIgnoreCase)
+                   && _session.SelectedSpace is { } eng
+                   && BoxOccupiesSpace(entity, eng);
+        }
+
+        if (_interiorEnsemble == "elevator-review")
+            return name.StartsWith("outfit-ELEV_S-", StringComparison.OrdinalIgnoreCase);
+
+        // Stairs are intentionally a structural assembly review, so their
+        // named fit-out gate is not applied here.
+        return _interiorEnsemble == "stairs-review";
+    }
+
+    private static bool IsElevatorReviewCarPart(CadEntity entity)
+    {
+        var name = entity.Name ?? string.Empty;
+        return name.StartsWith("outfit-ELEV_S-car-", StringComparison.OrdinalIgnoreCase)
+               && !string.Equals(name, "outfit-ELEV_S-car-floor", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsElevatorReviewBlockingPart(CadEntity entity)
+    {
+        var name = entity.Name ?? string.Empty;
+        return IsElevatorReviewCarPart(entity)
+               || string.Equals(name, "outfit-ELEV_S-door-leaf-d0", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(name, "outfit-ELEV_S-door-leaf-port-d0", StringComparison.OrdinalIgnoreCase)
+               || string.Equals(name, "outfit-ELEV_S-door-leaf-stbd-d0", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsEngineeringExternalMount(CadEntity entity)
+    {
+        var name = entity.Name ?? string.Empty;
+        return name.StartsWith("sys-engine-mount-", StringComparison.OrdinalIgnoreCase)
+               || name.StartsWith("sys-main-engine-", StringComparison.OrdinalIgnoreCase)
+               || name.StartsWith("sys-ftl-", StringComparison.OrdinalIgnoreCase)
+               || name.StartsWith("ftl-", StringComparison.OrdinalIgnoreCase)
+               || name.Contains("nacelle", StringComparison.OrdinalIgnoreCase);
     }
 
     private bool OpeningOccludesInteriorCamera(CadEntity opening)
@@ -2710,6 +2862,87 @@ internal sealed class CalypsoRenderer
             _world.DrawCube(new Vector3(center.X, coveY, center.Z), size.X * 0.75f, 0.05f, Math.Min(0.28f, size.Z * 0.18f), cove);
     }
 
+    private void DrawInteriorReviewOverhead(
+        Vector3[] ring,
+        float h,
+        bool cutaway,
+        Vector3 cutPt,
+        Vector3 cutN)
+    {
+        // The inspection still is intentionally open at the camera side. A
+        // thin overhead outline communicates the real ceiling datum without
+        // turning a 2.1 m cabin or a tall engineering volume into a blank
+        // near-field slab. The live viewer still receives the full ceiling.
+        var cue = Color.FromArgb(190, 92, 124, 142);
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var a = ring[i] + new Vector3(0f, h * 0.98f, 0f);
+            var b = ring[(i + 1) % ring.Length] + new Vector3(0f, h * 0.98f, 0f);
+            var mid = (a + b) * 0.5f;
+            if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
+                continue;
+            _world.DrawLine(a, b, cue);
+        }
+    }
+
+    private void DrawElevatorReviewCar()
+    {
+        var floor = _session.Document.Entities.FirstOrDefault(e =>
+            e.Kind == "box"
+            && string.Equals(e.Name, "outfit-ELEV_S-car-floor", StringComparison.OrdinalIgnoreCase));
+        if (floor?.Points is not { Count: >= 2 })
+            return;
+
+        var center = SvgCoords.FromArray(floor.Points[0]);
+        var half = SvgCoords.FromArray(floor.Points[1]);
+        var min = center - new Vector3(MathF.Abs(half.X), MathF.Abs(half.Y), MathF.Abs(half.Z));
+        var max = center + new Vector3(MathF.Abs(half.X), MathF.Abs(half.Y), MathF.Abs(half.Z));
+
+        var ceiling = _session.Document.Entities.FirstOrDefault(e =>
+            e.Kind == "box"
+            && string.Equals(e.Name, "outfit-ELEV_S-car-ceiling", StringComparison.OrdinalIgnoreCase));
+        var ceilingY = ceiling?.Points is { Count: >= 2 }
+            ? SvgCoords.FromArray(ceiling.Points[0]).Y - MathF.Abs(SvgCoords.FromArray(ceiling.Points[1]).Y)
+            : min.Y + 2.02f;
+        var floorY = max.Y + 0.015f;
+        var cue = Color.FromArgb(235, 104, 164, 184);
+        var floorA = new Vector3(min.X, floorY, min.Z);
+        var floorB = new Vector3(max.X, floorY, min.Z);
+        var floorC = new Vector3(max.X, floorY, max.Z);
+        var floorD = new Vector3(min.X, floorY, max.Z);
+        _world.DrawLine(floorA, floorB, cue);
+        _world.DrawLine(floorB, floorC, cue);
+        _world.DrawLine(floorC, floorD, cue);
+        _world.DrawLine(floorD, floorA, cue);
+
+        // A light car outline gives the still a physical datum without
+        // recreating the shell as four opaque solids.
+        foreach (var p in new[] { floorA, floorB, floorC, floorD })
+            _world.DrawLine(p, new Vector3(p.X, ceilingY, p.Z), cue);
+        var roofA = new Vector3(min.X, ceilingY, min.Z);
+        var roofB = new Vector3(max.X, ceilingY, min.Z);
+        var roofC = new Vector3(max.X, ceilingY, max.Z);
+        var roofD = new Vector3(min.X, ceilingY, max.Z);
+        _world.DrawLine(roofA, roofB, cue);
+        _world.DrawLine(roofB, roofC, cue);
+        _world.DrawLine(roofC, roofD, cue);
+        _world.DrawLine(roofD, roofA, cue);
+
+        // The review camera faces the bow/fore car door at min.Z.  Show the
+        // split-door clear opening, rather than a solid leaf across it.
+        var doorZ = min.Z + 0.02f;
+        var doorLow = floorY + 0.05f;
+        var doorHigh = MathF.Min(ceilingY - 0.08f, floorY + 1.98f);
+        var doorLeft = min.X + 0.10f;
+        var doorRight = max.X - 0.10f;
+        var doorColor = Color.FromArgb(255, 150, 194, 204);
+        _world.DrawLine(new Vector3(doorLeft, doorLow, doorZ), new Vector3(doorLeft, doorHigh, doorZ), doorColor);
+        _world.DrawLine(new Vector3(doorRight, doorLow, doorZ), new Vector3(doorRight, doorHigh, doorZ), doorColor);
+        _world.DrawLine(new Vector3(doorLeft, doorHigh, doorZ), new Vector3(doorRight, doorHigh, doorZ), doorColor);
+        _world.DrawLine(new Vector3((doorLeft + doorRight) * 0.5f, doorLow, doorZ),
+            new Vector3((doorLeft + doorRight) * 0.5f, doorHigh, doorZ), doorColor);
+    }
+
     private void DrawDeckPanelGrid(Vector3 min, Vector3 max, float h)
     {
         const float step = 1.2f;
@@ -2853,6 +3086,21 @@ internal sealed class CalypsoRenderer
         var airlockReview = _airlockReviewPose
                             && _session.SelectedSpace?.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true;
         var airlockPort = _session.SelectedSpace?.Name?.EndsWith("_port", StringComparison.OrdinalIgnoreCase) == true;
+        var reviewStyle = _interiorEnsemble;
+        var roomReview = reviewStyle is "cabin-review" or "engineering-review" or "elevator-review";
+        BoundsOf(ring, out var reviewMin, out var reviewMax);
+
+        // The physical walls remain authoritative in CAD and in the normal
+        // live interior viewer. These named stills are inspection cutaways:
+        // keep a thin boundary cue, but do not put the near pressure lining
+        // between the camera and the room fit-out. Elevator car views omit
+        // the shaft lining entirely because the car shell is the subject.
+        if (reviewStyle == "elevator-review")
+        {
+            DrawInteriorReviewBoundary(ring, h, cutaway, cutPt, cutN);
+            return;
+        }
+
         for (var i = 0; i < ring.Length; i++)
         {
             var a = ring[i];
@@ -2860,6 +3108,13 @@ internal sealed class CalypsoRenderer
             var mid = (a + b) * 0.5f;
             if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
                 continue;
+
+            if (roomReview
+                && IsReviewSideWall(a, b, reviewMin, reviewMax))
+            {
+                DrawInteriorReviewBoundaryEdge(a, b, h);
+                continue;
+            }
 
             // The dedicated airlock still is a controlled maintenance
             // cutaway.  Remove only the outboard service lining from the
@@ -2876,6 +3131,50 @@ internal sealed class CalypsoRenderer
             foreach (var (sa, sb) in SplitSegmentAroundOpenings(a, b, openings))
                 DrawInteriorWallPanel(sa, sb, h);
         }
+    }
+
+    private bool IsReviewSideWall(Vector3 a, Vector3 b, Vector3 min, Vector3 max)
+    {
+        var longitudinal = MathF.Abs(a.Z - b.Z) > MathF.Abs(a.X - b.X) * 1.5f;
+        if (!longitudinal)
+            return false;
+
+        // For a centred cabin still, open the port side by convention. For
+        // engineering, open whichever side the diagonal service-bay camera
+        // is nearest to.
+        var mid = (a + b) * 0.5f;
+        var nearSide = _interiorEnsemble == "cabin-review"
+            ? min.X
+            : MathF.Abs(_interiorEye.X - min.X) <= MathF.Abs(_interiorEye.X - max.X)
+                ? min.X
+                : max.X;
+        return MathF.Abs(mid.X - nearSide) < 0.22f;
+    }
+
+    private void DrawInteriorReviewBoundary(Vector3[] ring, float h, bool cutaway, Vector3 cutPt, Vector3 cutN)
+    {
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var a = ring[i];
+            var b = ring[(i + 1) % ring.Length];
+            var mid = (a + b) * 0.5f;
+            if (cutaway && CulledByCutPlane(mid, cutPt, cutN))
+                continue;
+            DrawInteriorReviewBoundaryEdge(a, b, h);
+        }
+    }
+
+    private void DrawInteriorReviewBoundaryEdge(Vector3 a, Vector3 b, float h)
+    {
+        var cue = Color.FromArgb(220, 92, 124, 142);
+        var lowA = a + new Vector3(0f, 0.04f, 0f);
+        var lowB = b + new Vector3(0f, 0.04f, 0f);
+        var highA = a + new Vector3(0f, h * 0.98f, 0f);
+        var highB = b + new Vector3(0f, h * 0.98f, 0f);
+        _world.DrawLine(lowA, lowB, cue);
+        _world.DrawLine(highA, highB, cue);
+        _world.DrawLine(lowA, highA, cue);
+        _world.DrawLine(lowB, highB, cue);
     }
 
     private static bool IsAirlockServiceWallEdge(Vector3 a, Vector3 b, bool port)

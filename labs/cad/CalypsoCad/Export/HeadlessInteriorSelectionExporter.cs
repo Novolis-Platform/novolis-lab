@@ -299,6 +299,7 @@ internal static class HeadlessInteriorSelectionExporter
                     renderer.SetInteriorPose(
                         new Vector3(max.X - 0.48f, floorY + 1.48f, center.Z + 0.35f),
                         new Vector3(min.X + 0.62f, floorY + 1.70f, center.Z + 0.35f));
+                    renderer.SetInteriorReviewStyle("stairs-review");
                     session.StatusText = $"interior-selection:{view.FileStem}";
                     return;
                 }
@@ -306,6 +307,7 @@ internal static class HeadlessInteriorSelectionExporter
                 renderer.SetInteriorPose(
                     new Vector3(stairX, floorY + 1.18f, max.Z - 0.78f),
                     new Vector3(stairX, floorY + 2.35f, min.Z + 1.15f));
+                renderer.SetInteriorReviewStyle("stairs-review");
                 session.StatusText = $"interior-selection:{view.FileStem}";
                 return;
             }
@@ -326,13 +328,15 @@ internal static class HeadlessInteriorSelectionExporter
         if (view.Deck == 0
             && string.Equals(view.SpaceName, "ELEV_S", StringComparison.OrdinalIgnoreCase))
         {
-            // D0 is the review position for the actual car shell. Approach
-            // from the fore side so the cab front, split car doors, guides,
-            // ceiling, and aft landing are all legible.
+            // D0 is the review position for the actual car shell. Look through
+            // the fore landing opening from just outside the shaft so the car
+            // floor, outline, split door opening, and landing threshold are
+            // all visible in one controlled cutaway.
             var floorY = min.Y;
-            renderer.SetInteriorPose(
-                new Vector3(center.X, floorY + 1.25f, max.Z - 0.90f),
-                new Vector3(center.X, floorY + 1.25f, min.Z + 0.90f));
+            var carReviewEye = new Vector3(center.X, floorY + 1.35f, min.Z - 2.25f);
+            var carReviewTarget = new Vector3(center.X, floorY + 1.20f, min.Z + 0.95f);
+            renderer.SetInteriorCutawayPose(carReviewEye, carReviewTarget);
+            renderer.SetInteriorReviewStyle("elevator-review");
             session.StatusText = $"interior-selection:{view.FileStem}";
             return;
         }
@@ -386,16 +390,37 @@ internal static class HeadlessInteriorSelectionExporter
         // bulkhead.  Use a human-scale setback for cabins/common rooms so the
         // clear envelope and its fit-out are visible in the same frame.
         var eyeOffset = isCabin
-            // Stand just inside the cabin's fore hatch and look down the
-            // 7.2 m clear length; keep the eye a little deeper in the cell so
-            // the berth, worktop, and locker read together instead of letting the
-            // entry bulkhead dominate the still.
+            // Stand inside the cabin's clear cell and look toward the fore
+            // hatch. The room fit-out, not the closed hatch boundary, should
+            // define the review image.
             ? MathF.Min(0.95f, MathF.Max(0.80f, span * 0.13f))
             : MathF.Min(
                 MathF.Max(0.45f, span * (isBroadCommonRoom ? 0.30f : 0.20f)),
                 MathF.Max(0.45f, span * 0.42f));
         if (MathF.Abs(direction.Y) > 0.5f)
         {
+            if (string.Equals(view.SpaceName, "ENG", StringComparison.OrdinalIgnoreCase))
+            {
+                // ENG is a continuous pressure volume, not a vertical room
+                // stack. A straight-up/down camera only sees the overhead or
+                // floor finish. Use two port-side cutaways instead, keeping
+                // the full-height volume while showing the tank, equipment
+                // banks, and clear aisle without putting a bulkhead in front
+                // of the inspection lens.
+                var foreView = direction.Y > 0f;
+                var engEye = foreView
+                    ? new Vector3(min.X - 2.50f, min.Y + 2.40f, min.Z + 1.45f)
+                    : new Vector3(min.X - 2.50f, min.Y + 2.40f, max.Z + 1.45f);
+                var engTarget = new Vector3(
+                    center.X,
+                    min.Y + 1.65f,
+                    foreView ? min.Z + 2.65f : max.Z - 2.65f);
+                renderer.SetInteriorCutawayPose(engEye, engTarget);
+                renderer.SetInteriorReviewStyle("engineering-review");
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
+            }
+
             // Space.Points is the floor footprint, so max.Y is still the
             // floor elevation.  Use the declared room height for the ceiling
             // side of a full-height volume such as ENG.
@@ -410,19 +435,17 @@ internal static class HeadlessInteriorSelectionExporter
             if (isCabin)
             {
                 // Cabin drawings place the sole access hatch on the fore/bow
-                // boundary. Put the forward review eye in the crossing, on
-                // the hatch centreline, and look through the real opening at
-                // the complete clear cell.  The earlier eye-inside pose made
-                // the 1.92 m athwartship walls dominate the perspective and
-                // made a correctly sized cabin look like a bulkhead.  The
-                // reverse shot remains an in-room aft inspection.
-                eye.Z = direction.Z > 0f
-                    ? max.Z + 0.80f
-                    : min.Z + eyeOffset;
-                // Stay on the hatch/cabin centreline.  The drawing's 1.92 m
-                // clear span is tight enough that a lateral bias makes the
-                // near side bulkhead dominate the perspective.
-                eye.X = center.X;
+                // boundary. Use a controlled side cutaway so the complete
+                // 1.92 x 7.20 m clear cell and its bathroom/utilities/bunks
+                // can be read together without placing the lens inside a
+                // berth or service box.
+                var reviewZ = direction.Z > 0f ? min.Z + 0.95f : max.Z - 0.95f;
+                var cabinReviewEye = new Vector3(max.X + 1.25f, min.Y + 1.10f, reviewZ);
+                var cabinReviewTarget = new Vector3(center.X, min.Y + 1.05f, center.Z);
+                renderer.SetInteriorCutawayPose(cabinReviewEye, cabinReviewTarget);
+                renderer.SetInteriorReviewStyle("cabin-review");
+                session.StatusText = $"interior-selection:{view.FileStem}";
+                return;
             }
             else
             {
@@ -446,6 +469,10 @@ internal static class HeadlessInteriorSelectionExporter
                 : center + direction * lookDistance;
             look.Y = isCabin ? min.Y + 1.35f : eye.Y;
             renderer.SetInteriorPose(eye, look);
+            if (isCabin)
+                renderer.SetInteriorReviewStyle("cabin-review");
+            else if (string.Equals(view.SpaceName, "ENG", StringComparison.OrdinalIgnoreCase))
+                renderer.SetInteriorReviewStyle("engineering-review");
         }
 
         session.StatusText = $"interior-selection:{view.FileStem}";
