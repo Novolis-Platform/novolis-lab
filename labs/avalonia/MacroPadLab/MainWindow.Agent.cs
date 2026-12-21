@@ -366,8 +366,8 @@ internal sealed partial class MainWindow
         try
         {
             SetStatus("Blinking SOS…", Profile.WarningBrush);
-            var brightness = previousLighting.MasterBrightness == 0
-                ? (byte)0x6F
+            var brightness = previousLighting.MasterBrightness is 0 or > KeytronLegacyLedEffect.MaxBrightness
+                ? KeytronLegacyLedEffect.MaxBrightness
                 : previousLighting.MasterBrightness;
             _legacySession.SelectCurrentLedEffect();
 
@@ -380,7 +380,7 @@ internal sealed partial class MainWindow
                     $"{pulse.Letter}:{Convert.ToHexString(pulse.Color.ToByteArray())}");
                 SleepRemaining(started, pulse.OnMilliseconds);
                 started = Environment.TickCount64;
-                ShowSosColor(SosBlinkPattern.Off, brightness: 0);
+                ShowSosOff();
                 if (index < SosBlinkPattern.Pulses.Count - 1)
                 {
                     var next = SosBlinkPattern.Pulses[index + 1];
@@ -390,11 +390,14 @@ internal sealed partial class MainWindow
                             ? SosBlinkPattern.GapMilliseconds
                             : SosBlinkPattern.LetterGapMilliseconds);
                 }
+                else
+                {
+                    SleepRemaining(started, SosBlinkPattern.GapMilliseconds);
+                }
             }
 
-            RestoreLedMap(previousMap);
             ApplyPadColor(previousLighting, paintAllKeys: false);
-            RestoreLedMap(previousMap);
+            RestoreSosLedMap(previousMap);
             var summary = "SOS " + string.Join(" ", verified);
             SetStatus(summary + " restored.", Profile.AccentFillBrush);
             AppendDiagnostic(summary);
@@ -405,9 +408,8 @@ internal sealed partial class MainWindow
         {
             try
             {
-                RestoreLedMap(previousMap);
                 ApplyPadColor(previousLighting, paintAllKeys: false);
-                RestoreLedMap(previousMap);
+                RestoreSosLedMap(previousMap);
             }
             catch (Exception restoreException)
             {
@@ -434,9 +436,26 @@ internal sealed partial class MainWindow
             brightness,
             0);
         _legacySession.WriteLighting(lighting);
-        _legacySession.WriteLedMap(Enumerable.Repeat(color, 16).ToArray());
         _ledColors = Enumerable.Repeat(color, 16).ToArray();
         RefreshLedButtons();
+    }
+
+    private void ShowSosOff()
+    {
+        if (_legacySession is null)
+        {
+            throw new InvalidOperationException("The F_K16 session is closed.");
+        }
+
+        _legacySession.WriteLighting(
+            new KeytronLegacyLightingSettings(
+                (byte)KeytronLegacyLedEffectMode.Off,
+                0,
+                0,
+                true,
+                0,
+                0,
+                0));
     }
 
     private static void SleepRemaining(long startedTick, int milliseconds)
@@ -468,9 +487,15 @@ internal sealed partial class MainWindow
         _ledColors = verified.ToArray();
     }
 
-    private void RestoreLedMap(IReadOnlyList<KeytronLegacyLedColor> colors)
+    private void RestoreSosLedMap(IReadOnlyList<KeytronLegacyLedColor> colors)
     {
-        WriteAndVerifyLedMap(colors);
+        if (_legacySession is null)
+        {
+            throw new InvalidOperationException("The F_K16 session is closed.");
+        }
+
+        _legacySession.WriteLedMap(colors);
+        _ledColors = colors.ToArray();
         RefreshLedButtons();
         SelectLed(_selectedLed);
     }

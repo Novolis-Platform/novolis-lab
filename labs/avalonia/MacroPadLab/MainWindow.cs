@@ -1363,8 +1363,12 @@ internal sealed partial class MainWindow : Window
         _lightingMode.SelectedItem = _lightingMode.Items
             .OfType<LightingModeChoice>()
             .FirstOrDefault(choice => choice.Value == _lightingSettings.EffectMode);
-        _lightingBrightness.Value = _lightingSettings.MasterBrightness;
-        _lightingSpeed.Value = _lightingSettings.AnimationSpeed;
+        _lightingBrightness.Value = Math.Min(
+            _lightingSettings.MasterBrightness,
+            KeytronLegacyLedEffect.MaxBrightness);
+        _lightingSpeed.Value = Math.Min(
+            _lightingSettings.AnimationSpeed,
+            KeytronLegacyLedEffect.MaxSpeed);
         _lightingCustom.IsChecked = _lightingSettings.UseCustomColor;
         var (red, green, blue) = _lightingSettings.ToRgb();
         _lightingColor.Color = Color.FromRgb(red, green, blue);
@@ -2138,9 +2142,9 @@ internal sealed partial class MainWindow : Window
 
         var color = _lightingColor.Color;
         _lightingBrightnessValue.Text =
-            $"{ToLightingByte(_lightingBrightness.Value) / 255d:P0}";
+            $"{ToLightingByte(_lightingBrightness.Value)}/{KeytronLegacyLedEffect.MaxBrightness}";
         _lightingSpeedValue.Text =
-            $"{ToLightingByte(_lightingSpeed.Value) / 255d:P0}";
+            $"{ToLightingByte(_lightingSpeed.Value)}/{KeytronLegacyLedEffect.MaxSpeed}";
         _lightingSummary.Text =
             $"{effect.Label} · " +
             $"brightness {_lightingBrightnessValue.Text} · " +
@@ -2152,9 +2156,9 @@ internal sealed partial class MainWindow : Window
         new()
         {
             Minimum = 0,
-            Maximum = byte.MaxValue,
-            TickFrequency = 16,
-            IsSnapToTickEnabled = false,
+            Maximum = KeytronLegacyLedEffect.MaxBrightness,
+            TickFrequency = 1,
+            IsSnapToTickEnabled = true,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
@@ -2203,15 +2207,15 @@ internal sealed partial class MainWindow : Window
     }
 
     private static byte ToLightingByte(double value) =>
-        (byte)Math.Clamp((int)Math.Round(value), 0, byte.MaxValue);
+        (byte)Math.Clamp((int)Math.Round(value), 0, KeytronLegacyLedEffect.MaxBrightness);
 
     private static string DescribeLightingSettings(
         KeytronLegacyLightingSettings settings)
     {
         var (red, green, blue) = settings.ToRgb();
         return $"{DescribeLightingEffect(settings.EffectMode)}, " +
-            $"brightness {settings.MasterBrightness / 255d:P0}, " +
-            $"speed {settings.AnimationSpeed / 255d:P0}, " +
+            $"brightness {settings.MasterBrightness}/{KeytronLegacyLedEffect.MaxBrightness}, " +
+            $"speed {settings.AnimationSpeed}/{KeytronLegacyLedEffect.MaxSpeed}, " +
             $"{(settings.UseCustomColor ? "selected color" : "effect palette")} " +
             $"{DescribeColor(Color.FromRgb(red, green, blue))}";
     }
@@ -2524,13 +2528,13 @@ internal sealed partial class MainWindow : Window
                         $"0x{lightingSettings.MasterBrightness:X2}");
                     Add(
                         "legacy.lighting.masterBrightnessPercent",
-                        $"{lightingSettings.MasterBrightness / 255d:P0}");
+                        $"{lightingSettings.MasterBrightness}/{KeytronLegacyLedEffect.MaxBrightness}");
                     Add(
                         "legacy.lighting.animationSpeed",
                         $"0x{lightingSettings.AnimationSpeed:X2}");
                     Add(
                         "legacy.lighting.animationSpeedPercent",
-                        $"{lightingSettings.AnimationSpeed / 255d:P0}");
+                        $"{lightingSettings.AnimationSpeed}/{KeytronLegacyLedEffect.MaxSpeed}");
                     Add("legacy.lighting.useCustomColor", lightingSettings.UseCustomColor);
                     Add("legacy.lighting.colorHue", $"0x{lightingSettings.ColorHue:X2}");
                     Add(
