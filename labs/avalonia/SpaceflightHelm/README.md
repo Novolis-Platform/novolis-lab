@@ -22,7 +22,9 @@ SAS ROT damps angular rates on axes with a neutral RHC. SAS TRANS damps residual
 
 A slow frame drops excess catch-up time and keeps the flight loop running. Escape, PAUSE, and focus loss still pause.
 
-Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects PORT CAM. FREE starts at the origin with the station still alongside. FWD / CHASE / PORT CAM only change the view. PORT CAM is the amber housing on top of the Deck 0 port collar and carries the docking HUD. CHASE sits on the port quarter so that housing stays in view. FWD is the bow camera. The matching housing sits on the starboard collar.
+Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects PORT CAM. FREE starts at the origin with the station still alongside. The command bar groups SAS, DRILL, LOAD, PORT COLLAR, and SESSION. LOCK stays available until the collar mates; UNLOCK stays available while it is locked. PAUSE is live while the drill is running; RESUME is live while it is paused.
+
+Camera choice is a top-view Calypso plan. FWD sits on the bow mount, PORT sits on the Deck 0 port collar housing, and CHASE sits off the port quarter. Those buttons only change the view. PORT CAM is the amber housing on top of the Deck 0 port collar and carries the docking HUD. CHASE sits on the port quarter so that housing stays in view. FWD is the bow camera. The matching housing sits on the starboard collar.
 
 RESET restores the current drill: approach or origin, unlocked collars, EMPTY mass, SAS off, gains at 100%, and the scenario camera.
 

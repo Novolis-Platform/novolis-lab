@@ -28,8 +28,10 @@ internal sealed class MainWindow : Window
     private readonly AxisSlider _rhcYaw = new();
     private readonly ThrottleSlider _throttle = new();
     private readonly ToggleButton _zEnable = new() { Content = "Z ENABLE" };
-    private readonly ToggleButton _sasRot = new() { Content = "SAS ROT" };
-    private readonly ToggleButton _sasTrans = new() { Content = "SAS TRANS" };
+    private readonly HelmCommandBar _commands = new();
+    private readonly HelmCameraSelector _cameras = new();
+    private readonly ToggleButton _sasRot;
+    private readonly ToggleButton _sasTrans;
     private bool _syncingSas;
     private readonly TextBlock _header = new();
     private readonly TextBlock _flight = new();
@@ -53,6 +55,8 @@ internal sealed class MainWindow : Window
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _agentAttached = agentAttached;
+        _sasRot = _commands.SasRot;
+        _sasTrans = _commands.SasTrans;
         Title = "Calypso Helm";
         Width = 1440;
         Height = 900;
@@ -112,9 +116,19 @@ internal sealed class MainWindow : Window
         AgentProperties.SetId(_header, "helm.header");
         AgentProperties.SetId(_flight, "helm.flight");
         AgentProperties.SetId(_demand, "helm.demand");
-        AgentProperties.SetId(_sasRot, "helm.sasRot", AgentRoleNames.Toggle);
-        AgentProperties.SetId(_sasTrans, "helm.sasTrans", AgentRoleNames.Toggle);
         AgentProperties.SetId(_zEnable, "helm.zEnable", AgentRoleNames.Toggle);
+        _commands.PauseClicked += () =>
+        {
+            _session.Pause();
+            ResetMomentaryUi();
+        };
+        _commands.ResumeClicked += () => _session.TryResume();
+        _commands.ResetClicked += ResetDrill;
+        _commands.ScenarioClicked += SetScenario;
+        _commands.MassClicked += mass => _session.SetMass(mass);
+        _commands.LockClicked += () => _session.TryEngageClamps();
+        _commands.UnlockClicked += () => _session.ReleaseClamps();
+        _cameras.CameraClicked += SetCamera;
         _throttle.Changed += value =>
         {
             _session.SetEngineThrottle(value);
@@ -164,82 +178,10 @@ internal sealed class MainWindow : Window
 
     private Control BuildLayout()
     {
-        var camFwd = new Button { Content = "FWD" };
-        var camChase = new Button { Content = "CHASE" };
-        var camDock = new Button { Content = "PORT CAM" };
-        var scenarioFree = new Button { Content = "FREE" };
-        var scenarioDock = new Button { Content = "DOCKING" };
-        var massEmpty = new Button { Content = "EMPTY" };
-        var massLoaded = new Button { Content = "LOADED" };
-        var massAsym = new Button { Content = "ASYM" };
-        var pause = new Button { Content = "PAUSE" };
-        var resume = new Button { Content = "RESUME" };
-        var reset = new Button { Content = "RESET" };
-        var collarLock = new Button { Content = "LOCK COLLAR" };
-        var collarUnlock = new Button { Content = "UNLOCK COLLAR" };
-        AgentProperties.SetId(camFwd, "helm.camFwd", AgentRoleNames.Button);
-        AgentProperties.SetId(camChase, "helm.camChase", AgentRoleNames.Button);
-        AgentProperties.SetId(camDock, "helm.camDock", AgentRoleNames.Button);
-        AgentProperties.SetId(scenarioFree, "helm.scenarioFree", AgentRoleNames.Button);
-        AgentProperties.SetId(scenarioDock, "helm.scenarioDock", AgentRoleNames.Button);
-        AgentProperties.SetId(massEmpty, "helm.massEmpty", AgentRoleNames.Button);
-        AgentProperties.SetId(massLoaded, "helm.massLoaded", AgentRoleNames.Button);
-        AgentProperties.SetId(massAsym, "helm.massAsym", AgentRoleNames.Button);
-        AgentProperties.SetId(pause, "helm.pause", AgentRoleNames.Button);
-        AgentProperties.SetId(resume, "helm.resume", AgentRoleNames.Button);
-        AgentProperties.SetId(reset, "helm.reset", AgentRoleNames.Button);
-        AgentProperties.SetId(collarLock, "helm.collarLock", AgentRoleNames.Button);
-        AgentProperties.SetId(collarUnlock, "helm.collarUnlock", AgentRoleNames.Button);
-        camFwd.Click += (_, _) => SetCamera(HelmCameraMode.Forward);
-        camChase.Click += (_, _) => SetCamera(HelmCameraMode.Chase);
-        camDock.Click += (_, _) => SetCamera(HelmCameraMode.Dock);
-        scenarioFree.Click += (_, _) => SetScenario(HelmScenarioKind.Free);
-        scenarioDock.Click += (_, _) => SetScenario(HelmScenarioKind.Dock);
-        massEmpty.Click += (_, _) => _session.SetMass(HelmMassKind.Empty);
-        massLoaded.Click += (_, _) => _session.SetMass(HelmMassKind.Loaded);
-        massAsym.Click += (_, _) => _session.SetMass(HelmMassKind.Asymmetric);
-        pause.Click += (_, _) =>
-        {
-            _session.Pause();
-            ResetMomentaryUi();
-        };
-        resume.Click += (_, _) => _session.TryResume();
-        reset.Click += (_, _) =>
-        {
-            _session.Reset();
-            ResetMomentaryUi();
-            RefreshSasToggles();
-            _throttle.SetValue(0);
-            _viewport.SetCamera(_session.Camera);
-        };
-        collarLock.Click += (_, _) => _session.TryEngageClamps();
-        collarUnlock.Click += (_, _) => _session.ReleaseClamps();
-
         _header.TextWrapping = TextWrapping.Wrap;
         var headerBar = new StackPanel { Margin = new Thickness(16, 8), Spacing = 6 };
-        var buttons = new WrapPanel { Orientation = Orientation.Horizontal };
-        foreach (var child in new Control[]
-                 {
-                     _sasRot, _sasTrans, scenarioFree, scenarioDock, massEmpty, massLoaded, massAsym,
-                     collarLock, collarUnlock, pause, resume, reset,
-                 })
-        {
-            child.Margin = new Thickness(0, 0, 8, 4);
-            buttons.Children.Add(child);
-        }
         headerBar.Children.Add(_header);
-        headerBar.Children.Add(buttons);
-
-        var cameraLabel = labeled("CAMERAS");
-        cameraLabel.VerticalAlignment = VerticalAlignment.Center;
-        cameraLabel.Margin = new Thickness(0, 0, 8, 0);
-        var cameraStrip = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Margin = new Thickness(12, 4),
-            Children = { cameraLabel, camFwd, camChase, camDock },
-        };
+        headerBar.Children.Add(_commands);
 
         _target.IsVisible = false;
         _clamps.IsVisible = false;
@@ -262,8 +204,8 @@ internal sealed class MainWindow : Window
         };
 
         var viewColumn = new DockPanel();
-        DockPanel.SetDock(cameraStrip, Dock.Bottom);
-        viewColumn.Children.Add(cameraStrip);
+        DockPanel.SetDock(_cameras, Dock.Bottom);
+        viewColumn.Children.Add(_cameras);
         viewColumn.Children.Add(_viewport);
 
         var top = new Grid
@@ -349,10 +291,21 @@ internal sealed class MainWindow : Window
         return block;
     }
 
+    private void ResetDrill()
+    {
+        _session.Reset();
+        ResetMomentaryUi();
+        RefreshSasToggles();
+        _throttle.SetValue(0);
+        _viewport.SetCamera(_session.Camera);
+        _cameras.Apply(_session.Camera);
+    }
+
     private void SetCamera(HelmCameraMode camera)
     {
         _session.SetCamera(camera);
         _viewport.SetCamera(camera);
+        _cameras.Apply(camera);
     }
 
     private void SetScenario(HelmScenarioKind scenario)
@@ -419,6 +372,8 @@ internal sealed class MainWindow : Window
         _rotGain.Refresh();
         RefreshSasToggles();
         RefreshReadouts(snap);
+        _commands.Apply(snap, snap.Paused);
+        _cameras.Apply(_session.Camera);
     }
 
     private void RefreshReadouts(HelmSnapshot snap)
