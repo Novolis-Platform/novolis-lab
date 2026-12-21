@@ -5,6 +5,7 @@
 #:property PublishAot=false
 #:include ../Session/CalypsoInputs.cs
 #:include ../Session/AccessInterlock.cs
+#:include SternMotionFigure.cs
 #:include ../Session/BarrierState.cs
 #:include ../Session/PassiveBarrier.cs
 using System.Numerics;
@@ -623,6 +624,8 @@ foreach(var (deck,tag,up) in new[]{(-1,"M1",.5f),(0,"0",4.4f),(1,"P1",8f)})
 // reservations in early concept sketches are not installed equipment.
 if (failures==0)
 {
+    SternMotionFigure.Write(Path.Combine(root,"stern-motion.svg"),loa,aftLeaf,opened,ramp,deployed,
+        coamingHead,top,travel,seat,cargo);
     var exteriorNames=entities.Where(e=>e.TryGetProperty("properties",out var p) && p.TryGetProperty("exterior",out var ex) && ex.ValueKind==JsonValueKind.True).Select(Name).ToHashSet();
     var svg=new System.Text.StringBuilder();
     void Draw(FormattableString s)=>svg.AppendLine(FormattableString.Invariant(s));
