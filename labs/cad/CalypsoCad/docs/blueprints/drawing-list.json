@@ -1,0 +1,871 @@
+{
+  "package": "CAL-DWG-PACKAGE",
+  "rev": "B",
+  "generatedUtc": "2026-12-10T12:33:10.7108743Z",
+  "standards": [
+    "ISO 5457",
+    "ISO 7200",
+    "ISO 128-15"
+  ],
+  "model": "calypso.cadjson",
+  "note": "CLASS-STYLE DESIGN PACKAGE (ISO 5457 / 7200 / 128-15). UNITS: m. STERN LEFT / BOW RIGHT. NOT DNV PLAN APPROVAL OR RULE CALCULATION.",
+  "categories": [
+    {
+      "code": "100",
+      "folder": "100-general",
+      "title": "General arrangement",
+      "discipline": "GA"
+    },
+    {
+      "code": "210",
+      "folder": "200-structure/210-bulkheads",
+      "title": "Bulkheads",
+      "discipline": "Structure"
+    },
+    {
+      "code": "220",
+      "folder": "200-structure/220-frames",
+      "title": "Frames",
+      "discipline": "Structure"
+    },
+    {
+      "code": "230",
+      "folder": "200-structure/230-deck-plates",
+      "title": "Deck plates",
+      "discipline": "Structure"
+    },
+    {
+      "code": "240",
+      "folder": "200-structure/240-structural-members",
+      "title": "Structural members",
+      "discipline": "Structure"
+    },
+    {
+      "code": "250",
+      "folder": "200-structure/250-knuckle-stringers",
+      "title": "Knuckle stringers",
+      "discipline": "Structure"
+    },
+    {
+      "code": "310",
+      "folder": "300-volumes/310-shirt-sleeves",
+      "title": "Shirt-sleeves",
+      "discipline": "Volumes"
+    },
+    {
+      "code": "320",
+      "folder": "300-volumes/320-airlock-anteroom",
+      "title": "Airlock anteroom",
+      "discipline": "Volumes"
+    },
+    {
+      "code": "330",
+      "folder": "300-volumes/330-airlock",
+      "title": "Airlock",
+      "discipline": "Volumes"
+    },
+    {
+      "code": "340",
+      "folder": "300-volumes/340-hybrid",
+      "title": "Hybrid circulation",
+      "discipline": "Volumes"
+    },
+    {
+      "code": "900",
+      "folder": "900-bom",
+      "title": "Bills of materials",
+      "discipline": "BOM"
+    }
+  ],
+  "drawings": [
+    {
+      "DrawingNumber": "CAL-100-001",
+      "Label": "PKG-INDEX",
+      "Title": "Drawing package index",
+      "category": "General",
+      "categoryCode": "100",
+      "RelativePath": "100-general/CAL-100-001-INDEX.html",
+      "SubjectId": "PACKAGE",
+      "volume": "None",
+      "Tags": [
+        "iso-7200",
+        "drawing-list",
+        "cadjson"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-210-001",
+      "Label": "BH-BOW-COLLISION",
+      "Title": "Bulkhead BOW-COLLISION @ z=13 m from stem",
+      "category": "Bulkheads",
+      "categoryCode": "210",
+      "RelativePath": "200-structure/210-bulkheads/CAL-210-001-BH-BOW-COLLISION.html",
+      "SubjectId": "BOW-COLLISION",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "bulkhead",
+        "z=13",
+        "Bow collision / BRIDGE aft \u2014 follows tapered IML at this station"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-210-002",
+      "Label": "BH-CROSS-FORE",
+      "Title": "Bulkhead CROSS-FORE @ z=19 m from stem",
+      "category": "Bulkheads",
+      "categoryCode": "210",
+      "RelativePath": "200-structure/210-bulkheads/CAL-210-002-BH-CROSS-FORE.html",
+      "SubjectId": "CROSS-FORE",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "bulkhead",
+        "z=19",
+        "CROSS fore face \u2014 ACCESS/CROSS passageway openings"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-210-003",
+      "Label": "BH-CROSS-AFT",
+      "Title": "Bulkhead CROSS-AFT @ z=23 m from stem",
+      "category": "Bulkheads",
+      "categoryCode": "210",
+      "RelativePath": "200-structure/210-bulkheads/CAL-210-003-BH-CROSS-AFT.html",
+      "SubjectId": "CROSS-AFT",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "bulkhead",
+        "z=23",
+        "CROSS aft face \u2014 CORR openings"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-210-004",
+      "Label": "BH-CREW-AFT",
+      "Title": "Bulkhead CREW-AFT @ z=30.28 m from stem",
+      "category": "Bulkheads",
+      "categoryCode": "210",
+      "RelativePath": "200-structure/210-bulkheads/CAL-210-004-BH-CREW-AFT.html",
+      "SubjectId": "CREW-AFT",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "bulkhead",
+        "z=30.28",
+        "Crew cabin band aft diaphragm"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-210-005",
+      "Label": "BH-ENG-FORE",
+      "Title": "Bulkhead ENG-FORE @ z=41 m from stem",
+      "category": "Bulkheads",
+      "categoryCode": "210",
+      "RelativePath": "200-structure/210-bulkheads/CAL-210-005-BH-ENG-FORE.html",
+      "SubjectId": "ENG-FORE",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "bulkhead",
+        "z=41",
+        "Engineering atrium fore \u2014 machinery pressure wall"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-210-006",
+      "Label": "BH-ENG-AFT",
+      "Title": "Bulkhead ENG-AFT @ z=49.25 m from stem",
+      "category": "Bulkheads",
+      "categoryCode": "210",
+      "RelativePath": "200-structure/210-bulkheads/CAL-210-006-BH-ENG-AFT.html",
+      "SubjectId": "ENG-AFT",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "bulkhead",
+        "z=49.25",
+        "Engineering / HOLD interface \u2014 machinery pressure wall"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-001",
+      "Label": "FRM-Z0",
+      "Title": "Transverse frame frame-F0 @ z=0.13 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-001-FRAME-z0.html",
+      "SubjectId": "frame-F0",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=0.13",
+        "frame-F0"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-002",
+      "Label": "FRM-Z3.3",
+      "Title": "Transverse frame frame-F3.3 @ z=3.25 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-002-FRAME-z3-3.html",
+      "SubjectId": "frame-F3.3",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=3.25",
+        "frame-F3.3"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-003",
+      "Label": "FRM-Z6.5",
+      "Title": "Transverse frame frame-F6.5 @ z=6.5 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-003-FRAME-z6-5.html",
+      "SubjectId": "frame-F6.5",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=6.5",
+        "frame-F6.5"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-004",
+      "Label": "FRM-Z9.8",
+      "Title": "Transverse frame frame-F9.8 @ z=9.75 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-004-FRAME-z9-8.html",
+      "SubjectId": "frame-F9.8",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=9.75",
+        "frame-F9.8"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-005",
+      "Label": "FRM-Z16",
+      "Title": "Transverse frame frame-F16 @ z=16 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-005-FRAME-z16.html",
+      "SubjectId": "frame-F16",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=16",
+        "frame-F16"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-006",
+      "Label": "FRM-Z26.6",
+      "Title": "Transverse frame frame-F26.6 @ z=26.64 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-006-FRAME-z26-6.html",
+      "SubjectId": "frame-F26.6",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=26.64",
+        "frame-F26.6"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-007",
+      "Label": "FRM-Z33.9",
+      "Title": "Transverse frame frame-F33.9 @ z=33.85 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-007-FRAME-z33-9.html",
+      "SubjectId": "frame-F33.9",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=33.85",
+        "frame-F33.9"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-008",
+      "Label": "FRM-Z37.4",
+      "Title": "Transverse frame frame-F37.4 @ z=37.43 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-008-FRAME-z37-4.html",
+      "SubjectId": "frame-F37.4",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=37.43",
+        "frame-F37.4"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-009",
+      "Label": "FRM-Z43.8",
+      "Title": "Transverse frame frame-F43.8 @ z=43.75 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-009-FRAME-z43-8.html",
+      "SubjectId": "frame-F43.8",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=43.75",
+        "frame-F43.8"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-010",
+      "Label": "FRM-Z46.5",
+      "Title": "Transverse frame frame-F46.5 @ z=46.5 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-010-FRAME-z46-5.html",
+      "SubjectId": "frame-F46.5",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=46.5",
+        "frame-F46.5"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-011",
+      "Label": "FRM-Z53.2",
+      "Title": "Transverse frame frame-F53.2 @ z=53.19 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-011-FRAME-z53-2.html",
+      "SubjectId": "frame-F53.2",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=53.19",
+        "frame-F53.2"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-012",
+      "Label": "FRM-Z57.1",
+      "Title": "Transverse frame frame-F57.1 @ z=57.13 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-012-FRAME-z57-1.html",
+      "SubjectId": "frame-F57.1",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=57.13",
+        "frame-F57.1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-013",
+      "Label": "FRM-Z61.1",
+      "Title": "Transverse frame frame-F61.1 @ z=61.07 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-013-FRAME-z61-1.html",
+      "SubjectId": "frame-F61.1",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=61.07",
+        "frame-F61.1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-014",
+      "Label": "FRM-Z65",
+      "Title": "Transverse frame frame-F65 @ z=65.01 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-014-FRAME-z65.html",
+      "SubjectId": "frame-F65",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=65.01",
+        "frame-F65"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-220-015",
+      "Label": "FRM-Z69",
+      "Title": "Transverse frame frame-F69 @ z=68.87 m (1 perimeter parts)",
+      "category": "Frames",
+      "categoryCode": "220",
+      "RelativePath": "200-structure/220-frames/CAL-220-015-FRAME-z69.html",
+      "SubjectId": "frame-F69",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "frame",
+        "z=68.87",
+        "frame-F69"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-230-001",
+      "Label": "DECK-DK\u22121",
+      "Title": "Deck plates \u2014 DK\u22121 sandwich face schedule (13 panels)",
+      "category": "DeckPlates",
+      "categoryCode": "230",
+      "RelativePath": "200-structure/230-deck-plates/CAL-230-001-DECK-DKM1.html",
+      "SubjectId": "deck:-1:DK\u22121",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "deck-plate",
+        "DK\u22121",
+        "deckNum=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-230-002",
+      "Label": "DECK-DK0",
+      "Title": "Deck plates \u2014 DK0 sandwich face schedule (15 panels)",
+      "category": "DeckPlates",
+      "categoryCode": "230",
+      "RelativePath": "200-structure/230-deck-plates/CAL-230-002-DECK-DK0.html",
+      "SubjectId": "deck:0:DK0",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "deck-plate",
+        "DK0",
+        "deckNum=0"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-230-003",
+      "Label": "DECK-DK\u002B1",
+      "Title": "Deck plates \u2014 DK\u002B1 sandwich face schedule (15 panels)",
+      "category": "DeckPlates",
+      "categoryCode": "230",
+      "RelativePath": "200-structure/230-deck-plates/CAL-230-003-DECK-DKP1.html",
+      "SubjectId": "deck:1:DK\u002B1",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "deck-plate",
+        "DK\u002B1",
+        "deckNum=1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-240-001",
+      "Label": "MEM-REG-01",
+      "Title": "Structural members register \u2014 sheet 1 (40 ids)",
+      "category": "StructuralMembers",
+      "categoryCode": "240",
+      "RelativePath": "200-structure/240-structural-members/CAL-240-001-MEMBERS-01.html",
+      "SubjectId": "members-1",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "member-register"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-240-002",
+      "Label": "MEM-REG-02",
+      "Title": "Structural members register \u2014 sheet 2 (40 ids)",
+      "category": "StructuralMembers",
+      "categoryCode": "240",
+      "RelativePath": "200-structure/240-structural-members/CAL-240-002-MEMBERS-02.html",
+      "SubjectId": "members-2",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "member-register"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-240-003",
+      "Label": "MEM-REG-03",
+      "Title": "Structural members register \u2014 sheet 3 (40 ids)",
+      "category": "StructuralMembers",
+      "categoryCode": "240",
+      "RelativePath": "200-structure/240-structural-members/CAL-240-003-MEMBERS-03.html",
+      "SubjectId": "members-3",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "member-register"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-240-004",
+      "Label": "MEM-REG-04",
+      "Title": "Structural members register \u2014 sheet 4 (40 ids)",
+      "category": "StructuralMembers",
+      "categoryCode": "240",
+      "RelativePath": "200-structure/240-structural-members/CAL-240-004-MEMBERS-04.html",
+      "SubjectId": "members-4",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "member-register"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-240-005",
+      "Label": "MEM-REG-05",
+      "Title": "Structural members register \u2014 sheet 5 (24 ids)",
+      "category": "StructuralMembers",
+      "categoryCode": "240",
+      "RelativePath": "200-structure/240-structural-members/CAL-240-005-MEMBERS-05.html",
+      "SubjectId": "members-5",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "member-register"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-001",
+      "Label": "KNUCKLE-V0",
+      "Title": "Hull knuckle stringer v0 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-001-KNUCKLE-V0.html",
+      "SubjectId": "knuckle-v0",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=0",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-002",
+      "Label": "KNUCKLE-V1",
+      "Title": "Hull knuckle stringer v1 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-002-KNUCKLE-V1.html",
+      "SubjectId": "knuckle-v1",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=1",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-003",
+      "Label": "KNUCKLE-V2",
+      "Title": "Hull knuckle stringer v2 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-003-KNUCKLE-V2.html",
+      "SubjectId": "knuckle-v2",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=2",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-004",
+      "Label": "KNUCKLE-V3",
+      "Title": "Hull knuckle stringer v3 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-004-KNUCKLE-V3.html",
+      "SubjectId": "knuckle-v3",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=3",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-005",
+      "Label": "KNUCKLE-V4",
+      "Title": "Hull knuckle stringer v4 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-005-KNUCKLE-V4.html",
+      "SubjectId": "knuckle-v4",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=4",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-006",
+      "Label": "KNUCKLE-V5",
+      "Title": "Hull knuckle stringer v5 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-006-KNUCKLE-V5.html",
+      "SubjectId": "knuckle-v5",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=5",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-007",
+      "Label": "KNUCKLE-V6",
+      "Title": "Hull knuckle stringer v6 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-007-KNUCKLE-V6.html",
+      "SubjectId": "knuckle-v6",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=6",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-250-008",
+      "Label": "KNUCKLE-V7",
+      "Title": "Hull knuckle stringer v7 \u2014 continuous path (20 segments)",
+      "category": "KnuckleStringers",
+      "categoryCode": "250",
+      "RelativePath": "200-structure/250-knuckle-stringers/CAL-250-008-KNUCKLE-V7.html",
+      "SubjectId": "knuckle-v7",
+      "volume": "None",
+      "Tags": [
+        "structure",
+        "knuckle-stringer",
+        "vertex=7",
+        "segments=20"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-310-001",
+      "Label": "ACCESS",
+      "Title": "Shirt-sleeves \u2014 ACCESS",
+      "category": "ShirtSleeves",
+      "categoryCode": "310",
+      "RelativePath": "300-volumes/310-shirt-sleeves/CAL-310-001-ACCESS.html",
+      "SubjectId": "ACCESS",
+      "volume": "ShirtSleeves",
+      "Tags": [
+        "volume",
+        "ShirtSleeves",
+        "deck=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-320-001",
+      "Label": "AIRLOCK_A_port",
+      "Title": "Airlock anteroom \u2014 AIRLOCK_A_port",
+      "category": "AirlockAnteroom",
+      "categoryCode": "320",
+      "RelativePath": "300-volumes/320-airlock-anteroom/CAL-320-001-AIRLOCK_A_port.html",
+      "SubjectId": "AIRLOCK_A_port",
+      "volume": "AirlockAnteroom",
+      "Tags": [
+        "volume",
+        "AirlockAnteroom",
+        "deck=0"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-320-002",
+      "Label": "AIRLOCK_A_stbd",
+      "Title": "Airlock anteroom \u2014 AIRLOCK_A_stbd",
+      "category": "AirlockAnteroom",
+      "categoryCode": "320",
+      "RelativePath": "300-volumes/320-airlock-anteroom/CAL-320-002-AIRLOCK_A_stbd.html",
+      "SubjectId": "AIRLOCK_A_stbd",
+      "volume": "AirlockAnteroom",
+      "Tags": [
+        "volume",
+        "AirlockAnteroom",
+        "deck=0"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-330-001",
+      "Label": "AIRLOCK_B_port",
+      "Title": "Airlock \u2014 AIRLOCK_B_port",
+      "category": "Airlock",
+      "categoryCode": "330",
+      "RelativePath": "300-volumes/330-airlock/CAL-330-001-AIRLOCK_B_port.html",
+      "SubjectId": "AIRLOCK_B_port",
+      "volume": "Airlock",
+      "Tags": [
+        "volume",
+        "Airlock",
+        "deck=0"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-330-002",
+      "Label": "AIRLOCK_B_stbd",
+      "Title": "Airlock \u2014 AIRLOCK_B_stbd",
+      "category": "Airlock",
+      "categoryCode": "330",
+      "RelativePath": "300-volumes/330-airlock/CAL-330-002-AIRLOCK_B_stbd.html",
+      "SubjectId": "AIRLOCK_B_stbd",
+      "volume": "Airlock",
+      "Tags": [
+        "volume",
+        "Airlock",
+        "deck=0"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-310-002",
+      "Label": "CORR_P",
+      "Title": "Shirt-sleeves \u2014 CORR_P",
+      "category": "ShirtSleeves",
+      "categoryCode": "310",
+      "RelativePath": "300-volumes/310-shirt-sleeves/CAL-310-002-CORR_P.html",
+      "SubjectId": "CORR_P",
+      "volume": "ShirtSleeves",
+      "Tags": [
+        "volume",
+        "ShirtSleeves",
+        "deck=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-310-003",
+      "Label": "CORR_S",
+      "Title": "Shirt-sleeves \u2014 CORR_S",
+      "category": "ShirtSleeves",
+      "categoryCode": "310",
+      "RelativePath": "300-volumes/310-shirt-sleeves/CAL-310-003-CORR_S.html",
+      "SubjectId": "CORR_S",
+      "volume": "ShirtSleeves",
+      "Tags": [
+        "volume",
+        "ShirtSleeves",
+        "deck=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-310-004",
+      "Label": "CROSSING",
+      "Title": "Shirt-sleeves \u2014 CROSSING",
+      "category": "ShirtSleeves",
+      "categoryCode": "310",
+      "RelativePath": "300-volumes/310-shirt-sleeves/CAL-310-004-CROSSING.html",
+      "SubjectId": "CROSSING",
+      "volume": "ShirtSleeves",
+      "Tags": [
+        "volume",
+        "ShirtSleeves",
+        "deck=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-340-001",
+      "Label": "ELEV_S",
+      "Title": "Hybrid circulation \u2014 ELEV_S",
+      "category": "Hybrid",
+      "categoryCode": "340",
+      "RelativePath": "300-volumes/340-hybrid/CAL-340-001-ELEV_S.html",
+      "SubjectId": "ELEV_S",
+      "volume": "Hybrid",
+      "Tags": [
+        "volume",
+        "Hybrid",
+        "deck=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-340-002",
+      "Label": "STAIRS_P",
+      "Title": "Hybrid circulation \u2014 STAIRS_P",
+      "category": "Hybrid",
+      "categoryCode": "340",
+      "RelativePath": "300-volumes/340-hybrid/CAL-340-002-STAIRS_P.html",
+      "SubjectId": "STAIRS_P",
+      "volume": "Hybrid",
+      "Tags": [
+        "volume",
+        "Hybrid",
+        "deck=-1"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-900-001",
+      "Label": "BOM-MASTER",
+      "Title": "Master bill of materials",
+      "category": "Bom",
+      "categoryCode": "900",
+      "RelativePath": "900-bom/CAL-900-001-MASTER.html",
+      "SubjectId": "master",
+      "volume": "None",
+      "Tags": [
+        "bom",
+        "master"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-900-002",
+      "Label": "BOM-STR",
+      "Title": "Structure BOM \u2014 bulkheads / frames / decks / members",
+      "category": "Bom",
+      "categoryCode": "900",
+      "RelativePath": "900-bom/CAL-900-002-STRUCTURE.html",
+      "SubjectId": "structure",
+      "volume": "None",
+      "Tags": [
+        "bom",
+        "structure"
+      ]
+    },
+    {
+      "DrawingNumber": "CAL-900-003",
+      "Label": "BOM-VOL",
+      "Title": "Volume circulation BOM \u2014 shirt-sleeves / airlocks / hybrid",
+      "category": "Bom",
+      "categoryCode": "900",
+      "RelativePath": "900-bom/CAL-900-003-VOLUMES.html",
+      "SubjectId": "volumes",
+      "volume": "None",
+      "Tags": [
+        "bom",
+        "volumes"
+      ]
+    }
+  ]
+}

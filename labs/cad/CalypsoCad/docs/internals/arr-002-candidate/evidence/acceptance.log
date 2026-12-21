@@ -1,0 +1,269 @@
+CalypsoCad acceptance
+  OK  hierarchy adapter metadata
+  z=43,75: ENG atrium - portal jambs only
+  z=46,5: ENG atrium - portal jambs only
+  z=68,87: HOLD clearance - no partition posts
+  OK knuckle-v0: 20 segments z=069
+  OK knuckle-v1: 20 segments z=069
+  OK knuckle-v2: 20 segments z=069
+  OK knuckle-v3: 20 segments z=069
+  OK knuckle-v4: 20 segments z=069
+  OK knuckle-v5: 20 segments z=069
+  OK knuckle-v6: 20 segments z=069
+  OK knuckle-v7: 20 segments z=069
+  OK  generate calypso.cadjson
+  z=43,75: ENG atrium - portal jambs only
+  z=46,5: ENG atrium - portal jambs only
+  z=68,87: HOLD clearance - no partition posts
+  OK knuckle-v0: 20 segments z=069
+  OK knuckle-v1: 20 segments z=069
+  OK knuckle-v2: 20 segments z=069
+  OK knuckle-v3: 20 segments z=069
+  OK knuckle-v4: 20 segments z=069
+  OK knuckle-v5: 20 segments z=069
+  OK knuckle-v6: 20 segments z=069
+  OK knuckle-v7: 20 segments z=069
+  OK  emit CAL-MFG-002
+  OK  functional lock design basis
+  OK  boundary integrity lock records
+  OK  functional pressure/thrust basis
+  OK  functional power/thermal margin
+  OK  main-engine geometry
+  OK  RCS cluster geometry
+  OK  thermal radiator geometry
+  OK  internal equipment installation packages
+  OK  functional system fabrication ids
+  OK  forward docking collar geometry
+  OK  remote propellant service boundary
+  OK  rated boundary geometry traceability
+  OK  boundary integrity metadata attached
+  OK  communications and navigation geometry
+  OK  operational profile attached
+  OK  external propulsion/thermal hardware outside OML
+  OK  external access openings
+  OK  external closure leaves
+  OK  engines remain external components
+  OK  hold mezzanine platforms
+  OK  hold mezzanine levels
+  OK  hold catwalk ladders
+  OK  hold catwalk ladder sides
+  OK  hold catwalk ladder flights
+  OK  lounge bow vault
+  OK  lounge overhead stays under hull crown
+  OK  pressure volumes include habitable/technical/propellant/cargo
+  OK  habitable volume excludes technical and propellant spaces
+  OK  technical volume contains ENG and UTILITY_M1
+  OK  propellant service volume contains FUEL
+  OK  pressure-zone membership is disjoint
+  OK  envelope matches lock Rev I
+  OK  faceted OML mesh (not blob box)
+  OK  IML nest shell present
+  OK  no fake exterior pods
+  OK  fore interiors clipped into hull
+  OK  outerHull property = manufacturer
+  OK  five CREW_1..5 (DK-001 C1-C5)
+  OK  five PAX_1..5 (DK-001 P1-P5)
+  OK  CREW_1 clear W ≈ 1.92
+  OK  CREW_1 clear F-A ≈ 7.2
+  OK  CORR_P clear ≈ 2 m (DK-001)
+  OK  deck drawing property
+  OK  structure mass attached
+  OK  D3 vacuum-assisted
+  OK  D3 closed under vacuum
+  OK  HOLD-P-DKM1 standard open hatch
+  OK  walk tour from HOLD aft
+  OK  walk eyes clamped (no wall pass-through)
+  OK  topology has spaces
+  OK  validator no errors
+  OK  frame rings (octagon + bays)
+  OK  longitudinal girders (was stringer bays)
+  OK  hull knuckle stringers (8 paths)
+  OK  knuckle path deviation ≤ loft tolerance
+  OK  path-swept shell panels (mesh)
+  OK  BH topology justified (vertical pinch only)
+  OK  outfit solids
+  OK  furnished CREW_1
+  OK  furnished CREW_2
+  OK  furnished CREW_3
+  OK  furnished CREW_4
+  OK  furnished CREW_5
+  OK  furnished PAX_1
+  OK  furnished PAX_2
+  OK  furnished PAX_3
+  OK  furnished PAX_4
+  OK  furnished PAX_5
+  OK  aft ramp solid
+  OK  aft door coaming
+  OK  hatches on partition walls
+  OK  passageway hatch frames (room doors)
+  OK  no floating passage-portal bars
+  OK  passageway spaces without partition walls
+  OK  outfit BRIDGE
+  OK  outfit CREW_1
+  OK  outfit GALLEY
+  OK  outfit ENG
+  OK  HOLD cargo access hardware
+  OK  no 0.25 m compartment stubs
+  OK  open hatch coverage
+  OK  multi-deck circulation
+  OK  outfit BRIDGE-console
+  OK  bridge captain chair
+  OK  bridge pilot consoles
+  OK  bridge video wall (10x2)
+  OK  bridge station banks (2x2)
+  OK  bridge station seats (4)
+  OK  bridge jump seats (4)
+  OK  bridge owner lock cover
+  OK  bridge pilot forward of captain
+  OK  frame bay ≤ 4 m (station-driven)
+  OK  no wall-like webs across HOLD cargo void
+  OK  HOLD perimeter frames present
+  OK  outfit LOUNGE-bar
+  OK  no invented fixed HOLD cargo structure
+  OK  HOLD C40 arrangement 1 deep x 5 abreast x 3 high (15)
+  OK  airlock leaves both sides
+  OK  airlock chambers present (A+B x port/stbd)
+  OK  passage interface hatches
+  OK  airlock triple to SPACE (D1/D2/D3 both sides)
+  OK  compartment bulkheads (limited structural BH)
+  OK  transverse open web frames
+  OK  bay frames not wall-like
+  OK  structure/outfit inside IML
+  OK  bow footprints inside IML
+  OK  no floating portal knees
+  OK  primary keel spine
+  OK  thrust spine (ENG)
+  OK  deck edge supports
+  OK  cargo-floor edge supports
+  OK  no legacy per-deck girder grid
+  OK  transverse deck beams at frames
+  OK  deck beams full athwart width
+  OK  primary skeleton before interiors
+  OK  HOLD stem longitudinal girders
+  OK  structural metadata on steel
+  OK  semantic registry classifies primary structure
+  OK  semantic assembly validation (BH plates + graph)
+  OK  semantic hierarchy integrity
+  OK  semantic registry round-trip
+  OK  orange surfaces are BH plates (semantic)
+  OK  knuckle continuity (8 paths)
+  OK  cellular sandwich face+ribs
+  OK  no arbitrary framexgirder join stubs
+  OK  frame interior partition posts
+  OK  frame interior portal jambs
+  OK  frame interior portal headers
+  OK  partition posts clear of passage envelopes
+  OK  interior geometry · hatch sills on finished decks
+  OK  interior geometry · hatch hosts remain live
+  OK  interior geometry · cabin hatch frames stay on cabin openings
+  OK  interior geometry · HOLD access hatches remain open in the full-height boundary
+  OK  interior geometry · structural solids clear hatch openings
+  OK  interior geometry · STAIRS_P is a real open stair assembly
+  OK  interior geometry · ELEV_S is a defined elevator assembly
+  OK  interior geometry · equipment and outfit clear hatch openings
+  OK  interior geometry · aft cargo door clear of structure and walls
+  OK  interior geometry · passage clear volumes are unobstructed
+  OK  interior geometry · passage boundaries are continuous and wide enough
+  OK  interior geometry · canonical deck scope and vertical core
+  OK  interior geometry · airlock pressure-transition fit-out and clear route
+  OK  interior geometry · compartment boundaries sealed except hatch interfaces
+  OK  interior geometry · ENG and HOLD are single deck-independent vertical volumes
+  OK  interior geometry · shirtsleeves networks connect required deck spaces
+  OK  interior geometry · crew and passenger cabins have credible envelopes and doors
+  OK  interior geometry · C0n cabins follow CAL-INT-DK0-001 footprints and fore hatches
+  OK  interior geometry · crew cabin fit-out follows the book SVG detail
+  OK  interior geometry · C0n cabin wall faces preserve 1.92 x 7.20 m clear
+  OK  interior geometry · engineering and lower technical rooms have deck-level service access
+  OK  interior geometry · living spaces have functional fit-out
+  OK  interior geometry · outfit records stay in their named compartments
+  OK  hierarchy visibility · parent Hidden + child Inherit  Hidden
+  OK  hierarchy visibility · parent Hidden + child Visible  Visible
+  OK  hierarchy visibility · parent Inherit + child Hidden  Hidden
+  OK  hierarchy visibility · root Hidden + descendant Visible  Visible
+  OK  hierarchy visibility · parent Visible does not clear child Hidden
+  OK  hierarchy visibility · isolation active
+  OK  hierarchy visibility · isolation shows knuckles
+  OK  hierarchy visibility · isolation ended
+  OK  hierarchy visibility · isolation restores prior DeckStructure Hidden
+  OK  universal drawing · A knuckle-v2 renders
+  OK  universal drawing · A knuckle-v2 true path length
+  OK  universal drawing · A knuckle-v2 uses mesh sources
+  OK  universal drawing · plan U increases bow-ward (stern left)
+  OK  universal drawing · B ring frame renders
+  OK  universal drawing · B ring frame has transverse view
+  OK  universal drawing · B plan/profile location dims
+  OK  universal drawing · C BH-ENG-AFT renders
+  OK  universal drawing · C BH uses actual mesh (openings are voids)
+  OK  universal drawing · D Deck 0 renders
+  OK  universal drawing · E arbitrary section subject resolves
+  OK  universal drawing · E section intersects solids
+  OK  universal drawing · F arbitrary assembly renders
+  OK  universal drawing · F part register present
+  OK  universal drawing · G CadBlueprint export Ok
+  OK  universal drawing · G CadBlueprint JSON written
+  OK  universal drawing · G CadBlueprint validates
+  OK  universal drawing · G CadBlueprint stern-left sheet
+  OK  universal drawing · G CadBlueprint smart HTML
+  OK  universal drawing · G CadBlueprint hull shell lifted
+  OK  universal drawing · G package companion present
+  OK  critical deck seats (BHxdeck + framexdeck)
+  OK  critical structure connected (BHframedeck)
+  OK  DNV review: review package id on document
+  OK  DNV review: units SI (m)
+  OK  DNV review: coordinate frame documented
+  OK  DNV review: lock authority cited
+  OK  DNV review: manufacturer OML cited
+  OK  DNV review: deck drawing cited
+  OK  DNV review: compartments traceable to deck drawing
+  OK  DNV review: S-STRUCT in layer catalog
+  OK  DNV review: primary structure on S-STRUCT
+  OK  DNV review: OML skin mass statement
+  OK  DNV review: exterior vacuum closure (D3) registered
+  OK  DNV review: hold cargo hatch registered
+  OK  DNV review: frame-first ring webs
+  OK  DNV review: no portal knee solids
+  OK  fab release: fab manifest on document
+  OK  fab release: fab package id
+  OK  fab release: fab parts registered
+  OK  fab release: hull OML cut parts
+  OK  fab release: structure cut parts
+  OK  fab release: frame profiles with holes
+  OK  fab release: outfit install parts
+  OK  fab release: no hatch-host fab parts
+  OK  fab release: assembly sequence
+  OK  fab release: nest sheets
+  OK  fab release: hull weld seams
+  OK  fab release: hull developability 100%
+  OK  fab release: cut parts have dxf paths
+  OK  fab release: BOM mass vs manifest ±2%
+  OK  fab release: hull area vs manufacturer rollup
+  OK  fab release: fab output manifest file
+  OK  fab release: fab bom file
+  OK  fab release: fab hull seams file
+  OK  fab release: fab hull weld program
+  OK  fab release: corridor clear width at frames
+  z=43,75: ENG atrium - portal jambs only
+  z=46,5: ENG atrium - portal jambs only
+  z=68,87: HOLD clearance - no partition posts
+  OK knuckle-v0: 20 segments z=069
+  OK knuckle-v1: 20 segments z=069
+  OK knuckle-v2: 20 segments z=069
+  OK knuckle-v3: 20 segments z=069
+  OK knuckle-v4: 20 segments z=069
+  OK knuckle-v5: 20 segments z=069
+  OK knuckle-v6: 20 segments z=069
+  OK knuckle-v7: 20 segments z=069
+  OK  regenerate preserves exterior
+  z=43,75: ENG atrium - portal jambs only
+  z=46,5: ENG atrium - portal jambs only
+  z=68,87: HOLD clearance - no partition posts
+  OK knuckle-v0: 20 segments z=069
+  OK knuckle-v1: 20 segments z=069
+  OK knuckle-v2: 20 segments z=069
+  OK knuckle-v3: 20 segments z=069
+  OK knuckle-v4: 20 segments z=069
+  OK knuckle-v5: 20 segments z=069
+  OK knuckle-v6: 20 segments z=069
+  OK knuckle-v7: 20 segments z=069
+  OK  acceptance probe stripped
+CalypsoCad acceptance OK

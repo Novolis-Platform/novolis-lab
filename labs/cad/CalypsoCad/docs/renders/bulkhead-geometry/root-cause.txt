@@ -1,0 +1,12 @@
+Root cause (bulkhead triangular artifacts) — FIXED:
+1. MESH GENERATION — PolygonWithHolesExtrude.BridgeHoles silently skipped openings when
+   bridging/triangulation failed, and ExtrudeAlongZ fell back to a solid outer-only plate.
+   Fail-closed extrusion now rejects hole skip / solid fallback / incomplete triangulation.
+2. CUTAWAY — DrawStructureMesh now clips triangles against the cut plane with section caps.
+
+Topology justification (remaining vertical non-manifold edges):
+Passage openings that meet the outer perimeter create vertical T-junction edges in the
+extruded solid (plate faces + portal wall faces share the edge). These are NOT open
+boundary leaks. StructureMeshValidation fails any non-vertical non-manifold edge, and
+records TopologyJustification = PassagePinchJustification for accepted vertical pinch
+edges. See bulkhead-geometry-validation.json field topologyJustification.

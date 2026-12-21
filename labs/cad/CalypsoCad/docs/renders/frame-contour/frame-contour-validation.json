@@ -1,0 +1,158 @@
+{
+  "frameAnnulusCount": 15,
+  "failures": 0,
+  "toleranceMm": 25,
+  "note": "Deviation is emit-time MaxRingDeviation vs HullSectionAuthority.InnerRing (geometric inset). Reconstructing from mesh verts is not used.",
+  "frames": [
+    {
+      "partId": "frame-F0",
+      "stationZStem": 0.133,
+      "structuralInsetM": 0.64,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F3.3",
+      "stationZStem": 3.25,
+      "structuralInsetM": 0.64,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F6.5",
+      "stationZStem": 6.5,
+      "structuralInsetM": 0.64,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F9.8",
+      "stationZStem": 9.75,
+      "structuralInsetM": 0.64,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F16",
+      "stationZStem": 16,
+      "structuralInsetM": 0.64,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F26.6",
+      "stationZStem": 26.64,
+      "structuralInsetM": 0.46,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F33.9",
+      "stationZStem": 33.853333,
+      "structuralInsetM": 0.46,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F37.4",
+      "stationZStem": 37.426666,
+      "structuralInsetM": 0.46,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F43.8",
+      "stationZStem": 43.75,
+      "structuralInsetM": 0.46,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F46.5",
+      "stationZStem": 46.5,
+      "structuralInsetM": 0.46,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F53.2-ring",
+      "stationZStem": 53.19,
+      "structuralInsetM": 0.24000001,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F57.1-ring",
+      "stationZStem": 57.129997,
+      "structuralInsetM": 0.24000001,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F61.1-ring",
+      "stationZStem": 61.07,
+      "structuralInsetM": 0.24000001,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F65-ring",
+      "stationZStem": 65.009995,
+      "structuralInsetM": 0.24000001,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    },
+    {
+      "partId": "frame-F69",
+      "stationZStem": 68.867004,
+      "structuralInsetM": 0.46,
+      "maxDeviationMm": 0,
+      "toleranceMm": 25,
+      "passed": true,
+      "triangleCount": 64,
+      "vertexCount": 32
+    }
+  ]
+}

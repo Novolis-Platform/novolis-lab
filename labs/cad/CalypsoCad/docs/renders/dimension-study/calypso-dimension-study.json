@@ -1,0 +1,59 @@
+{
+  "generatedUtc": "2026-12-09T23:04:40.4744624Z",
+  "source": "D:\\novolis\\novolis-lab\\artifacts\\bin\\CalypsoCad\\debug\\lock\\CAL-INT-GA-001.json",
+  "lockRevision": "I",
+  "baseline": {
+    "loaM": 69,
+    "beamM": 20.8,
+    "oahM": 12.4,
+    "holdForeM": 49.25,
+    "holdAftM": 69,
+    "holdClearLengthM": 19.75,
+    "c40Deep": 1,
+    "c40Abreast": 5,
+    "c40High": 3,
+    "c40Count": 15,
+    "currentDeepCapacity": 1
+  },
+  "operatingLayout": {
+    "description": "1 deep \u00D7 5 abreast \u00D7 3 high C40 operating arrangement",
+    "deepCount": 1,
+    "abreastCount": 5,
+    "highCount": 3,
+    "count": 15
+  },
+  "candidate": {
+    "description": "Fixed operating C40 arrangement: 1 deep \u00D7 5 abreast \u00D7 3 high",
+    "deepCount": 1,
+    "athwartCount": 5,
+    "verticalTiers": 3,
+    "lengthM": 12.192,
+    "widthM": 2.438,
+    "heightM": 2.591,
+    "cellM": 0.2,
+    "endMarginM": 1.5,
+    "cargoPackLengthM": 15.192,
+    "cargoBeamFloorM": 13.99,
+    "requiredBeamM": 20.8,
+    "requiredOahM": 12.4
+  },
+  "scenarios": [
+    {
+      "Id": "operating-baseline",
+      "Description": "Retain the lock-defined one-deep, five-abreast, three-high C40 arrangement.",
+      "RequiredLoa": 69,
+      "RequiredBeam": 20.8,
+      "RequiredOah": 12.4,
+      "RequiredCargoLength": 15.192,
+      "RequiresReLayout": false,
+      "Decision": "The 69 m midpoint retains the fixed cargo layout; no growth or re-layout is proposed."
+    }
+  ],
+  "assumptions": [
+    "The operating layout is fixed at 1 deep \u00D7 5 abreast \u00D7 3 high; no 3 \u00D7 5 \u00D7 1 alternative is authorized.",
+    "The study uses the lock-defined C40 L/W/H/cell values and hold stations.",
+    "End margin is 1.5 m at each end of the pack.",
+    "Athwart side clearance is 0.5 m per side for the beam-floor study only.",
+    "Beam and OAH are reported as minimum envelope floors; pressure-hull scantlings, stability, payload mass, and class review remain separate gates."
+  ]
+}
