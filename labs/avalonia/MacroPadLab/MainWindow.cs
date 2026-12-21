@@ -12,7 +12,7 @@ using Profile = Novolis.Avalonia.GraphicalProfile.GraphicalProfile;
 
 namespace MacroPadLab;
 
-internal sealed class MainWindow : Window
+internal sealed partial class MainWindow : Window
 {
     private readonly ConnectedDeviceCatalog _catalog = new();
     private readonly ListBox _deviceList;
@@ -90,7 +90,7 @@ internal sealed class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "Novolis Macro Pad Lab";
+        Title = "Novolis FeiMa F_K16";
         Width = 1440;
         Height = 900;
         MinWidth = 1100;
@@ -110,7 +110,7 @@ internal sealed class MainWindow : Window
             Child = _statusText,
         };
 
-        var refreshButton = CreateButton("Refresh Keytron", (_, _) => RefreshDevices());
+        var refreshButton = CreateButton("Refresh F_K16", (_, _) => RefreshDevices());
         _deviceList = new ListBox
         {
             Background = Profile.BackgroundBrush,
@@ -126,10 +126,10 @@ internal sealed class MainWindow : Window
             Spacing = 8,
             Children =
             {
-                Heading("Keytron target"),
+                Heading("FeiMa F_K16 target"),
                 new TextBlock
                 {
-                    Text = "Only the exact full 4×4 Keytron target (VID:PID 6D7D:DCFC) is considered. " +
+                    Text = "Only the exact full 4×4 FeiMa F_K16 target (VID:PID 6D7D:DCFC) is considered. " +
                         "Other HID devices are intentionally ignored.",
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = Profile.MutedBrush,
@@ -172,7 +172,7 @@ internal sealed class MainWindow : Window
         };
 
         var readInfoButton = CreateButton(
-            "Read Keytron",
+            "Read F_K16",
             (_, _) => ReadConfiguration());
         _readButton = readInfoButton;
 
@@ -184,7 +184,7 @@ internal sealed class MainWindow : Window
                 Heading("Key and knob actions"),
                 new TextBlock
                 {
-                    Text = "This view is the Keytron's 25 action slots: 16 keys plus three controls " +
+                    Text = "This view is the F_K16's 25 action slots: 16 keys plus three controls " +
                         "per knob. Direction is shown as clockwise (CW) and counter-clockwise (CCW).",
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = Profile.MutedBrush,
@@ -299,8 +299,8 @@ internal sealed class MainWindow : Window
         _lightingBrightness.ValueChanged += (_, _) => UpdateLightingEditorSummary();
         _lightingSpeed.ValueChanged += (_, _) => UpdateLightingEditorSummary();
         _lightingColor.ColorChanged += (_, _) => UpdateLightingEditorSummary();
-        _readLightingButton = CreateButton("Read lighting from Keytron", ReadLighting);
-        _writeLightingButton = CreateButton("Apply lighting to Keytron", WriteLighting);
+        _readLightingButton = CreateButton("Read lighting from F_K16", ReadLighting);
+        _writeLightingButton = CreateButton("Apply lighting to F_K16", WriteLighting);
         ApplyLightingSettingsToEditor();
         devicePanel.Children.Add(new Separator { Margin = new Thickness(0, 8) });
         devicePanel.Children.Add(Heading("RGB lighting"));
@@ -308,7 +308,7 @@ internal sealed class MainWindow : Window
             new TextBlock
             {
                 Text =
-                    "Device-wide lighting belongs to the connected Keytron, not to an " +
+                    "Device-wide lighting belongs to the connected F_K16, not to an " +
                     "individual key. Effect selects the pattern, brightness is the master " +
                     "LED level, speed affects animated effects, and custom color selects " +
                     "the selected color. The firmware details stay in Raw KVP.",
@@ -422,7 +422,7 @@ internal sealed class MainWindow : Window
             {
                 new TextBlock
                 {
-                    Text = "Copyable key/value evidence for this exact Keytron interface. " +
+                    Text = "Copyable key/value evidence for this exact F_K16 interface. " +
                         "It includes HID shape, raw descriptor, protocol responses, and every action record.",
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = Profile.MutedBrush,
@@ -456,6 +456,8 @@ internal sealed class MainWindow : Window
             Items =
             {
                 new TabItem { Header = "Action editor", Content = actionEditorPanel },
+                new TabItem { Header = "LED map", Content = BuildLedMapPanel() },
+                new TabItem { Header = "Macros", Content = BuildMacroPanel() },
                 new TabItem { Header = "Raw KVP", Content = rawPanel },
                 new TabItem { Header = "Wire log", Content = wirePanel },
             },
@@ -561,7 +563,7 @@ internal sealed class MainWindow : Window
         try
         {
             // This lab is deliberately not a generic HID browser. It only
-            // considers the known full-size Keytron target.
+            // considers the known full-size FeiMa F_K16 target.
             _target = WebHubMacroPad.Find(_catalog);
             if (_target is not null)
             {
@@ -575,8 +577,8 @@ internal sealed class MainWindow : Window
 
             SetStatus(
                 _target is null
-                    ? "The exact 6D7D:DCFC Keytron is not connected."
-                    : "The exact 6D7D:DCFC Keytron is connected.");
+                    ? "The exact 6D7D:DCFC FeiMa F_K16 is not connected."
+                    : "The exact 6D7D:DCFC FeiMa F_K16 is connected.");
             AppendDiagnostic(
                 $"Target scan: exact VID:PID 6D7D:DCFC only.{Environment.NewLine}" +
                 (_target is null
@@ -618,7 +620,7 @@ internal sealed class MainWindow : Window
                 WebHubMacroPad.ProductId,
                 AppendActivity);
             AppendActivity(
-                "RAWINPUT monitor registered for this exact Keytron " +
+                "RAWINPUT monitor registered for this exact F_K16 " +
                 "(keyboard, mouse, and consumer-control usages).");
         }
         catch (Exception exception)
@@ -695,7 +697,7 @@ internal sealed class MainWindow : Window
         {
             AppendActivity(
                 "INPUT monitor found no readable keyboard, consumer-control, or mouse " +
-                "interface for this exact Keytron.");
+                "interface for this exact F_K16.");
         }
     }
 
@@ -1174,6 +1176,8 @@ internal sealed class MainWindow : Window
             UpdateActionButton(index);
         }
 
+        LoadFactoryLedMapAndMacros();
+
         try
         {
             _legacyLighting = _legacySession.ReadLighting();
@@ -1206,7 +1210,7 @@ internal sealed class MainWindow : Window
         if (_legacySession is null)
         {
             SetStatus(
-                "Read the connected Keytron configuration before reading lighting.",
+                "Read the connected F_K16 configuration before reading lighting.",
                 Profile.WarningBrush);
             AppendActivity("LIGHTING read ignored: no factory configuration session.");
             return;
@@ -1251,7 +1255,7 @@ internal sealed class MainWindow : Window
         if (_legacySession is null)
         {
             SetStatus(
-                "Read the connected Keytron configuration before applying lighting.",
+                "Read the connected F_K16 configuration before applying lighting.",
                 Profile.WarningBrush);
             AppendActivity("LIGHTING write ignored: no factory configuration session.");
             return;
@@ -1264,7 +1268,7 @@ internal sealed class MainWindow : Window
 
         var confirmed = await ConfirmAsync(
             "Write RGB lighting?",
-            $"Apply {DescribeLightingSettings(settings)} to the connected Keytron?");
+            $"Apply {DescribeLightingSettings(settings)} to the connected F_K16?");
         if (!confirmed)
         {
             AppendActivity("LIGHTING write cancelled by user.");
@@ -1273,7 +1277,7 @@ internal sealed class MainWindow : Window
 
         try
         {
-            SetStatus("Applying lighting to the Keytron…", Profile.WarningBrush);
+            SetStatus("Applying lighting to the F_K16…", Profile.WarningBrush);
             AppendActivity($"LIGHTING write requested: {DescribeLightingSettings(settings)}");
             var requested = settings;
             _legacyLighting = _legacySession.WriteLighting(settings);
@@ -1490,7 +1494,7 @@ internal sealed class MainWindow : Window
 
         if (_session is null || _loadedActions.Length != 25)
         {
-            SetStatus("Read the Keytron action table before staging a knob map.", Profile.WarningBrush);
+            SetStatus("Read the F_K16 action table before staging a knob map.", Profile.WarningBrush);
             return;
         }
 
@@ -1528,7 +1532,7 @@ internal sealed class MainWindow : Window
         if (_legacySession is null || _loadedLegacyActions.Length != 25)
         {
             SetStatus(
-                "Read the factory Keytron action table before staging a knob map.",
+                "Read the factory F_K16 action table before staging a knob map.",
                 Profile.WarningBrush);
             return;
         }
@@ -1580,7 +1584,7 @@ internal sealed class MainWindow : Window
 
         var confirmed = await ConfirmAsync(
             "Write staged changes?",
-            $"Write {pending.Length} action(s) to Keytron profile {_profileBox.SelectedIndex}?");
+            $"Write {pending.Length} action(s) to F_K16 profile {_profileBox.SelectedIndex}?");
         if (!confirmed)
         {
             return;
@@ -1641,7 +1645,7 @@ internal sealed class MainWindow : Window
 
         var confirmed = await ConfirmAsync(
             "Write factory-firmware changes?",
-            $"Write {pending.Length} staged action(s) to Keytron flash?");
+            $"Write {pending.Length} staged action(s) to F_K16 flash?");
         if (!confirmed)
         {
             return;
@@ -1999,6 +2003,8 @@ internal sealed class MainWindow : Window
             KeytronLegacyActionType.System =>
                 ("System usage low byte (hex)", "System usage high byte (hex)",
                     "Not stored by factory firmware"),
+            KeytronLegacyActionType.Macro =>
+                ("Macro slot", "Unused byte (hex)", "Not stored by factory firmware"),
             _ =>
                 ("Unknown byte 1 (hex)", "Unknown byte 2 (hex)", "Not stored by factory firmware"),
         };
@@ -2108,12 +2114,17 @@ internal sealed class MainWindow : Window
 
     private static IReadOnlyList<LightingModeChoice> CreateLightingModeChoices()
     {
-        var choices = new List<LightingModeChoice>(byte.MaxValue + 1)
+        var choices = new List<LightingModeChoice>
         {
-            new(0, "Off"),
-            new(1, "Solid / selected color"),
+            new(0, "Always on"),
+            new(1, "Breath"),
+            new(2, "Light on press"),
+            new(3, "Color loop"),
+            new(4, "Custom per-key map"),
+            new(5, "Music"),
+            new(6, "Off"),
         };
-        for (var value = 2; value <= byte.MaxValue; value++)
+        for (var value = 7; value <= 16; value++)
         {
             choices.Add(new((byte)value, $"Pattern {value}"));
         }

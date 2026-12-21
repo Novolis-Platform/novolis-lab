@@ -4,13 +4,14 @@
     <RootNamespace>MacroPadLab</RootNamespace>
     <AssemblyName>Novolis.Lab.MacroPad</AssemblyName>
     <IsPackable>false</IsPackable>
-    <Description>Avalonia lab for discovering and safely configuring the exact 4x4 Keytron.</Description>
+    <Description>Avalonia lab for discovering and safely configuring the exact FeiMa F_K16 macro pad.</Description>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
+    <LibraryReference Include="Novolis.Avalonia.Agent" />
     <LibraryReference Include="Novolis.Avalonia.GraphicalProfile" />
     <LibraryReference Include="Novolis.IO.ConnectedDevices" />
   </ItemGroup>
