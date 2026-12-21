@@ -15,10 +15,10 @@ Classification-style **third-party design review** bundle for the Calypso tramp 
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj -p:NovolisUseProjectReferences=true -- --headless-export
 ```
 
-Outputs under `%LocalAppData%\Novolis\CalypsoCad\generated\`:
+Outputs under `selected output directory (see host README)`:
 
 - `CAL-DNV-REVIEW-001.html` — principal particulars, compartment schedule, opening register, layer discipline, verification tables, visual annex  
 - `calypso-dnv-review.json` — machine-readable manifest for CI  
-- `exports\layer-cutaway-*.png` — structure vs fitout evidence  
+- `docs/renders/layer-cutaway-*.png` — structure vs fitout evidence
 
 Acceptance (`--acceptance`) includes `DNV review: …` gates.

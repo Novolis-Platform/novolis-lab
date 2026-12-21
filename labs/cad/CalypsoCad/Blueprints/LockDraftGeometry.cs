@@ -76,27 +76,8 @@ internal static class LockDraftGeometry
         return Math.Max(0.2, upMax - upMin);
     }
 
-    public static double LoftWaterlineHalfBeam(IReadOnlyList<LoftStation> loft, double z, double up)
-    {
-        if (loft.Count == 0)
-            return 0;
-        if (z <= loft[0].Z)
-            return WaterlineHalfBeamAtStation(loft[0], up);
-        if (z >= loft[^1].Z)
-            return WaterlineHalfBeamAtStation(loft[^1], up);
-        for (var i = 0; i < loft.Count - 1; i++)
-        {
-            var a = loft[i];
-            var b = loft[i + 1];
-            if (z < a.Z || z > b.Z)
-                continue;
-            var t = (z - a.Z) / Math.Max(1e-9, b.Z - a.Z);
-            return WaterlineHalfBeamAtStation(a, up) * (1 - t) + WaterlineHalfBeamAtStation(b, up) * t;
-        }
-
-        return WaterlineHalfBeamAtStation(loft[^1], up);
-    }
-
+    public static double LoftWaterlineHalfBeam(IReadOnlyList<LoftStation> loft, double z, double up) =>
+        WaterlineHalfBeamAtStation(new LoftStation { Verts = StationVertsAt(loft, z) }, up);
     public static void SampleLoftUpRange(
         IReadOnlyList<LoftStation> loft, double z, double fallbackOah,
         out double upMin, out double upMax)

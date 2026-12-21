@@ -268,23 +268,13 @@ internal sealed class HelmScene
 
     private static MeshNode CreateHull(Guid parentId)
     {
-        if (CalypsoHullMesh.TryLoad(out var vertices, out var indices))
-        {
-            return new MeshNode
-            {
-                Name = "Hull",
-                ParentId = parentId,
-                Vertices = vertices,
-                Indices = indices,
-            };
-        }
-
+        CalypsoHullMesh.Load(out var vertices, out var indices);
         return new MeshNode
         {
             Name = "Hull",
             ParentId = parentId,
-            Primitive = MeshPrimitiveKind.Box,
-            Size = [69f, 12f, 20f],
+            Vertices = vertices,
+            Indices = indices,
         };
     }
 

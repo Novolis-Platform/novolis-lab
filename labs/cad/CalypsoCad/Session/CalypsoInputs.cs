@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using System.Security.Cryptography;
+
+namespace CalypsoCad.Session;
+
+/// <summary>One immutable selection per process. Outputs never double as input search paths.</summary>
+internal static class CalypsoInputs
+{
+    private static readonly Lazy<Selection> Current = new(Resolve);
+    private sealed record Selection(string Arrangement, string Hull, bool Candidate, string Output, string Vessel);
+    public static string Arrangement => Current.Value.Arrangement;
+    public static string Hull => Current.Value.Hull;
+    public static bool Candidate => Current.Value.Candidate;
+    public static string Output => Current.Value.Output;
+    public static string Preview => Path.Combine(Current.Value.Vessel, "engineering", "checks",
+        Candidate ? "arr-002" : "accepted");
+    public static string Project => ProjectFromSource();
+    private static string ProjectFromSource([System.Runtime.CompilerServices.CallerFilePath] string path = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, ".."));
+    public static string Documents => Path.Combine(Output, "docs");
+    public static string Internals => Path.Combine(Documents, "internals");
+
+    private static Selection Resolve()
+    {
+        var books = Environment.GetEnvironmentVariable("CALYPSO_BOOKS_ROOT");
+        var bundle = Environment.GetEnvironmentVariable("CALYPSO_BUNDLE");
+        if (string.IsNullOrWhiteSpace(books) == string.IsNullOrWhiteSpace(bundle))
+            throw new InvalidOperationException("Set exactly one of CALYPSO_BOOKS_ROOT (Books checkout) or CALYPSO_BUNDLE (versioned vessel directory).");
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(!string.IsNullOrWhiteSpace(bundle) ? bundle : Path.Combine(books!,
+            "src/Fiction/galactic-confederation/the-calypso-cycle/References/ships/calypso")));
+        var manifest = Path.Combine(root, "vessel.json");
+        if (!File.Exists(manifest))
+            throw new FileNotFoundException($"Check CALYPSO_BOOKS_ROOT or CALYPSO_BUNDLE. Missing {manifest}");
+        using var json = JsonDocument.Parse(File.ReadAllBytes(manifest));
+        var m = json.RootElement;
+        if (m.GetProperty("schema").GetString() != "calypso-vessel-v1")
+            throw new InvalidDataException("Expected calypso-vessel-v1.");
+        var candidate = Environment.GetEnvironmentVariable("CALYPSO_VARIANT") switch
+        {
+            null or "" or "accepted" => false,
+            "arr-002" => true,
+            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted or arr-002.")
+        };
+        var source = Path.Combine(root, m.GetProperty("source").GetString()!);
+        if (candidate)
+            source = Path.Combine(source, m.GetProperty("candidate").GetProperty("directory").GetString()!);
+        string Input(string field, string id)
+        {
+            var path = Path.GetFullPath(Path.Combine(source, m.GetProperty(field).GetString()!));
+            if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Input outside vessel directory.");
+            using var file = JsonDocument.Parse(File.ReadAllBytes(path));
+            if (file.RootElement.GetProperty("drawing").GetString() != id)
+                throw new InvalidDataException($"Expected {id} at {path}");
+            if (field == "arrangement" && file.RootElement.GetProperty("rev").GetString() !=
+                (candidate ? m.GetProperty("candidate").GetProperty("revision") : m.GetProperty("accepted")).GetString())
+                throw new InvalidDataException($"Revision mismatch at {path}");
+            return path;
+        }
+        var ga = Input("arrangement", "CAL-INT-GA-001");
+        var hull = Input("hull", "CAL-HULL-CAD-001");
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(File.ReadAllBytes(ga));
+        hash.AppendData(File.ReadAllBytes(hull));
+        var key = Convert.ToHexString(hash.GetHashAndReset());
+        var output = Environment.GetEnvironmentVariable("CALYPSO_GENERATED_DIRECTORY") ??
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad");
+        return new(ga, hull, candidate, Path.Combine(Path.GetFullPath(output),
+            candidate ? "arr-002-review" : "accepted", key[..16]), root);
+    }
+}

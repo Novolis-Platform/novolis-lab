@@ -9,6 +9,8 @@
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 
+#:include ../Session/CalypsoInputs.cs
+using CalypsoCad.Session;
 using System.Globalization;
 using System.Text.Json;
 using Novolis.Cad.Primitives;
@@ -17,9 +19,7 @@ const float Loa = 69f;
 const float TolX = 0.05f;
 const float TolUp = 0.15f;
 
-var generated = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Novolis", "CalypsoCad", "generated");
+var generated = CalypsoInputs.Output;
 var cadPath = Path.Combine(generated, "calypso.cadjson");
 if (!File.Exists(cadPath))
 {
@@ -28,7 +28,7 @@ if (!File.Exists(cadPath))
 }
 
 // Prefer LLM audit artifact when present (same gates); still recompute from cadjson.
-var auditPath = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\renders\audit\structure-audit.json";
+var auditPath = Path.Combine(CalypsoInputs.Documents, "renders", "audit", "structure-audit.json");
 
 var jsonOpts = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 var doc = JsonSerializer.Deserialize<CadDocument>(File.ReadAllText(cadPath), jsonOpts)!;
@@ -130,7 +130,7 @@ static string? BhGroupKey(string name)
 
 static float LoadOahMid()
 {
-    var lockPath = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json";
+    var lockPath = CalypsoInputs.Arrangement;
     if (!File.Exists(lockPath))
         return 6f;
 

@@ -18,7 +18,22 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        // Two product modes: GUI (default) or --headless-export.
+        try
+        {
+            _ = CalypsoInputs.Arrangement;
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or InvalidDataException
+            or System.Text.Json.JsonException or KeyNotFoundException)
+        {
+            Console.Error.WriteLine($"Cannot load the selected vessel. {error.Message}");
+            Environment.ExitCode = 2;
+            return;
+        }
+        if (HasFlag(args, "--curated-stills"))
+        {
+            Environment.ExitCode = CalypsoAcceptanceGates.CuratedStills();
+            return;
+        }
         if (HasFlag(args, "--mcp") || HasFlag(args, "--stdio"))
         {
             Environment.ExitCode = RunAgent(HasFlag(args, "--mcp")).GetAwaiter().GetResult();

@@ -7,12 +7,12 @@
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 
+#:include ../Session/CalypsoInputs.cs
+using CalypsoCad.Session;
 using System.Text.Json;
 using Novolis.Cad.Primitives;
 
-var generated = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Novolis", "CalypsoCad", "generated");
+var generated = CalypsoInputs.Output;
 var cadPath = Path.Combine(generated, "calypso.cadjson");
 if (!File.Exists(cadPath))
 {

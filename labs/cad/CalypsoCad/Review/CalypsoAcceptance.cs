@@ -664,7 +664,10 @@ internal static class CalypsoAcceptance
             $"c40={c40Count}; longitudinal={c40LongitudinalStations}; abreast={c40AthwartPositions}; high={c40VerticalPositions}");
         Add(
             "airlock leaves both sides",
-            doc.Entities.Any(e => string.Equals(e.Name, "outfit-AIRLOCK_A_port-leaf", StringComparison.OrdinalIgnoreCase))
+            CalypsoCad.Session.CalypsoInputs.Candidate
+                ? new[] { "D1-P", "D2-P", "D3-P", "D1-S", "D2-S", "D3-S" }
+                    .All(id => ShipCad.Openings(doc).Any(o => o.Name == id && ShipCad.GetLeafState(o) == ShipLeafState.Closed))
+                : doc.Entities.Any(e => string.Equals(e.Name, "outfit-AIRLOCK_A_port-leaf", StringComparison.OrdinalIgnoreCase))
             && doc.Entities.Any(e => string.Equals(e.Name, "outfit-AIRLOCK_A_stbd-leaf", StringComparison.OrdinalIgnoreCase)));
         var airlockSpaces = ShipCad.Spaces(doc).Count(s =>
             s.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true);
@@ -916,9 +919,7 @@ internal static class CalypsoAcceptance
         Add("critical structure connected (BH↔frame↔deck)", criticalOk, criticalDetail);
 
         CadLayersDocument? layersDoc = null;
-        var genDir = generatedDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Novolis", "CalypsoCad", "generated");
+        var genDir = generatedDirectory ?? CalypsoCad.Session.CalypsoInputs.Output;
         var layersPath = Path.Combine(genDir, "calypso.cadlayers.json");
         if (File.Exists(layersPath))
         {

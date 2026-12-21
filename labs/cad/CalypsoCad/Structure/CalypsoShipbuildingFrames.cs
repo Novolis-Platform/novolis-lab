@@ -61,7 +61,7 @@ internal static class CalypsoShipbuildingFrames
         // Floor chord only — full athwart span; cargo void above remains clear.
         CalypsoLockGenerator.TryAddStructureBar(
             entities, loa, $"{frameId}-chord-{floorUp:0.#}-holdfloor",
-            0f, floorUp, zStem, halfY, chordHalf, halfDepthZ,
+            0f, Session.CalypsoInputs.Candidate ? floorUp - chordHalf : floorUp, zStem, halfY, chordHalf, halfDepthZ,
             meta: new StructuralSolidMeta(
                 StructuralRoles.TransverseFrame, frameId.Contains('-')
                     ? string.Join('-', frameId.Split('-').Take(2))
@@ -328,6 +328,41 @@ internal static class CalypsoShipbuildingFrames
             if (inward.LengthSquared() < 1e-8f)
                 inward = System.Numerics.Vector3.UnitX;
 
+            if (Session.CalypsoInputs.Candidate && Math.Abs(wa0.X - wb0.X) < .001f &&
+                Math.Abs(wa0.X - wa1.X) < .001f)
+            {
+                var door = CalypsoLockGenerator.SidePortals().FirstOrDefault(p =>
+                    Math.Sign(p.X) == Math.Sign(wa0.X) && p.Z > z0 && p.Z < z1);
+                if (door.Width > 0)
+                {
+                    var fore = door.Z - door.Width / 2;
+                    var aft = door.Z + door.Width / 2;
+                    var low = Math.Min(wa0.Y, wb0.Y);
+                    var high = Math.Max(wa0.Y, wb0.Y);
+                    var bottom = door.Up - door.Height / 2;
+                    var top = door.Up + door.Height / 2;
+                    if (fore <= z0 || aft >= z1 || bottom <= low || top >= high)
+                        throw new InvalidDataException($"Side hatch outside bay {bayTag}");
+                    void Strip(string tag, float start, float end, float lower, float upper)
+                    {
+                        var y0 = wa0.Y < wb0.Y ? lower : upper;
+                        var y1 = wa0.Y < wb0.Y ? upper : lower;
+                        var part = ShellPanelMesh.Build(new(wa0.X,y0,loa/2-start), new(wa0.X,y1,loa/2-start),
+                            new(wa0.X,y0,loa/2-end), new(wa0.X,y1,loa/2-end), inward, t);
+                        var stem = (start + end) / 2;
+                        if (!CalypsoLockGenerator.TryAddStructureMesh(entities, loa, $"shell-panel-{bayTag}-e{i}-{tag}",
+                            stem, part, $"P-SHELL-{bayTag}-E{i}-{tag}", new StructuralSolidMeta(
+                                StructuralRoles.ShellPanel, "bay-shell", StationZ: stem, DeckUp: (lower + upper)/2,
+                                Joins: [foreFrame, aftFrame])))
+                            throw new InvalidDataException($"Invalid liner at {bayTag}/{tag}");
+                    }
+                    Strip("fore",z0,fore,low,high);
+                    Strip("aft",aft,z1,low,high);
+                    Strip("sill",fore,aft,low,bottom);
+                    Strip("head",fore,aft,top,high);
+                    continue;
+                }
+            }
             var mesh = ShellPanelMesh.Build(wa0, wb0, wa1, wb1, inward, t);
             var name = $"shell-panel-{bayTag}-e{i}";
             var meta = new StructuralSolidMeta(
@@ -480,7 +515,8 @@ internal static class CalypsoShipbuildingFrames
         IReadOnlyList<(string Id, float ZStem)>? bulkheadStations = null,
         float corrInner = 5f,
         float corrOuter = 7f,
-        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null)
+        IReadOnlyList<(float Z0, float Z1, float FloorTop)>? fullOpenSpans = null,
+        IReadOnlyList<(float Z0, float Z1, float Left, float Right)>? cores = null)
     {
         if (zEnd <= zStart + 0.5f || decks.Count == 0 || tPlate < 0.02f)
             return;
@@ -537,7 +573,17 @@ internal static class CalypsoShipbuildingFrames
                     if (halfLenZ < 0.15f)
                         continue;
 
-                    if (mode == HullDeckGeometry.DeckSpanMode.CorridorOnly)
+                    var pit = cores?.FirstOrDefault(c => c.Left > 0 && zc >= c.Z0 && zc <= c.Z1);
+                    if (deckNum == -1 && pit is { Left: > 0 } lift)
+                    {
+                        // Keep the stair bearing floor and recess only the lift car.
+                        foreach (var (a, b, side) in new[] { (-halfY, lift.Left, "port"), (lift.Right, halfY, "stbd") })
+                            EmitSandwichPanel(entities, loa,
+                                $"deck-sandwich-dk{tag}-z{za:0.#}-s{segI}-b{panelIndex}-{side}",
+                                (a + b) / 2, plateTop, tPlate, zc, (b - a) / 2, halfLenZ,
+                                deckAsm, foreFrame, aftFrame, bhJoins);
+                    }
+                    else if (mode == HullDeckGeometry.DeckSpanMode.CorridorOnly)
                     {
                         EmitCorridorDeckStrips(
                             entities, loa, tag, panelIndex * 10 + segI, plateTop, tPlate, zc, halfLenZ, halfY,

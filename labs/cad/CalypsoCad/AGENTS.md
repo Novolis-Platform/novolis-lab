@@ -10,8 +10,8 @@ Lab host for the Calypso tramp freighter CAD (lock → one-model CAD). Not the c
 
 ## Authority
 
-- Lock: `docs/internals/CAL-INT-GA-001.json`
-- Outer hull: `docs/manufacturer/CAL-HULL-CAD-001.json` OML; interiors nest in IML
+- Lock: `engineering/source/CAL-INT-GA-001.json`
+- Outer hull: `engineering/source/CAL-HULL-CAD-001.json` OML; interiors nest in IML
 - Envelope: **69 m LOA · 20.8 m beam · 12.4 m OAH** (shell)
 - Decks (plate tops): −1 @ 0.5 · 0 @ 4.4 · +1 @ 8.0; tPlate 0.1 m
 - Frames: station-driven `FrameSchedule` (BH anchors → fill ≤ 4 m); heavy BH @ 13 / 19 / 23 / 30.28 / 41 / 49.25
@@ -21,7 +21,7 @@ Lab host for the Calypso tramp freighter CAD (lock → one-model CAD). Not the c
 
 - C# / PowerShell only — no Node/Python generators
 - Regenerate after structure/CAD changes: `--generate-only` → `--blueprints` → `--acceptance` → `--fab-release` → `--headless-export`
-- Commit regenerated `docs/**` with the code; push `main` (no maintainer PRs)
+- Keep regenerated vessel data in private Books. Push tooling to `main`. See README for input selection.
 - Do not invent a second exterior hull; do not drag Avalonia into Gaming/Simulation libraries
 - Transverse annular rings and longitudinal knuckle paths are first-class — do not resurrect mid-bay axis-aligned knuckle boxes
 

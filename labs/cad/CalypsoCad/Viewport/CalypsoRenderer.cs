@@ -589,8 +589,8 @@ internal sealed class CalypsoRenderer
     {
         var sizeZ = max.Z - min.Z;
         var sizeX = max.X - min.X;
-        // Stand near the aft bulkhead, offset port, above seat height.
-        eye = new Vector3(min.X + Math.Min(1.35f, sizeX * 0.22f), min.Y + 1.72f, min.Z + sizeZ * 0.10f);
+        // Look down the aisle from just forward of the aft lockers.
+        eye = new Vector3(center.X - sizeX * 0.08f, min.Y + 1.82f, min.Z + sizeZ * 0.23f);
         // Aim through captain band toward the pilot consoles (not the forward bulkhead).
         look = new Vector3(center.X + sizeX * 0.08f, min.Y + 1.12f, min.Z + sizeZ * 0.72f);
     }

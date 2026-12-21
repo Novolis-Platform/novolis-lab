@@ -4,10 +4,10 @@ Dogfood app that turns the Calypso **internals drawing pack** into Novolis CAD c
 
 | Input | Role |
 | --- | --- |
-| `CalypsoCad/docs/internals/CAL-INT-GA-001.json` | Lock / fabrication SoT (decks, compartments, hatches, airlocks) |
-| `CalypsoCad/docs/manufacturer/CAL-HULL-CAD-001.json` | Outer hull OML/IML mesh |
+| `engineering/source/CAL-INT-GA-001.json` | Lock / fabrication SoT (decks, compartments, hatches, airlocks) |
+| `engineering/source/CAL-HULL-CAD-001.json` | Outer hull OML/IML mesh |
 
-| Output (`%LocalAppData%\Novolis\CalypsoInternalsCad\generated\`) | Role |
+| Output (`selected output / internals-cad`) | Role |
 | --- | --- |
 | `calypso.cadjson` (+ layers/shapes) | Novolis CAD (ShipDesigner-import compatible names) |
 | `calypso-internals.cadjson` (+ sidecars) | Same document under this app’s stable names |
@@ -15,6 +15,10 @@ Dogfood app that turns the Calypso **internals drawing pack** into Novolis CAD c
 | `manifest.json` | Counts + file list |
 
 The lab calls `CalypsoCad`’s lock generator through a project reference and uses the same lock files. It owns the Wavefront export and orbit viewer for the internals pack.
+
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default is the accepted arrangement (H). Set `CALYPSO_VARIANT=arr-002` for the review candidate. An engineering check never changes the accepted revision.
+
+Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
 
 ## Run
 
@@ -34,4 +38,4 @@ Custom output directory:
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\CalypsoInternalsCad.csproj -p:NovolisUseProjectReferences=true -- --out d:\novolis\artifacts\calypso-internals
 ```
 
-HTML deck sheets stay under CalypsoCad (`--blueprints`). This app is CAD + 3D only.
+HTML deck sheets use the shared output directory (`--blueprints`). This app is CAD + 3D only.

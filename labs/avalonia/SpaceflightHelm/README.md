@@ -1,5 +1,11 @@
 # Calypso Helm
 
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default is the accepted arrangement (H). Set `CALYPSO_VARIANT=arr-002` for the review candidate. An engineering check never changes the accepted revision.
+
+Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
+
+Helm reads the selected outer hull directly. Its station and flight model are simulation adaptations.
+
 Avalonia lab for the Calypso pilot station: panel, keyboard/panel driver, and a simplified 6DOF view. The helm starts on the docking approach, dock camera, alongside a cylinder station with an airlock on a short protrusion. Calypso mates with the Deck 0 port airlock collar; the starboard airlock carries the matching collar. FREE keeps the same station in view.
 
 Books layout used here: Mira flies from the pilot station; the command chair can call docking cameras, relative motion, and clamp status together. Camera choice is presentation only. The control frame stays BODY.

@@ -2,13 +2,13 @@
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 
+#:include ../Session/CalypsoInputs.cs
+using CalypsoCad.Session;
 using System.Text.Json;
 
 var path = args.Length > 0
     ? args[0]
-    : Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Novolis", "CalypsoCad", "generated", "calypso.cadjson");
+    : Path.Combine(CalypsoInputs.Output, "calypso.cadjson");
 
 using var doc = JsonDocument.Parse(File.ReadAllText(path));
 foreach (var e in doc.RootElement.GetProperty("entities").EnumerateArray())

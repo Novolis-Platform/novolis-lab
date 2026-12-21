@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Novolis.Cad.Primitives;
 
 namespace CalypsoCad.Blueprints;
 
@@ -39,8 +40,7 @@ internal static class InternalsBlueprintEmitter
     public static string Emit(string? lockJsonPath = null, string? outputDirectory = null, string? cadJsonPath = null)
     {
         var jsonPath = lockJsonPath ?? ResolveLockPath();
-        var outDir = outputDirectory ?? Path.GetDirectoryName(jsonPath)
-                     ?? throw new InvalidOperationException("No output directory");
+        var outDir = outputDirectory ?? CalypsoCad.Session.CalypsoInputs.Internals;
         Directory.CreateDirectory(outDir);
 
         // Read-only: never mutate CAL-INT-GA-001.json from --blueprints.
@@ -50,6 +50,7 @@ internal static class InternalsBlueprintEmitter
         var root = doc.RootElement;
         var lockDoc = LockSnapshot.From(root);
         var cad = CadJsonStructureQuery.Load(cadJsonPath);
+        lockDoc.Generated = cad;
         var sandwiches = CadJsonStructureQuery.SandwichPanels(cad, (float)lockDoc.Loa);
         if (sandwiches.Count == 0)
             throw new InvalidOperationException(
@@ -86,23 +87,7 @@ internal static class InternalsBlueprintEmitter
         return path;
     }
 
-    private static string ResolveLockPath()
-    {
-        // Prefer the docs package (fabrication SoT), not a copied bin/lock artifact.
-        foreach (var p in new[]
-                 {
-                     @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json",
-                     Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "docs", "internals",
-                         "CAL-INT-GA-001.json")),
-                     Path.Combine(AppContext.BaseDirectory, "lock", "CAL-INT-GA-001.json"),
-                 })
-        {
-            if (File.Exists(p))
-                return p;
-        }
-
-        throw new FileNotFoundException("CAL-INT-GA-001.json not found");
-    }
+    private static string ResolveLockPath() => CalypsoCad.Session.CalypsoInputs.Arrangement;
 
     // ─── Sheets ──────────────────────────────────────────────────────────────
 
@@ -508,12 +493,19 @@ internal static class InternalsBlueprintEmitter
         sb.Append(
             $"<line x1=\"{F(ox)}\" y1=\"{F(oy + L.Beam * 0.5 * scale)}\" x2=\"{F(ox + L.Loa * scale)}\" y2=\"{F(oy + L.Beam * 0.5 * scale)}\" class=\"thin\"/>");
 
-        sb.Append($"<path d=\"{HullPlanPath(L, ox, oy, scale)}\" class=\"ol\" fill=\"none\"/>");
+        var floor = deck switch { -1 => L.DkM1, 0 => L.Dk0, _ => L.Dk1 };
+        sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor)}\" class=\"ol\" fill=\"none\"/>");
+        if (deck == 1)
+        {
+            sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor + 2.1)}\" fill=\"none\" stroke=\"#9a541a\" stroke-width=\"0.6\" stroke-dasharray=\"2 1\"/>");
+            sb.Append($"<path d=\"{HullPlanPathAtHeight(L, ox, oy, scale, floor + 3.2)}\" fill=\"none\" stroke=\"#646d78\" stroke-width=\"0.4\" stroke-dasharray=\"3 2\"/>");
+            sb.Append($"<text x=\"{F(ox + 4)}\" y=\"{F(y + 7)}\" class=\"anno\">Orange dashed: 2.1 m headroom; grey dashed: nominal ceiling</text>");
+        }
 
         foreach (var z in L.BhStations)
         {
             var sx = ShipX(ox, scale, L.Loa, z);
-            var hb = HullHalfBeamAt(L, z) * scale;
+            var hb = LockDraftGeometry.LoftWaterlineHalfBeam(L.Loft, z, floor) * scale;
             sb.Append(
                 $"<line x1=\"{F(sx)}\" y1=\"{F(oy - hb)}\" x2=\"{F(sx)}\" y2=\"{F(oy + hb)}\" class=\"bh\"/>");
         }
@@ -538,10 +530,34 @@ internal static class InternalsBlueprintEmitter
             spaces.AddRange(L.Airlocks);
 
         foreach (var c in spaces)
-            DrawSpaceFootprint(sb, L, c, ox, oy, scale);
+            DrawSpaceFootprint(sb, L, c, deck, ox, oy, scale);
 
-        foreach (var hch in L.Hatches.Where(ht => ht.Deck == deck))
-            DrawHatchOnBulkhead(sb, L, hch, ox, oy, scale);
+        var planScale = scale;
+        foreach (var opening in L.Generated.Entities.Where(e => e.Kind == "opening" && e.Deck == deck && e.Height > 0 && e.Footprint is { Count: >= 3 }))
+        {
+            var path = string.Join(" L ", opening.Footprint!.Select(p => $"{F(ox + (L.Loa * 0.5 + p[2]) * planScale)},{F(oy - p[0] * planScale)}"));
+            sb.Append($"<path d=\"M {path} Z\" class=\"hatch\"/>");
+        }
+        foreach (var part in L.Generated.Entities.Where(e => e.Kind == "box" && e.Deck == deck))
+        {
+            if (part.Points is not { Count: 2 } p || part.Name is not { } name)
+                continue;
+            var color = name switch
+            {
+                _ when name.StartsWith("pallet-") || name.Contains("-lift-gate") => "#168043",
+                _ when name.StartsWith("cargo-catwalk-") && name.Contains("ladder") => "#b93631",
+                _ when name.StartsWith("cargo-catwalk-") => "#426959",
+                _ when name.StartsWith("outfit-STAIRS_P-") && name.Contains("tread") => "#615c47",
+                _ when name.StartsWith("outfit-ELEV_S-") => "#524eaa",
+                _ when part.Properties?.GetValueOrDefault("role").ToString() == "arrangement-fitout" => "#165d89",
+                _ => null,
+            };
+            if (color is null)
+                continue;
+            var left = ox + (L.Loa * 0.5 + p[0][2] - p[1][2]) * scale;
+            var top = oy - (p[0][0] + p[1][0]) * scale;
+            sb.Append($"<rect x=\"{F(left)}\" y=\"{F(top)}\" width=\"{F(2 * p[1][2] * scale)}\" height=\"{F(2 * p[1][0] * scale)}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"0.25\"><title>{System.Net.WebUtility.HtmlEncode(name)}</title></rect>");
+        }
 
         if (mode == DeckAnnotMode.CadDimensions && deck is 0 or 1)
             AnnotateCabinCadDims(sb, L, deck, ox, oy, scale, y, h);
@@ -550,8 +566,8 @@ internal static class InternalsBlueprintEmitter
 
         sb.Append($"<text x=\"{F(ox)}\" y=\"{F(y + h - 2)}\" class=\"anno\">STERN</text>");
         sb.Append($"<text x=\"{F(ox + L.Loa * scale)}\" y=\"{F(y + h - 2)}\" class=\"anno\" text-anchor=\"end\">BOW</text>");
-        sb.Append($"<text x=\"{F(ox + L.Loa * scale + 4)}\" y=\"{F(oy - L.Beam * 0.25 * scale)}\" class=\"anno\">P</text>");
-        sb.Append($"<text x=\"{F(ox + L.Loa * scale + 4)}\" y=\"{F(oy + L.Beam * 0.25 * scale)}\" class=\"anno\">S</text>");
+        sb.Append($"<text x=\"{F(ox + L.Loa * scale + 4)}\" y=\"{F(oy - L.Beam * 0.25 * scale)}\" class=\"anno\">STBD</text>");
+        sb.Append($"<text x=\"{F(ox + L.Loa * scale + 4)}\" y=\"{F(oy + L.Beam * 0.25 * scale)}\" class=\"anno\">PORT</text>");
     }
 
     /// <summary>Figured dims for C0n band + corridors + extended INF/GAL/STORE.</summary>
@@ -690,14 +706,17 @@ internal static class InternalsBlueprintEmitter
             $"<rect x=\"{F(Math.Min(x0, x1))}\" y=\"{F(Math.Min(py0, py1))}\" width=\"{F(Math.Abs(x1 - x0))}\" height=\"{F(Math.Abs(py1 - py0))}\" class=\"{cls}\"/>");
     }
 
-    private static void DrawSpaceFootprint(StringBuilder sb, LockSnapshot L, Comp c, double ox, double oy, double scale)
+    private static void DrawSpaceFootprint(StringBuilder sb, LockSnapshot L, Comp c, int deck, double ox, double oy, double scale)
     {
         var cls = c.Id is not null && c.Id.StartsWith("CORR", StringComparison.Ordinal) ? "corr"
             : c.Id is not null && c.Id.StartsWith("AIRLOCK", StringComparison.Ordinal) ? "air"
             : "space";
 
         // Prefer lock planRing (fore taper); else AABB clipped to hull beam stations.
-        var ring = c.PlanRing is { Count: >= 3 } ? c.PlanRing : BuildHullClippedRing(c, L);
+        var generated = L.Generated.Entities.FirstOrDefault(e => e.Kind == "space" && e.Name == c.Id && (e.Deck == deck || c.DeckTag is "atrium" or "cargo"));
+        var ring = generated?.Points is { Count: >= 3 } points
+            ? points.Select(p => (Y: (double)p[0], Z: L.Loa * 0.5 - p[2])).ToList()
+            : throw new InvalidOperationException($"No generated plan geometry for {c.Id} on deck {deck}.");
         if (ring.Count >= 3)
         {
             var d = new StringBuilder("M");
@@ -917,7 +936,7 @@ internal static class InternalsBlueprintEmitter
                 $"<line x1=\"{F(sx)}\" y1=\"{F(top)}\" x2=\"{F(sx)}\" y2=\"{F(bot)}\" class=\"bh\"/>");
         }
 
-        sb.Append($"<text x=\"{F(ox - hb * scale)}\" y=\"{F(y + 8)}\" class=\"anno\">P</text>");
+        sb.Append($"<text x=\"{F(ox - hb * scale)}\" y=\"{F(y + 8)}\" class=\"anno\">STBD</text>");
         sb.Append($"<text x=\"{F(ox + hb * scale)}\" y=\"{F(y + 8)}\" class=\"anno\" text-anchor=\"end\">S</text>");
     }
 
@@ -1182,6 +1201,15 @@ internal static class InternalsBlueprintEmitter
         return new[] { 0.0, 3.25, 10, 17, L.Loa };
     }
 
+    private static string HullPlanPathAtHeight(LockSnapshot L, double ox, double oy, double scale, double up)
+    {
+        var samples = Enumerable.Range(0, 277).Select(i => L.Loa * i / 276).Concat(HullSampleZs(L)).Distinct().OrderBy(z => z);
+        var sections = samples.Select(z => (Z: z, Half: LockDraftGeometry.LoftWaterlineHalfBeam(L.Loft, z, up))).Where(v => v.Half > 0).ToList();
+        if (sections.Count == 0) return "";
+        var points = sections.Select(s => $"{F(ShipX(ox, scale, L.Loa, s.Z))},{F(oy - s.Half * scale)}")
+            .Concat(sections.AsEnumerable().Reverse().Select(s => $"{F(ShipX(ox, scale, L.Loa, s.Z))},{F(oy + s.Half * scale)}"));
+        return $"M {string.Join(" L ", points)} Z";
+    }
     private static string HullPlanPath(LockSnapshot L, double ox, double oy, double scale)
     {
         var zs = HullSampleZs(L).ToList();
@@ -1295,6 +1323,7 @@ internal static class InternalsBlueprintEmitter
 
     private sealed class LockSnapshot
     {
+        public CadDocument Generated { get; set; } = new();
         public string Revision { get; init; } = "I";
         public double Loa { get; init; }
         public double Beam { get; init; }

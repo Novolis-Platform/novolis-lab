@@ -6,14 +6,14 @@ namespace CalypsoCad.Blueprints;
 
 /// <summary>
 /// Writes the manufacturer HTML sheets from CAL-INT-GA-001.json.
-/// Point clouds stay in CAL-HULL-CAD-001.json and CAL-HULL-CAD-001.obj.
+/// Point clouds stay in CAL-HULL-CAD-001.json.
 /// </summary>
 internal static class ManufacturerSheetEmitter
 {
     public static string Emit(string? lockJsonPath = null, string? outputDirectory = null)
     {
         var jsonPath = lockJsonPath ?? ResolveLockPath();
-        var internDir = Path.GetDirectoryName(jsonPath) ?? throw new InvalidOperationException("No lock directory");
+        var internDir = CalypsoCad.Session.CalypsoInputs.Internals;
         var outDir = outputDirectory ?? Path.GetFullPath(Path.Combine(internDir, "..", "manufacturer"));
         Directory.CreateDirectory(outDir);
 
@@ -52,7 +52,7 @@ internal static class ManufacturerSheetEmitter
         body.Append(Head("CAL-HULL-MESH-001 — mesh"));
         body.Append("<h1>CAL-HULL-MESH-001 — mesh</h1>");
         body.Append(Regen("CAL-HULL-MESH-001"));
-        body.Append("<p>Machine mesh: <code>CAL-HULL-CAD-001.json</code> and <code>CAL-HULL-CAD-001.obj</code>. This sheet does not rewrite those point clouds.</p>");
+        body.Append("<p>Machine mesh: <code>CAL-HULL-CAD-001.json</code>. This sheet does not rewrite those point clouds.</p>");
         body.Append(EnvelopeTable(env));
         body.Append(StationTable(stations));
         body.Append("</body></html>");
@@ -132,20 +132,5 @@ internal static class ManufacturerSheetEmitter
     private static string Head(string title) =>
         $"<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"/><title>{title}</title></head><body>";
 
-    private static string ResolveLockPath()
-    {
-        var candidates = new[]
-        {
-            @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json",
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "docs", "internals", "CAL-INT-GA-001.json")),
-            Path.Combine(AppContext.BaseDirectory, "lock", "CAL-INT-GA-001.json"),
-        };
-        foreach (var path in candidates)
-        {
-            if (File.Exists(path))
-                return path;
-        }
-
-        throw new FileNotFoundException("CAL-INT-GA-001.json was not found.");
-    }
+    private static string ResolveLockPath() => CalypsoCad.Session.CalypsoInputs.Arrangement;
 }

@@ -366,6 +366,7 @@ internal static class CalypsoAcceptanceGates
     public static int Walkthrough() =>
         CalypsoHeadlessHost.WithViewport((session, renderer) =>
         {
+            session.Visibility.ApplySnapshot(Visibility.VisibilityPresets.Complete(), recordUndo: false);
             var wt = HeadlessWalkthroughExporter.Export(session, renderer, session.GeneratedDirectory);
             if (wt.Count == 0)
             {

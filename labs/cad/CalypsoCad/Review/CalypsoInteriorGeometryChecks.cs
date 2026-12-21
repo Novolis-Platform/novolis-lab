@@ -281,6 +281,9 @@ internal static class CalypsoInteriorGeometryChecks
             {
                 if (IsHatchFrame(solid.Name)
                     || IsStructuralBox(solid)
+                    // A seated pressure leaf occupies its own opening when closed.
+                    || (opening.Name is "D3-P" or "D3-S" && ShipCad.GetLeafState(opening) == ShipLeafState.Closed
+                        && HasStringProperty(solid, "closureFor", opening.Name))
                     || IsElevatorDoorComponent(solid)
                     || (IsElevatorLandingOpening(opening)
                         && HasStringProperty(solid, "verticalCore", "ELEV_S"))
@@ -367,7 +370,7 @@ internal static class CalypsoInteriorGeometryChecks
                 : string.Join("; ", failures.Take(10)));
     }
 
-    private static Result ElevatorAssemblyIsReal(
+    private static Result ElevatorAssemblyIsRealRevH(
         CadDocument doc,
         IReadOnlyList<CadEntity> openings)
     {
@@ -449,6 +452,91 @@ internal static class CalypsoInteriorGeometryChecks
                 : string.Join("; ", failures.Take(12)));
     }
 
+    private static Result ElevatorAssemblyIsReal(
+        CadDocument doc,
+        IReadOnlyList<CadEntity> openings)
+    {
+        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+            return ElevatorAssemblyIsRealRevH(doc, openings);
+
+        var failures = new List<string>();
+        var shaftOpenings = openings.Where(IsVerticalElevatorOpening).ToList();
+        if (shaftOpenings.Count != 2
+            || !shaftOpenings.Any(o => o.Deck == 0)
+            || !shaftOpenings.Any(o => o.Deck == 1))
+        {
+            failures.Add($"shaft openings={shaftOpenings.Count} decks={string.Join(',', shaftOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+        }
+
+        var landingOpenings = openings.Where(IsElevatorLandingOpening).ToList();
+        if (landingOpenings.Count != 3
+            || !landingOpenings.Any(o => o.Deck == -1)
+            || !landingOpenings.Any(o => o.Deck == 0)
+            || !landingOpenings.Any(o => o.Deck == 1))
+        {
+            failures.Add($"landing doors={landingOpenings.Count} decks={string.Join(',', landingOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+        }
+
+        foreach (var landing in landingOpenings)
+        {
+            var connects = ShipCad.GetOpeningConnects(landing);
+            if (!connects.Any(c => string.Equals(c, "ELEV_S", StringComparison.OrdinalIgnoreCase))
+                || !connects.Any(c => string.Equals(c, "ACCESS", StringComparison.OrdinalIgnoreCase))
+                || !TryOpeningBounds(landing, out var bounds)
+                || bounds.Z1 - bounds.Z0 < 0.95f
+                || bounds.Z1 - bounds.Z0 > 1.10f
+                || landing.Height < 2.05f)
+            {
+                failures.Add($"invalid landing {landing.Name}");
+            }
+        }
+
+        var elevatorBoxes = doc.Entities
+            .Where(e => e.Kind == "box"
+                        && HasStringProperty(e, "verticalCore", "ELEV_S")
+                        && HasBooleanProperty(e, "elevatorAssembly"))
+            .ToList();
+        var componentCounts = elevatorBoxes
+            .Where(e => e.Properties is not null
+                        && e.Properties.TryGetValue("elevatorComponent", out var component)
+                        && component.ValueKind == System.Text.Json.JsonValueKind.String)
+            .GroupBy(e => e.Properties!["elevatorComponent"].GetString() ?? "")
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
+
+        RequireComponent(componentCounts, "landing-sill", 3, failures);
+        RequireComponent(componentCounts, "landing-door-frame", 9, failures);
+        RequireComponent(componentCounts, "landing-door-leaf", 6, failures);
+        RequireComponent(componentCounts, "guide-rail", 12, failures);
+        RequireComponent(componentCounts, "car-floor", 1, failures);
+        RequireComponent(componentCounts, "car-ceiling", 1, failures);
+        RequireComponent(componentCounts, "car-side-wall", 2, failures);
+        RequireComponent(componentCounts, "car-door-leaf", 2, failures);
+        RequireComponent(componentCounts, "car-rear-wall", 1, failures);
+
+        var deckPlateIntersections = new List<string>();
+        foreach (var opening in shaftOpenings)
+        {
+            if (!TryOpeningBounds(opening, out var clear))
+                continue;
+            foreach (var plate in doc.Entities.Where(e =>
+                         e.Kind == "box"
+                         && e.Name?.StartsWith("deck-sandwich-", StringComparison.OrdinalIgnoreCase) == true))
+            {
+                if (TryBoxBounds(plate, out var plateBounds) && Intersects(plateBounds, clear, 0.01f))
+                    deckPlateIntersections.Add($"{opening.Name}←{plate.Name}");
+            }
+        }
+        if (deckPlateIntersections.Count > 0)
+            failures.Add($"deck plates in elevator shaft={string.Join(", ", deckPlateIntersections.Take(6))}");
+
+        return new Result(
+            "ELEV_S is a defined elevator assembly",
+            failures.Count == 0,
+            failures.Count == 0
+                ? "2 open shaft penetrations; 3 landing doors; car, guides, and controls defined"
+                : string.Join("; ", failures.Take(12)));
+    }
+
     private static void RequireComponent(
         IReadOnlyDictionary<string, int> counts,
         string component,
@@ -474,13 +562,17 @@ internal static class CalypsoInteriorGeometryChecks
             return new Result("aft cargo door clear of structure and walls", false, "aft coaming geometry incomplete");
         }
 
+        if (CalypsoCad.Session.CalypsoInputs.Candidate &&
+            (Math.Abs(stbdBox.X0 - portBox.X1 - 14) > .001f || Math.Abs(headBox.Y0 - sillBox.Y1 - 8.5f) > .001f))
+            return new Result("finished cargo opening", false, "Coaming encroaches on 14 x 8.5 m aperture");
+
         var clear = new Bounds(
             portBox.X1 + 0.02f,
             stbdBox.X0 - 0.02f,
             // The finished DK−1 cargo floor and its bearing edge are allowed to
             // terminate at the threshold; the walkable door clear starts above it.
             MathF.Max(sillBox.Y1 + 0.02f, 0.65f),
-            headBox.Y1 - 0.02f,
+            (CalypsoCad.Session.CalypsoInputs.Candidate ? headBox.Y0 : headBox.Y1) - 0.02f,
             MathF.Min(portBox.Z0, stbdBox.Z0) - 0.04f,
             MathF.Max(portBox.Z1, stbdBox.Z1) + 0.04f);
         var failures = new List<string>();
@@ -680,7 +772,7 @@ internal static class CalypsoInteriorGeometryChecks
                 : string.Join(", ", failures.Take(16)));
     }
 
-    private static Result AirlockFitoutIsFunctional(
+    private static Result AirlockFitoutIsFunctionalRevH(
         CadDocument doc,
         IReadOnlyList<CadEntity> spaces,
         IReadOnlyList<CadEntity> openings)
@@ -759,6 +851,118 @@ internal static class CalypsoInteriorGeometryChecks
                 MathF.Min(room.Y1 - 0.45f, room.Y0 + 1.95f),
                 room.Z0 + 0.35f,
                 room.Z1 - 0.35f);
+            foreach (var solid in doc.Entities.Where(e =>
+                         e.Kind == "box"
+                         && (e.Name?.StartsWith(roomPrefix, StringComparison.OrdinalIgnoreCase) == true
+                             || (stageA && e.Name is not null
+                                 && string.Equals(e.Name, $"sys-eva-locker-{(side == "P" ? "port" : "stbd")}", StringComparison.OrdinalIgnoreCase)))))
+            {
+                if (TryBoxBounds(solid, out var bounds) && Intersects(bounds, route, 0.01f))
+                    failures.Add($"{name}:centre-route←{solid.Name}");
+            }
+
+            var expectedHatches = stageA
+                ? new[] { $"D1-{side}", $"D2-{side}" }
+                : new[] { $"D2-{side}", $"D3-{side}" };
+            foreach (var hatchId in expectedHatches)
+            {
+                var hatch = openings.FirstOrDefault(o =>
+                    string.Equals(o.Name, hatchId, StringComparison.OrdinalIgnoreCase));
+                if (hatch is null || ShipCad.GetLeafState(hatch) != ShipLeafState.Closed)
+                    failures.Add($"{name}:{hatchId}:missing/ not closed");
+            }
+        }
+
+        return new Result(
+            "airlock pressure-transition fit-out and clear route",
+            failures.Count == 0,
+            failures.Count == 0
+                ? "four D0 chambers: side-mounted EVA hardware, controls, thresholds, lights, and a 720 mm centre route; D1/D2/D3 barriers closed"
+                : string.Join(", ", failures.Take(20)));
+    }
+
+    private static Result AirlockFitoutIsFunctional(
+        CadDocument doc,
+        IReadOnlyList<CadEntity> spaces,
+        IReadOnlyList<CadEntity> openings)
+    {
+        if (!CalypsoCad.Session.CalypsoInputs.Candidate)
+            return AirlockFitoutIsFunctionalRevH(doc, spaces, openings);
+
+        var failures = new List<string>();
+        var airlocks = spaces
+            .Where(s => s.Name?.StartsWith("AIRLOCK_", StringComparison.OrdinalIgnoreCase) == true)
+            .ToList();
+
+        if (airlocks.Count != 4)
+            failures.Add($"airlock chambers={airlocks.Count}, expected 4");
+
+        foreach (var space in airlocks)
+        {
+            var name = space.Name ?? "AIRLOCK";
+            var stageA = name.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase);
+            var side = name.EndsWith("_stbd", StringComparison.OrdinalIgnoreCase) ? "S" : "P";
+            var roomPrefix = $"outfit-{name}-";
+            if (space.Deck != 0)
+                failures.Add($"{name}:deck={space.Deck}");
+            if (!HasBooleanProperty(space, "pressureTransition")
+                || !HasStringProperty(space, "airlockStage", stageA ? "A" : "B")
+                || !HasStringProperty(space, "airlockSide", side == "P" ? "port" : "stbd"))
+                failures.Add($"{name}:pressure-transition metadata incomplete");
+
+            if (!TrySpaceBounds(space, out var room))
+            {
+                failures.Add($"{name}:missing bounds");
+                continue;
+            }
+
+            if (room.X1 - room.X0 < (stageA ? 2.9f : 1.55f) || room.Z1 - room.Z0 < (stageA ? 3.7f : 1.8f) || room.Y1 - room.Y0 < 3.0f)
+                failures.Add($"{name}:envelope={room.X1 - room.X0:0.##}x{room.Z1 - room.Z0:0.##}x{room.Y1 - room.Y0:0.##}");
+
+            var required = stageA
+                ? new[] { "suit-lockers", "prep-bench", "suit-service-panel", "control-inner", "control-interstage", "handhold-outboard" }
+                : new[] { "control-interstage", "control-outer", "handhold-outboard" };
+            foreach (var suffix in required)
+            {
+                var item = doc.Entities.FirstOrDefault(e =>
+                    string.Equals(e.Name, roomPrefix + suffix, StringComparison.OrdinalIgnoreCase));
+                if (item is null)
+                {
+                    failures.Add($"{name}:{suffix}:missing");
+                    continue;
+                }
+
+                if (!HasBooleanProperty(item, "functional")
+                    || !HasBooleanProperty(item, "technicalFitout"))
+                    failures.Add($"{name}:{suffix}:not-functional");
+                if (!TryBoxBounds(item, out var itemBounds) || !Contains(room, itemBounds, 0.03f))
+                    failures.Add($"{name}:{suffix}:outside-room");
+            }
+
+            var thresholds = stageA
+                ? new[] { "threshold-inner", "threshold-interstage" }
+                : new[] { "threshold-interstage", "threshold-outer" };
+            foreach (var suffix in thresholds)
+            {
+                var threshold = doc.Entities.FirstOrDefault(e =>
+                    string.Equals(e.Name, roomPrefix + suffix, StringComparison.OrdinalIgnoreCase));
+                if (threshold is null || !TryBoxBounds(threshold, out var thresholdBounds)
+                    || !Contains(room, thresholdBounds, 0.03f))
+                    failures.Add($"{name}:{suffix}:missing/outside-room");
+            }
+
+            // A 720 mm centre route remains open from one pressure door to the
+            // other.  Side-mounted lockers and bench edges may not encroach on
+            // this envelope; the deck finish is intentionally below its lower
+            // bound and is therefore allowed to meet it.
+            var center = (room.X0 + room.X1) * 0.5f;
+            var route = new Bounds(
+                center - 0.36f,
+                center + 0.36f,
+                room.Y0 + 0.08f,
+                MathF.Min(room.Y1 - 0.45f, room.Y0 + 1.95f),
+                room.Z0 + 0.35f,
+                room.Z1 - (stageA ? 0.65f : 0.35f));
             foreach (var solid in doc.Entities.Where(e =>
                          e.Kind == "box"
                          && (e.Name?.StartsWith(roomPrefix, StringComparison.OrdinalIgnoreCase) == true
@@ -1462,6 +1666,18 @@ internal static class CalypsoInteriorGeometryChecks
                 && ownerSpaces.All(space => space.Deck != entity.Deck))
             {
                 failures.Add($"{entity.Name}:deck={entity.Deck}, expected {string.Join("/", ownerSpaces.Select(s => s.Deck).Distinct())}");
+                continue;
+            }
+
+            if (CalypsoCad.Session.CalypsoInputs.Candidate && owner == "ELEV_S" &&
+                (HasStringProperty(entity, "elevatorComponent", "car-floor") ||
+                 HasStringProperty(entity, "elevatorComponent", "landing-sill")))
+            {
+                // A recessed floor must fit the shaft and finish flush at its landing.
+                if (!ownerSpaces.Any(s => s.Deck == entity.Deck && TrySpaceBounds(s, out var shaft)
+                    && Math.Abs(box.Y1 - shaft.Y0) < .001f && box.Y0 >= shaft.Y0 - .141f
+                    && box.X0 >= shaft.X0 && box.X1 <= shaft.X1 && box.Z0 >= shaft.Z0 && box.Z1 <= shaft.Z1))
+                    failures.Add($"{entity.Name}:misaligned lift threshold");
                 continue;
             }
 

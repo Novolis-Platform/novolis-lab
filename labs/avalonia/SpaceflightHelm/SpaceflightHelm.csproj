@@ -33,6 +33,6 @@
     <LibraryReference Include="Novolis.Silk" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="assets\CAL-HULL-CAD-001.obj" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="..\..\cad\CalypsoCad\Session\CalypsoInputs.cs" Link="CalypsoInputs.cs" />
   </ItemGroup>
 </Project>

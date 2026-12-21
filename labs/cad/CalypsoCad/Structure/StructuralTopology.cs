@@ -21,6 +21,7 @@ internal sealed class StructuralTopology
     /// their beam bands are omitted inside these bounds.
     /// </summary>
     public required IReadOnlyList<(float Z0, float Z1, float FloorTop)> VerticalWellSpans { get; init; }
+    public IReadOnlyList<(float Z0, float Z1, float Left, float Right)> CoreOpenings { get; init; } = [];
     public required float HoldFore { get; init; }
     public required float HoldAft { get; init; }
     public required float HoldDoorBand { get; init; }

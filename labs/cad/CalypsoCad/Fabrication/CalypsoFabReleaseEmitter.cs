@@ -13,20 +13,11 @@ public static class CalypsoFabReleaseEmitter
     public const string PackageId = "CAL-MFG-002";
 
     public static string DefaultOutputDirectory =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Novolis",
-            "CalypsoCad",
-            "generated",
-            PackageId);
+        Path.Combine(CalypsoLockGenerator.DefaultOutputDirectory, PackageId);
 
     public static string Emit(string? outputDirectory = null, string? generatedCadDirectory = null)
     {
-        var genDir = generatedCadDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Novolis",
-            "CalypsoCad",
-            "generated");
+        var genDir = generatedCadDirectory ?? CalypsoLockGenerator.DefaultOutputDirectory;
         var outDir = outputDirectory ?? Path.Combine(genDir, PackageId);
         Directory.CreateDirectory(outDir);
 
@@ -117,17 +108,8 @@ public static class CalypsoFabReleaseEmitter
 
     private static void CopyDocPointer(string outDir)
     {
-        var docsDir = Path.Combine(
-            AppContext.BaseDirectory,
-            "docs",
-            "internals");
-        if (!Directory.Exists(docsDir))
-        {
-            docsDir = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals";
-        }
-
-        if (!Directory.Exists(docsDir))
-            return;
+        var docsDir = CalypsoCad.Session.CalypsoInputs.Internals;
+        Directory.CreateDirectory(docsDir);
         var pointer = Path.Combine(docsDir, $"{PackageId}.json");
         File.WriteAllText(
             pointer,
@@ -159,19 +141,5 @@ public static class CalypsoFabReleaseEmitter
         File.WriteAllText(path, sb.ToString());
     }
 
-    private static string ResolveHullJson()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(AppContext.BaseDirectory, "lock", "CAL-HULL-CAD-001.json"),
-            @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\manufacturer\CAL-HULL-CAD-001.json",
-        };
-        foreach (var c in candidates)
-        {
-            if (File.Exists(c))
-                return c;
-        }
-
-        throw new FileNotFoundException("CAL-HULL-CAD-001.json not found");
-    }
+    private static string ResolveHullJson() => CalypsoCad.Session.CalypsoInputs.Hull;
 }

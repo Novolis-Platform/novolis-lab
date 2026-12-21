@@ -1,13 +1,12 @@
 namespace CalypsoCad.Session;
 
-/// <summary>In-repo paths for CalypsoCad renders (source-controlled) vs scratch CAD JSON.</summary>
+/// <summary>Isolated outputs for the selected input pair.</summary>
 internal static class CalypsoProjectPaths
 {
-    /// <summary>labs/cad/CalypsoCad</summary>
-    public static string ProjectRoot { get; } = FindProjectRoot();
+    public static string Documents => CalypsoInputs.Documents;
 
-    /// <summary>Committed headless PNG tree (structure wire, build steps, visual CI).</summary>
-    public static string RendersDirectory => Path.Combine(ProjectRoot, "docs", "renders");
+    /// <summary>Generated headless PNG tree (structure wire, build steps, visual CI).</summary>
+    public static string RendersDirectory => Path.Combine(Documents, "renders");
 
     /// <summary>Progressive structure-wire build-step slides.</summary>
     public static string BuildStepsDirectory => Path.Combine(RendersDirectory, "build-steps");
@@ -31,40 +30,13 @@ internal static class CalypsoProjectPaths
     public static string MeshesDirectory => Path.Combine(RendersDirectory, "meshes");
 
     /// <summary>Reference-only compartment layouts, separate from walkthrough renders.</summary>
-    public static string MapsDirectory => Path.Combine(ProjectRoot, "docs", "maps");
+    public static string MapsDirectory => Path.Combine(Documents, "maps");
 
     /// <summary>DNV/ISO-style numbered blueprint package (structure + volumes + BOM).</summary>
-    public static string BlueprintsPackageDirectory => Path.Combine(ProjectRoot, "docs", "blueprints");
+    public static string BlueprintsPackageDirectory => Path.Combine(Documents, "blueprints");
 
     /// <summary>Curated visual-gate baselines (subset of renders).</summary>
-    public static string PreviewDirectory => Path.Combine(ProjectRoot, "docs", "preview");
+    public static string PreviewDirectory => CalypsoInputs.Preview;
 
     public static string RendersExportsDirectory => RendersDirectory;
-
-    private static string FindProjectRoot()
-    {
-        // Same convention as CalypsoLockGenerator / blueprint emitters (bin/Debug/<tfm> → project).
-        foreach (var candidate in CandidateRoots())
-        {
-            if (File.Exists(Path.Combine(candidate, "CalypsoCad.csproj"))
-                && Directory.Exists(Path.Combine(candidate, "docs")))
-                return candidate;
-        }
-
-        throw new InvalidOperationException(
-            "CalypsoCad project root not found (expected CalypsoCad.csproj + docs/).");
-    }
-
-    private static IEnumerable<string> CandidateRoots()
-    {
-        yield return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".."));
-        yield return @"d:\novolis\novolis-lab\labs\cad\CalypsoCad";
-
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            yield return dir.FullName;
-            dir = dir.Parent;
-        }
-    }
 }

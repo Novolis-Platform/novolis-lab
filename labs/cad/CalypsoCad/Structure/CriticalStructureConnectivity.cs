@@ -97,18 +97,36 @@ internal static class CriticalStructureConnectivity
 
                 var deckAsm = DeckAssemblyFor(deckUp, topo);
                 var seatName = $"{frameName}-deckseat-d{deckUp:0.#}";
-                var up = deckUp - tPlate * 0.45f;
-                var placed = CalypsoLockGenerator.TryAddStructureBar(
-                    entities, loa, seatName, 0f, up, z,
-                    halfY * 0.88f, seatHu, seatHz,
-                    meta: new StructuralSolidMeta(
-                        StructuralRoles.StructuralBracket, frameAsm,
-                        StationZ: z, DeckUp: deckUp, Joins: [frameAsm, deckAsm]));
-                if (!placed)
-                    continue;
+                var up = deckUp - (hold && Session.CalypsoInputs.Candidate ? seatHu : tPlate * 0.45f);
+                // A continuous transverse seat would bridge the open stair and lift shafts.
+                var edge = halfY * 0.88f;
+                var left = -edge;
+                var index = 0;
+                void Seat(float right)
+                {
+                    var length = right - left;
+                    if (length <= 0.05f)
+                        return;
+                    var x = (right + left) / 2;
+                    var name = index++ == 0 ? seatName : $"{seatName}-{index}";
+                    if (!CalypsoLockGenerator.TryAddStructureBar(
+                        entities, loa, name, x, up, z, length / 2, seatHu, seatHz,
+                        meta: new StructuralSolidMeta(
+                            StructuralRoles.StructuralBracket, frameAsm,
+                            StationZ: z, DeckUp: deckUp, Joins: [frameAsm, deckAsm])))
+                        return;
+                    seats++;
+                    joints.Add(Fillet(name, frameAsm, deckAsm, x, up, z, "frame to deck seat"));
+                }
 
-                seats++;
-                joints.Add(Fillet(seatName, frameAsm, deckAsm, 0f, up, z, "frame×deck seat"));
+                foreach (var core in topo.CoreOpenings)
+                {
+                    if ((deckUp <= floorDeck && core.Left < 0) || z + seatHz <= core.Z0 || z - seatHz >= core.Z1)
+                        continue;
+                    Seat(core.Left);
+                    left = core.Right;
+                }
+                Seat(edge);
             }
 
             // Bow/stern rings that cannot seat to a deck still attach through the shell.

@@ -5,12 +5,15 @@
 #:property ManagePackageVersionsCentrally=false
 #:property ImplicitUsings=enable
 #:property Nullable=enable
+#:include ../Session/CalypsoInputs.cs
+using CalypsoCad.Session;
 using System.Diagnostics;
 
-var project = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj";
+var buildOption = args.Contains("--no-build") ? " --no-build" : "";
+var project = Path.Combine(CalypsoInputs.Project, "CalypsoCad.csproj");
 var psi = new ProcessStartInfo("dotnet")
 {
-    Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --fab-release",
+    Arguments = $"run{buildOption} --project \"{project}\" -- --fab-release",
     UseShellExecute = false,
     RedirectStandardOutput = true,
     RedirectStandardError = true,
@@ -27,7 +30,7 @@ if (proc.ExitCode != 0)
     Environment.Exit(proc.ExitCode);
 }
 
-psi.Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --acceptance";
+psi.Arguments = $"run{buildOption} --project \"{project}\" -- --acceptance";
 using var acc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start acceptance");
 stdout = acc.StandardOutput.ReadToEnd();
 stderr = acc.StandardError.ReadToEnd();
@@ -53,7 +56,7 @@ if (stdout.Contains("FAIL fab release:", StringComparison.Ordinal))
 
 var visual = new ProcessStartInfo("dotnet")
 {
-    Arguments = "run --file d:\\novolis\\novolis-lab\\labs\\cad\\CalypsoCad\\scripts\\verify-calypso-visual-gate.cs",
+    Arguments = $"run --file \"{Path.Combine(CalypsoInputs.Project, "scripts", "verify-calypso-visual-gate.cs")}\"{(args.Contains("--skip-emit") ? " -- --skip-emit" : "")}",
     UseShellExecute = false,
     RedirectStandardOutput = true,
     RedirectStandardError = true,

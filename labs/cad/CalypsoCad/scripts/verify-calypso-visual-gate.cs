@@ -1,17 +1,19 @@
 // dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-visual-gate.cs
-// Set CALYPSO_PREVIEW_SYNC=1 to refresh docs/preview from docs/renders.
+// Set CALYPSO_PREVIEW_SYNC=1 to refresh the selected private preview set after review.
 #:property TargetFramework=net11.0
 #:property PublishAot=false
 #:property PackAsTool=false
 #:property ManagePackageVersionsCentrally=false
 #:property ImplicitUsings=enable
 #:property Nullable=enable
+#:include ../Session/CalypsoInputs.cs
+using CalypsoCad.Session;
 using System.Diagnostics;
 using System.Security.Cryptography;
 
-var project = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj";
-var previewDir = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\preview";
-var exportsDir = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\renders";
+var project = Path.Combine(CalypsoInputs.Project, "CalypsoCad.csproj");
+var previewDir = CalypsoInputs.Preview;
+var exportsDir = Path.Combine(CalypsoInputs.Documents, "renders");
 
 string[] curated =
 [
@@ -22,23 +24,27 @@ string[] curated =
     "layer-structure-wire.png",
 ];
 
-var psi = new ProcessStartInfo("dotnet")
+if (!args.Contains("--skip-emit"))
 {
-    Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --headless-export",
-    UseShellExecute = false,
-    RedirectStandardOutput = true,
-    RedirectStandardError = true,
-    CreateNoWindow = true,
-};
-using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start CalypsoCad headless");
-var stdout = proc.StandardOutput.ReadToEnd();
-var stderr = proc.StandardError.ReadToEnd();
-proc.WaitForExit();
-if (proc.ExitCode != 0)
-{
-    Console.Error.WriteLine(stderr);
-    Console.Error.WriteLine(stdout);
-    Environment.Exit(proc.ExitCode);
+    var psi = new ProcessStartInfo("dotnet")
+    {
+        Arguments = $"run --project \"{project}\" -- --curated-stills",
+        UseShellExecute = false,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        CreateNoWindow = true,
+    };
+    using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start CalypsoCad headless");
+    var stdout = proc.StandardOutput.ReadToEnd();
+    var stderr = proc.StandardError.ReadToEnd();
+    proc.WaitForExit();
+    if (proc.ExitCode != 0)
+    {
+        Console.Error.WriteLine(stderr);
+        Console.Error.WriteLine(stdout);
+        Environment.Exit(proc.ExitCode);
+    }
+
 }
 
 var sync = string.Equals(Environment.GetEnvironmentVariable("CALYPSO_PREVIEW_SYNC"), "1", StringComparison.Ordinal);
@@ -46,7 +52,7 @@ var failures = 0;
 foreach (var name in curated)
 {
     var exportPath = Path.Combine(exportsDir, name);
-    var baselinePath = Path.Combine(previewDir, name);
+    var baselinePath = Path.Combine(previewDir, name + ".sha256");
     if (!File.Exists(exportPath))
     {
         Console.Error.WriteLine($"Missing export: {exportPath}");
@@ -57,7 +63,7 @@ foreach (var name in curated)
     if (sync)
     {
         Directory.CreateDirectory(previewDir);
-        File.Copy(exportPath, baselinePath, overwrite: true);
+        File.WriteAllText(baselinePath, Sha256File(exportPath) + "\n");
         Console.WriteLine($"Synced preview: {name}");
         continue;
     }
@@ -70,7 +76,7 @@ foreach (var name in curated)
     }
 
     var exportHash = Sha256File(exportPath);
-    var baseHash = Sha256File(baselinePath);
+    var baseHash = File.ReadAllText(baselinePath).Trim();
     if (!string.Equals(exportHash, baseHash, StringComparison.OrdinalIgnoreCase))
     {
         Console.Error.WriteLine($"Visual mismatch: {name}");

@@ -21,6 +21,6 @@ internal static class DeckStructureGenerator
         CalypsoShipbuildingFrames.AddCellularSandwichDecks(
             entities, loa, topo.ZStart, topo.ZEnd, topo.FrameBay, topo.SandwichDecks, topo.TPlate,
             topo.OpenAtriumSpans, topo.Web, ordinaryFrames, bhStations, topo.CorrInner, topo.CorrOuter,
-            topo.VerticalWellSpans);
+            topo.VerticalWellSpans, topo.CoreOpenings);
     }
 }

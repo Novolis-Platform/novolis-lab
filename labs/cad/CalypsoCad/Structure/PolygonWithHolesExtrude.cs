@@ -109,7 +109,7 @@ internal static class PolygonWithHolesExtrude
     /// <summary>
     /// Triangulate outer, split faces across each opening edge, delete faces inside openings.
     /// </summary>
-    private static (List<(float Y, float Up)> Verts, List<(int A, int B, int C)> Tris) TriangulateOuterMinusRectHoles(
+    internal static (List<(float Y, float Up)> Verts, List<(int A, int B, int C)> Tris) TriangulateOuterMinusRectHoles(
         List<(float Y, float Up)> outer,
         List<List<(float Y, float Up)>> holes,
         string partId)

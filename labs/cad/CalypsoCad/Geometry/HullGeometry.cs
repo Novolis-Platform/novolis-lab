@@ -21,6 +21,7 @@ internal sealed class HullGeometry
 
     private readonly (float Z, float Beam, float H)[] _stations;
     private readonly float _oahMid;
+    public (float Y, float Up)[][]? Sections { get; init; }
 
     public float OahMid => _oahMid;
     public float Loa => _stations.Length == 0 ? 0f : _stations[^1].Z;
@@ -73,6 +74,20 @@ internal sealed class HullGeometry
 
     public (float Y, float Up)[] OuterOctagonRing(float zStem)
     {
+        if (Sections is { } rings && zStem > _stations[^2].Z)
+        {
+            var upper = 1;
+            while (upper < _stations.Length - 1 && zStem > _stations[upper].Z)
+                upper++;
+            var lo = _stations[upper - 1].Z;
+            var t = Math.Clamp((zStem - lo) / (_stations[upper].Z - lo), 0f, 1f);
+            var a = rings[upper - 1];
+            var b = rings[upper];
+            var ring = new (float Y, float Up)[8];
+            for (var i = 0; i < ring.Length; i++)
+                ring[i] = (float.Lerp(a[i].Y, b[i].Y, t), float.Lerp(a[i].Up, b[i].Up, t));
+            return ring;
+        }
         SectionAt(zStem, out var halfB, out var halfH, out var mid, out var cx, out var cy);
         return
         [
@@ -99,6 +114,18 @@ internal sealed class HullGeometry
     public float HalfBeamInside(float z, float up, float inset)
     {
         SectionAt(z, out var halfB, out var halfH, out var mid, out var cx, out var cy);
+        if (Sections != null && z > _stations[^2].Z)
+        {
+            var ring = OuterOctagonRing(z);
+            for (var i = 1; i <= 3; i++)
+            {
+                var a = ring[i];
+                var b = ring[i + 1];
+                if (up <= a.Up && up >= b.Up)
+                    return MathF.Max(0f, float.Lerp(a.Y, b.Y, (a.Up - up) / (a.Up - b.Up)) - inset);
+            }
+            return 0f;
+        }
         var local = up - mid;
         float half;
         if (local >= halfH - cy)

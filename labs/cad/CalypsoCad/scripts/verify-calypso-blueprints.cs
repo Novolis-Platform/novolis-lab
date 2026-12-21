@@ -8,6 +8,8 @@
 #:property ImplicitUsings=enable
 #:property Nullable=enable
 
+#:include ../Session/CalypsoInputs.cs
+using CalypsoCad.Session;
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -15,9 +17,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 var skipEmit = args.Any(a => string.Equals(a, "--skip-emit", StringComparison.OrdinalIgnoreCase));
-var lockPath = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json";
-var detailsDir = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\details";
-var project = @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj";
+var lockPath = CalypsoInputs.Arrangement;
+var detailsDir = Path.Combine(CalypsoInputs.Internals, "details");
+var project = Path.Combine(CalypsoInputs.Project, "CalypsoCad.csproj");
 
 const double ExpectM1 = 0.5;
 const double ExpectD0 = 4.4;
@@ -50,7 +52,7 @@ if (!skipEmit)
     Console.WriteLine("Re-emitting --blueprints to prove lock is byte-identical…");
     var psi = new ProcessStartInfo("dotnet")
     {
-        Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --blueprints",
+        Arguments = $"run --project \"{project}\" -- --blueprints",
         UseShellExecute = false,
         RedirectStandardOutput = true,
         RedirectStandardError = true,
@@ -117,15 +119,13 @@ foreach (var c in root.GetProperty("compartments").EnumerateArray())
 
 Ok("compartment up0 ↔ deck plate top checked");
 
-var cadPath = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Novolis", "CalypsoCad", "generated", "calypso.cadjson");
+var cadPath = Path.Combine(CalypsoInputs.Output, "calypso.cadjson");
 if (!File.Exists(cadPath))
 {
     Console.WriteLine("Regenerating calypso.cadjson for sandwich/HOLD gates…");
     var genPsi = new ProcessStartInfo("dotnet")
     {
-        Arguments = $"run --project \"{project}\" -p:NovolisUseProjectReferences=true -- --generate-only --json-only",
+        Arguments = $"run --project \"{project}\" -- --generate-only --json-only",
         UseShellExecute = false,
         RedirectStandardOutput = true,
         RedirectStandardError = true,

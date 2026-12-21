@@ -328,23 +328,5 @@ internal static class CalypsoDnvReviewEmitter
 
     private static string E(string? s) => WebUtility.HtmlEncode(s ?? "");
 
-    private static string ResolveLockPath()
-    {
-        var proj = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", ".."));
-        foreach (var p in new[]
-                 {
-                     Path.Combine(AppContext.BaseDirectory, "lock", "CAL-INT-GA-001.json"),
-                     Path.Combine(proj, "docs", "internals", "CAL-INT-GA-001.json"),
-                     Path.Combine(@"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals", "CAL-INT-GA-001.json"),
-                     Path.Combine(
-                         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                         "Novolis", "CalypsoCad", "generated", "lock", "CAL-INT-GA-001.json"),
-                 })
-        {
-            if (File.Exists(p))
-                return p;
-        }
-
-        throw new FileNotFoundException("CAL-INT-GA-001.json not found for DNV review package.");
-    }
+    private static string ResolveLockPath() => CalypsoCad.Session.CalypsoInputs.Arrangement;
 }

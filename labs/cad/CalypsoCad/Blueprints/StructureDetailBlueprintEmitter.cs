@@ -16,7 +16,7 @@ internal static class StructureDetailBlueprintEmitter
     {
         var lockPath = lockJsonPath ?? ResolveLockPath();
         var outDir = outputDirectory ?? Path.Combine(
-            CalypsoProjectPaths.ProjectRoot, "docs", "internals", "details");
+            CalypsoInputs.Internals, "details");
         Directory.CreateDirectory(outDir);
 
         // Clear prior junk sheets (voxel-era BH/FRAME/SPACE dumps).
@@ -77,20 +77,7 @@ internal static class StructureDetailBlueprintEmitter
     private static void Write(string dir, string name, string html) =>
         File.WriteAllText(Path.Combine(dir, name), html, new UTF8Encoding(false));
 
-    private static string ResolveLockPath()
-    {
-        foreach (var p in new[]
-                 {
-                     Path.Combine(CalypsoProjectPaths.ProjectRoot, "docs", "internals", "CAL-INT-GA-001.json"),
-                     @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json",
-                 })
-        {
-            if (File.Exists(p))
-                return p;
-        }
-
-        throw new FileNotFoundException("CAL-INT-GA-001.json not found");
-    }
+    private static string ResolveLockPath() => CalypsoCad.Session.CalypsoInputs.Arrangement;
 
     private static string BuildIndex(List<(string File, string Title)> items)
     {

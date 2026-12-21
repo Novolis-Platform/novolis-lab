@@ -181,21 +181,7 @@ internal static class StructureAuditExporter
 
     private static float LockOahMid()
     {
-        foreach (var path in new[]
-                 {
-                     Path.Combine(CalypsoProjectPaths.ProjectRoot, "docs", "internals", "CAL-INT-GA-001.json"),
-                     @"d:\novolis\novolis-lab\labs\cad\CalypsoCad\docs\internals\CAL-INT-GA-001.json",
-                 })
-        {
-            if (!File.Exists(path))
-                continue;
-            using var doc = JsonDocument.Parse(File.ReadAllText(path));
-            if (doc.RootElement.TryGetProperty("envelope", out var env)
-                && env.TryGetProperty("OAH", out var oah)
-                && oah.ValueKind == JsonValueKind.Number)
-                return (float)(oah.GetDouble() * 0.5);
-        }
-
-        return 6.2f;
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Arrangement));
+        return doc.RootElement.GetProperty("envelope").GetProperty("OAH").GetSingle() * 0.5f;
     }
 }

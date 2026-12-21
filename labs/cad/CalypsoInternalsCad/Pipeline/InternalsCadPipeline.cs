@@ -10,12 +10,7 @@ namespace CalypsoInternalsCad.Pipeline;
 /// </summary>
 internal static class InternalsCadPipeline
 {
-    public static string DefaultOutputDirectory =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Novolis",
-            "CalypsoInternalsCad",
-            "generated");
+    public static string DefaultOutputDirectory => Path.Combine(CalypsoLockGenerator.DefaultOutputDirectory, "internals-cad");
 
     public static PipelineResult Run(string? outputDirectory = null)
     {
@@ -45,7 +40,7 @@ internal static class InternalsCadPipeline
         var manifest = new
         {
             drawing = "CAL-INT-GA-001",
-            source = "CalypsoCad docs/internals + docs/manufacturer",
+            source = "calypso-vessel-v1 / engineering/source",
             generatedAt = DateTime.UtcNow.ToString("o"),
             outputDirectory = generated,
             cad = new

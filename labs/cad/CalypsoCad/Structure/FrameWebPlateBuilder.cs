@@ -55,6 +55,16 @@ internal static class FrameWebPlateBuilder
                 out var gaps, out var decks, out var portals, out var portalBands))
             return;
 
+        if (Session.CalypsoInputs.Candidate)
+        {
+            // Nest the ring closer to the shell at the pit and the transfer threshold.
+            var pit = hatchPortals?.Any(p => p.Y0 > 0 && p.U1 - p.U0 > 8) == true;
+            if (pit || Math.Abs(zStem - loa) < web)
+            {
+                inset = pit ? .02f : .08f;
+                ring = HullSectionAuthority.InnerRing(zStem, inset);
+            }
+        }
         var fabPartId = FabPartId(frameId, "P-FRAME");
         // Open-frame: passageway clearances only — no lightening swiss-cheese (one-model: fab ≡ viz).
         var holeLoops = BuildHoles(

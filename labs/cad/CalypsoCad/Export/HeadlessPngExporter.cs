@@ -37,6 +37,9 @@ internal static class HeadlessPngExporter
         Directory.CreateDirectory(exportsDir);
         PurgeNonCurated(exportsDir);
 
+        // The interactive session may have hidden every interior node. Layer
+        // flags alone cannot override a hidden hierarchy ancestor.
+        var visibility = session.Visibility.CaptureSnapshot();
         var previousSelected = session.SelectedSpaceId;
         var previousView = session.ViewMode;
         var previousWire = session.WireMeshMode;
@@ -58,7 +61,7 @@ internal static class HeadlessPngExporter
 
         Add("orbit-bow-quarter", () =>
         {
-            session.VisualLayers = previousLayers;
+            session.VisualLayers = CalypsoVisualLayers.DefaultOrbit;
             session.ViewMode = CalypsoViewMode.Orbit;
             session.DeckFilter = null;
             session.WireMeshMode = CalypsoWireMeshMode.None;
@@ -68,7 +71,7 @@ internal static class HeadlessPngExporter
 
         Add("orbit-three-quarter-high", () =>
         {
-            session.VisualLayers = previousLayers;
+            session.VisualLayers = CalypsoVisualLayers.DefaultOrbit;
             session.ViewMode = CalypsoViewMode.Orbit;
             session.DeckFilter = null;
             session.WireMeshMode = CalypsoWireMeshMode.None;
@@ -78,7 +81,7 @@ internal static class HeadlessPngExporter
 
         Add("orbit-cutaway-long", () =>
         {
-            session.VisualLayers = previousLayers;
+            session.VisualLayers = CalypsoVisualLayers.DefaultOrbit;
             session.ViewMode = CalypsoViewMode.Orbit;
             session.DeckFilter = null;
             session.WireMeshMode = CalypsoWireMeshMode.CutawayPartial;
@@ -208,6 +211,7 @@ internal static class HeadlessPngExporter
 
         try
         {
+            session.Visibility.ApplySnapshot(Visibility.VisibilityPresets.Complete(), recordUndo: false);
             return SilkHeadlessCapture.CaptureSequence(
                 width,
                 height,
@@ -216,6 +220,7 @@ internal static class HeadlessPngExporter
         }
         finally
         {
+            session.Visibility.ApplySnapshot(visibility, recordUndo: false);
             session.SelectedSpaceId = previousSelected;
             session.ViewMode = previousView;
             session.WireMeshMode = previousWire;
@@ -239,6 +244,9 @@ internal static class HeadlessPngExporter
         var exportsDir = CalypsoProjectPaths.RendersExportsDirectory;
         Directory.CreateDirectory(exportsDir);
         // Agent dump API — does not expand the curated commit set.
+        // The interactive session may have hidden every interior node. Layer
+        // flags alone cannot override a hidden hierarchy ancestor.
+        var visibility = session.Visibility.CaptureSnapshot();
         var previousSelected = session.SelectedSpaceId;
         var previousView = session.ViewMode;
         var previousWire = session.WireMeshMode;
@@ -246,6 +254,7 @@ internal static class HeadlessPngExporter
         var previousLayers = session.VisualLayers;
         try
         {
+            session.Visibility.ApplySnapshot(Visibility.VisibilityPresets.Complete(), recordUndo: false);
             var file = ApplyDumpPose(session, renderer, kind, preset, compartment);
             var path = Path.Combine(exportsDir, $"{file}.png");
             var saved = SilkHeadlessCapture.CaptureSequence(
@@ -257,6 +266,7 @@ internal static class HeadlessPngExporter
         }
         finally
         {
+            session.Visibility.ApplySnapshot(visibility, recordUndo: false);
             session.SelectedSpaceId = previousSelected;
             session.ViewMode = previousView;
             session.WireMeshMode = previousWire;

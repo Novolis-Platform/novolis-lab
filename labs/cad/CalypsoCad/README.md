@@ -21,8 +21,8 @@ Shared CAD primitives stay in libraries (`Novolis.Cad.*`, `Novolis.Ship.*`, `Nov
 
 ```text
 Program.cs          CLI router only
-docs/               lock + manufacturer + renders (content)
-docs/internals/     ISO blueprints + CAL-STRUCT-GLOSSARY.md
+docs/               tool documentation
+docs/internals/     ISO blueprint notes + CAL-STRUCT-GLOSSARY.md
 tools/              one-off scripts (not compiled into the host)
 ```
 
@@ -38,16 +38,20 @@ Agent / Explorer / Canvas / Export / Blueprints / Review / Fabrication
 
 Do not put generic CAD types here — extend `Novolis.Cad.Primitives` / `Novolis.Ship.Structure` instead.
 
-## Canon lock
+## Vessel inputs
+
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default is the accepted arrangement (H). Set `CALYPSO_VARIANT=arr-002` for the review candidate. An engineering check never changes the accepted revision.
+
+Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
 
 | Spec | Value |
 |------|-------|
-| Outer hull | `docs/manufacturer/CAL-HULL-CAD-001.json` OML; interiors nest in IML |
+| Outer hull | `engineering/source/CAL-HULL-CAD-001.json` OML; interiors nest in IML |
 | Envelope | **69 m LOA · 20.8 m beam · 12.4 m OAH** (Rev I working baseline) |
 | Frames | Open transverse web frames at `frames.bayM` (ring + chords); few pressure `bh-*` |
 | Hold | HILS-C40 **1 deep × 5 abreast × 3 high**; aft door **14×8.5** |
 | Bridge | Rev I spatial fitout reference: **8×8×2.7 m clear**, 10×2 video wall, 2×2 station banks |
-| Systems | Functional fiction baseline: 2 main engines, 4 RCS clusters, dual radiators, reactor/battery buses, ECLSS, avionics, docking collar, service port; see `docs/internals/CAL-INT-SYS-001.md` |
+| Systems | Functional fiction baseline: 2 main engines, 4 RCS clusters, dual radiators, reactor/battery buses, ECLSS, avionics, docking collar, service port; see `engineering/source/CAL-INT-SYS-001.txt` |
 | Decks | **−1 @ 0.5 · 0 @ 4.4 · +1 @ 8.0** (lock plate tops) |
 
 ## Run
@@ -74,6 +78,8 @@ dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-caly
 dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-blueprints.cs
 dotnet run --file d:\novolis\novolis-lab\labs\cad\CalypsoCad\scripts\verify-calypso-bh-spine.cs
 ```
+
+Run `--curated-stills` for the quick visual comparison. Run `scripts/verify-calypso-arrangement.cs` for the candidate after generating drawings. The visual gate checks SHA-256 pins in the selected vessel's `engineering/checks`. Only set `CALYPSO_PREVIEW_SYNC=1` to record reviewed stills, then unset it before checking a fresh run. `--skip-emit` consumes existing renders. The older public snapshots and the partial ZIP remain available at lab commit `232aaf8e8a60865046e4a37155d30376facbf583`.
 
 ## Repair map
 

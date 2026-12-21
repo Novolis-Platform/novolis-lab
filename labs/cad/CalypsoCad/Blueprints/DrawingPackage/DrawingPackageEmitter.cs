@@ -227,11 +227,13 @@ internal static class DrawingPackageEmitter
             FileStem = "calypso",
             SmartHtmlSubfolder = "smart",
             ContextOverride = CadBlueprintContexts.SeagoingShip,
-            CadDocumentHref = "./calypso.cadjson",
+            CadDocumentHref = "../../calypso.cadjson",
             FailOnError = true,
             FailOnWarning = false,
         });
 
+        if (result.Diagnostics.Count > 0)
+            Console.WriteLine(result.FormatDiagnostics());
         if (!result.Ok)
         {
             throw new InvalidOperationException(

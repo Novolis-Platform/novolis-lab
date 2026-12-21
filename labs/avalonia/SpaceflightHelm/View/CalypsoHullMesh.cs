@@ -1,53 +1,43 @@
-using System.Globalization;
 using System.Numerics;
+using System.Text.Json;
+using CalypsoCad.Session;
 
 namespace SpaceflightHelm.View;
 
-/// <summary>
-/// Loads CAL-HULL-CAD-001 and recenters it on the craft origin.
-/// Manufacturer frame is +X forward, +Y starboard, +Z up; craft +Y is port.
-/// </summary>
+/// <summary>Simulation mesh from the selected manufacturer faces, normalized to the lock envelope.</summary>
 internal static class CalypsoHullMesh
 {
-    public static bool TryLoad(out float[] vertices, out int[] indices)
+    public static void Load(out float[] vertices, out int[] indices)
     {
-        vertices = [];
-        indices = [];
-        var path = ResolvePath();
-        if (path is null)
-            return false;
-
+        using var hull = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Hull));
+        using var arrangement = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Arrangement));
+        var dimensions = arrangement.RootElement.GetProperty("envelope");
+        var source = hull.RootElement.GetProperty("points").EnumerateArray()
+            .ToDictionary(p => p.GetProperty("id").GetString()!,
+                p => new Vector3(p.GetProperty("x").GetSingle(), p.GetProperty("y").GetSingle(), p.GetProperty("z").GetSingle()));
         var points = new List<Vector3>();
         var faces = new List<int>();
-        foreach (var raw in File.ReadLines(path))
+        var lookup = new Dictionary<string, int>();
+        int Vertex(JsonElement value)
         {
-            var line = raw.Trim();
-            if (line.StartsWith("v ", StringComparison.Ordinal))
-            {
-                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length < 4)
-                    continue;
-                var manufacturer = new Vector3(Parse(parts[1]), Parse(parts[2]), Parse(parts[3]));
-                var craft = new Vector3(manufacturer.X, -manufacturer.Y, manufacturer.Z);
-                points.Add(CraftFrame.ToModeling(craft));
-            }
-            else if (line.StartsWith("f ", StringComparison.Ordinal))
-            {
-                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length < 4)
-                    continue;
-                var i0 = Index(parts[1]);
-                for (var i = 2; i < parts.Length - 1; i++)
-                {
-                    faces.Add(i0);
-                    faces.Add(Index(parts[i]));
-                    faces.Add(Index(parts[i + 1]));
-                }
-            }
+            var id = value.GetString()!;
+            if (lookup.TryGetValue(id, out var index))
+                return index;
+            lookup[id] = points.Count;
+            points.Add(source[id]);
+            return points.Count - 1;
         }
 
-        if (points.Count == 0 || faces.Count == 0)
-            return false;
+        foreach (var face in hull.RootElement.GetProperty("faces").EnumerateArray())
+        {
+            if (face.GetProperty("shell").GetString() != "OML")
+                continue;
+            var ring = face.GetProperty("verts").EnumerateArray().Select(Vertex).ToArray();
+            for (var i = 2; i < ring.Length; i++)
+                faces.AddRange([ring[0], ring[i - 1], ring[i]]);
+        }
+        if (faces.Count == 0)
+            throw new InvalidDataException("Selected hull has no OML faces.");
 
         var min = points[0];
         var max = points[0];
@@ -58,35 +48,21 @@ internal static class CalypsoHullMesh
         }
 
         var center = (min + max) * 0.5f;
+        var span = max - min;
+        if (span.X <= 0 || span.Y <= 0 || span.Z <= 0)
+            throw new InvalidDataException("Degenerate manufacturer hull.");
+        var scale = new Vector3(dimensions.GetProperty("LOA").GetSingle(),
+            -dimensions.GetProperty("BEAM").GetSingle(), dimensions.GetProperty("OAH").GetSingle()) / span;
         vertices = new float[points.Count * 3];
         for (var i = 0; i < points.Count; i++)
         {
-            var p = points[i] - center;
+            var p = CraftFrame.ToModeling((points[i] - center) * scale);
             vertices[i * 3] = p.X;
             vertices[(i * 3) + 1] = p.Y;
             vertices[(i * 3) + 2] = p.Z;
         }
 
         indices = faces.ToArray();
-        return true;
-    }
 
-    private static string? ResolvePath()
-    {
-        var beside = Path.Combine(AppContext.BaseDirectory, "assets", "CAL-HULL-CAD-001.obj");
-        if (File.Exists(beside))
-            return beside;
-        var repo = @"d:\novolis\novolis-lab\labs\avalonia\SpaceflightHelm\assets\CAL-HULL-CAD-001.obj";
-        return File.Exists(repo) ? repo : null;
-    }
-
-    private static float Parse(string value) =>
-        float.Parse(value, CultureInfo.InvariantCulture);
-
-    private static int Index(string token)
-    {
-        var slash = token.IndexOf('/');
-        var text = slash < 0 ? token : token[..slash];
-        return int.Parse(text, CultureInfo.InvariantCulture) - 1;
     }
 }
