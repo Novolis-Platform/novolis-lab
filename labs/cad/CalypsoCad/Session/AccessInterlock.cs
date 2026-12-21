@@ -5,12 +5,12 @@ namespace CalypsoCad.Session;
 internal static class AccessInterlock
 {
     public static int Command(int request, bool docked, bool seal, bool equalized, bool power,
-        bool closedConfirmed, bool crewPressure, bool pumpedDown, bool peerConfirmed, bool manual = false)
+        bool closedConfirmed, bool crewPressure, bool pumpedDown, bool peerConfirmed, bool manual = false, bool authorized = false)
     {
         if ((!power && !manual) || !closedConfirmed) return 0;
         return request switch
         {
-            1 when crewPressure && equalized => 1,
+            1 when authorized && crewPressure && equalized => 1,
             2 when crewPressure && !pumpedDown && equalized => 2,
             4 when docked && seal && equalized && peerConfirmed => 4,
             4 when !docked && pumpedDown && equalized => 4,
@@ -25,6 +25,10 @@ internal static class AccessInterlock
 
     public static bool GoodsTravel(int closedGateMask, bool restrained, bool personPresent, bool power) =>
         closedGateMask == 7 && restrained && !personPresent && power;
+
+    // The differential latch is in series with both drives.
+    public static bool CanReleaseStern(bool equalized, bool isolated, bool stowed, bool power, bool handDrive) =>
+        equalized && isolated && stowed && (power || handDrive);
 
     public static bool CanPressurizeHold(bool seated, bool locked, bool leakTestPassed,
         bool apronStowed, bool power) => seated && locked && leakTestPassed && apronStowed && power;

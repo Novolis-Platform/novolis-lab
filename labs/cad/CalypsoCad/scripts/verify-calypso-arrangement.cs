@@ -5,6 +5,7 @@
 #:property PublishAot=false
 #:include ../Session/CalypsoInputs.cs
 #:include ../Session/AccessInterlock.cs
+#:include ../Session/LockCycle.cs
 #:include SternMotionFigure.cs
 #:include ../Session/BarrierState.cs
 #:include ../Session/PassiveBarrier.cs
@@ -208,6 +209,10 @@ Clearance(new Box("apron lift to deck elevation", new(0,(floor+ramp.Min.Y)/2,dep
 // The seated leaf first withdraws axially. The lower inboard edge then
 // pivots aft. The complete sweep fits within the circumscribed prism.
 var leafProperties = entities.Single(e => Name(e)==aftLeaf.Name).GetProperty("properties");
+Check(leafProperties.GetProperty("releaseInhibit").GetString()!.Contains("mechanical") &&
+      Enumerable.Range(0,32).All(f=>AccessInterlock.CanReleaseStern((f&1)!=0,(f&2)!=0,(f&4)!=0,
+          (f&8)!=0,(f&16)!=0)==(f is 15 or 23 or 31)),
+      "stern differential latch inhibits both manual and powered dog release");
 var travel = hold.GetProperty("UNSEAT_TRAVEL").GetSingle();
 var seat = hold.GetProperty("SEAT_WIDTH").GetSingle();
 var gasket = boxes.Where(b=>b.Name.StartsWith("aft-seat-")).ToArray();
@@ -242,7 +247,7 @@ foreach (var side in new[] {"P","S"})
         collars.All(b=>Math.Abs(Math.Abs(b.C.X)-b.H.X-10.4f)<.001f),
         side+" mating seal on OML");
     var failuresForSide = 0;
-    for (int flags=0;flags<256;flags++)
+    for (int flags=0;flags<512;flags++)
     {
         var docked = (flags&1)!=0;
         var seal = (flags&2)!=0;
@@ -252,17 +257,18 @@ foreach (var side in new[] {"P","S"})
         var crewPressure = (flags&32)!=0;
         var pumpedDown = (flags&64)!=0;
         var peerConfirmed = (flags&128)!=0;
+        var authorized = (flags&256)!=0;
         foreach(var request in Enumerable.Range(1,7))
         {
-            var state = AccessInterlock.Command(request,docked,seal,equalized,available,sensors,crewPressure,pumpedDown,peerConfirmed);
-            if (state is not (0 or 1 or 2 or 4) || (state!=0 && (!available || !sensors || state!=request))
+            var state = AccessInterlock.Command(request,docked,seal,equalized,available,sensors,crewPressure,pumpedDown,peerConfirmed,authorized:authorized);
+            if ((state==1 && !authorized) || state is not (0 or 1 or 2 or 4) || (state!=0 && (!available || !sensors || state!=request))
                 || (state==4 && (docked ? !seal || !equalized || !peerConfirmed : !pumpedDown))
                 || (state is 1 or 2 && !crewPressure) || (state==2 && pumpedDown)) failuresForSide++;
         }
     }
-    Check(failuresForSide==0,side+" airlock command safety over 1792 request and fault combinations");
+    Check(failuresForSide==0,side+" airlock command safety over 3584 request and fault combinations");
 }
-Check(AccessInterlock.Command(1,false,false,true,true,true,true,false,false)==1 &&
+Check(AccessInterlock.Command(1,false,false,true,true,true,true,false,false,authorized:true)==1 &&
       AccessInterlock.Command(2,false,false,true,true,true,true,false,false)==2 &&
       AccessInterlock.Command(4,true,true,true,true,true,false,false,true)==4 &&
       AccessInterlock.Command(4,false,false,true,true,true,false,true,false)==4,
@@ -537,6 +543,56 @@ foreach(var side in new[]{"port","stbd"})
     Check(volumeB>0 && gas>volumeB && Math.Abs(cap.Min.Y-6.9f)<.001f &&
         Part($"outfit-AIRLOCK_B_{side}-overhead-light-1").Max.Y<cap.Min.Y,
         side+" one EAC restores full A and evacuated B",$"B upper bound {volumeB:F3} m3, margin {gas-volumeB:F3} m3");
+    var letter=side=="port" ? "P" : "S";
+    var spaceA=ga.RootElement.GetProperty("airlocks").EnumerateArray()
+        .Single(a=>a.GetProperty("id").GetString()=="AIRLOCK_A_"+side);
+    double Extent(string axisName)=>spaceA.GetProperty(axisName+"1").GetDouble()-spaceA.GetProperty(axisName+"0").GetDouble();
+    var volumeA=Extent("z")*Extent("up")*Extent("y");
+    var total=volumeA+volumeB;
+    var standby=new LockCycle(1,geometry.GetProperty("standbyFraction").GetDouble());
+    var ventState=standby.VentOutside(false);
+    var outerOpen=ventState.ShutVent().Drive(4);
+    var sealedB=outerOpen.Secure();
+    var balanced=sealedB.Balance(volumeA,volumeB);
+    var restored=balanced.Restore(1,gas,total);
+    var refuge=restored.Drive(2);
+    var entry=refuge.Secure();
+    Check(standby.B==.5 && standby.Drive(2)==standby && standby.Drive(4)==standby &&
+        standby.Pump(0,false)==standby && standby.VentOutside(true)==standby &&
+        ventState.Venting && ventState.Drive(4)==ventState && ventState.Balance(volumeA,volumeB)==ventState &&
+        outerOpen.Open==4 && outerOpen.B==0 && outerOpen.Balance(volumeA,volumeB)==outerOpen &&
+        outerOpen.Drive(2)==outerOpen && outerOpen.VentOutside(false)==outerOpen,
+        side+" exterior crank and vent exclude simultaneous operation without power");
+    Check(Math.Abs(balanced.A-volumeA/total)<1e-6 && balanced.A==balanced.B &&
+        balanced.Drive(2)==balanced && restored.Spent==1 && refuge.Open==2 &&
+        entry.Drive(1)==entry && entry.Drive(1,authorized:true).Open==1 &&
+        balanced.Drive(1,authorized:true)==balanced && entry.Drive(1,power:true)==entry,
+        side+" single-person dead-ship ingress to A and authorized D1 only",
+        $"gross equalization {balanced.A:F3} P");
+    var next=entry.VentOutside(false).ShutVent().Balance(volumeA,volumeB);
+    Check(next.Restore(1,gas,total)==next && next.Restore(2,gas,total).Spent==3 &&
+        balanced.Restore(2,gas,total).A==1 && balanced.Restore(1,volumeB-.1,total)==balanced &&
+        new LockCycle(0,0).Restore(1,gas,total).A==0,
+        side+" independent backup, no reuse and no credit for depleted A");
+    var normal=standby.Drive(1,true,true).Secure().Pump(1,true);
+    var inB=normal.Drive(2,power:true);
+    var eva=inB.Secure().Pump(0,true).Drive(4,power:true);
+    var dock=normal.Drive(4,power:true,docked:true,seal:true,peer:true);
+    Check(inB.Open==2 && inB.Pump(0,true)==inB && eva.Open==4 && !eva.Tripped &&
+        eva.Secure().Pump(.5,true)==standby && dock.Open==4 && dock.B==1 &&
+        normal.Drive(4,power:true,docked:true,seal:false,peer:true)==normal,
+        side+" powered EVA, return to standby and sealed docking");
+    Check(new[]{standby.Drive(1,true),inB,eva,dock,ventState}.All(s=>{
+        var fault=s.Fault();
+        return fault.Tripped && !fault.Venting && fault.Open==0 && fault.Drive(1,true)==fault &&
+            fault.Drive(2)==fault && fault.Drive(4)==fault && fault.Pump(1,true)==fault;
+    }),side+" independent trip blocks manual and powered reopening");
+    var crank=Part("D3-"+letter+"-manual-vent-crank");
+    Check(Math.Abs(Math.Abs(crank.C.X)+crank.H.X-10.38f)<.001f &&
+        Enumerable.Range(1,3).All(i=>openings[$"D{i}-{letter}"].GetProperty("properties")
+            .GetProperty("securityLock").GetBoolean()==(i==1)),
+        side+" recessed external vent control and D1-only security");
+
     var sills=boxes.Where(b=>b.Name.StartsWith("outfit-AIRLOCK_") && b.Name.Contains(side+"-threshold-")).ToArray();
     var sillHeight=protection.GetProperty("sill").GetSingle();
     var clearances=ratedDoors.Where(k=>k.Key.StartsWith("D") && k.Key.EndsWith(side=="port" ? "-P":"-S")).ToArray();
