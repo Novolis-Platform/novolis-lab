@@ -34,6 +34,8 @@ On contact the helm measures collar arrest force `F = m |v_collar| / 0.40 s` and
 
 EMPTY carries 180 t of propellant; LOADED and ASYM carry 360 t. Thrusters burn at Isp 280 s. RESET and a mass change refill the tanks.
 
+The right-hand station shows RANGE, CLOSING against the corridor limit, LATERAL, OFFSET, ALIGN, CAPTURE, propellant, and body rates as instrument tiles with bars and lamps. The ENG panel carries the RCS board: each thruster is a nozzle, and a firing jet grows with thrust percent and fades along a gradient. Wireframe plumes on the hull follow the same fractions.
+
 The THC/RHC sticks, Z slider, yaw slider, throttle, and HELM IN readout follow the live command, including agent `helm.set` and keyboard. Grabbing a stick returns that control to the panel.
 
 ## Agent

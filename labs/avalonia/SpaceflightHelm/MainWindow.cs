@@ -39,6 +39,8 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _propellant = new();
     private readonly TextBlock _thrusters = new();
     private readonly TextBlock _input = new();
+    private readonly HelmInstrumentPanel _instruments = new();
+    private readonly HelmThrusterBoard _rcsBoard = new();
     private bool _syncingZ;
     private bool _zEnableUser;
     private readonly GainControl _engGain;
@@ -239,16 +241,23 @@ internal sealed class MainWindow : Window
             Children = { cameraLabel, camFwd, camChase, camDock },
         };
 
+        _target.IsVisible = false;
+        _clamps.IsVisible = false;
+        _propellant.IsVisible = false;
+        _flight.IsVisible = false;
+        _input.IsVisible = false;
+        _thrusters.IsVisible = false;
+        _demand.IsVisible = false;
         var right = new ScrollViewer
         {
-            Width = 340,
+            Width = 360,
             Margin = new Thickness(8, 8, 12, 8),
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Content = new StackPanel
             {
-                Spacing = 10,
-                Children = { _target, _clamps, _propellant, _flight, _input, _thrusters, _demand },
+                Spacing = 0,
+                Children = { _instruments, _target, _clamps, _propellant, _flight, _input, _thrusters, _demand },
             },
         };
 
@@ -259,14 +268,22 @@ internal sealed class MainWindow : Window
 
         var top = new Grid
         {
-            ColumnDefinitions = ColumnDefinitions.Parse("*,340"),
+            ColumnDefinitions = ColumnDefinitions.Parse("*,360"),
             MinHeight = 280,
         };
         top.Children.Add(viewColumn);
         Grid.SetColumn(right, 1);
         top.Children.Add(right);
 
-        var eng = Module("ENG", _engGain, _throttle, labeled("CMD/ACT"));
+        AgentProperties.SetId(_rcsBoard, "helm.rcsBoard");
+        _rcsBoard.Width = 312;
+        _rcsBoard.Height = 176;
+        var eng = Module("ENG", _engGain, new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 10,
+            Children = { _throttle, _rcsBoard },
+        }, labeled("CMD/ACT"));
         var thc = Module("THC", _transGain, new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -461,6 +478,8 @@ internal sealed class MainWindow : Window
             $"THC  {Format(snap.DeliveredForce)} N{Environment.NewLine}" +
             $"RHC  {Format(snap.DeliveredTorque)} N·m";
         _thrusters.Text = FormatThrusters(snap.Thrusters);
+        _instruments.Apply(snap);
+        _rcsBoard.Apply(snap.Thrusters);
     }
 
     private bool PanelHeld() =>

@@ -24,6 +24,7 @@ internal sealed class HelmScene
     public GroupNode VelocityRoot { get; }
     public GroupNode InertialRoot { get; }
     public MeshNode VelocityArrow { get; }
+    public MeshNode[] Plumes { get; }
 
     public HelmScene()
     {
@@ -87,6 +88,13 @@ internal sealed class HelmScene
         PortDockCamera = CreateDockCamera("PortDockCamera", CraftRoot.Id, cameraMaterial.Id, HelmDockingTarget.PortDockCameraBody);
         StarboardDockCamera = CreateDockCamera("StarboardDockCamera", CraftRoot.Id, cameraMaterial.Id, HelmDockingTarget.StarboardDockCameraBody);
         ForwardCamera = CreateDockCamera("ForwardCamera", CraftRoot.Id, cameraMaterial.Id, HelmDockingTarget.ForwardCameraBody);
+        var plumeMaterial = new MaterialNode
+        {
+            Name = "ThrusterPlume",
+            ParentId = root.Id,
+            Color = [0.45f, 0.88f, 1f],
+        };
+        Plumes = CreatePlumes(CraftRoot.Id, plumeMaterial.Id);
         StationRoot = new GroupNode { Name = "Station", ParentId = root.Id };
         VelocityRoot = new GroupNode { Name = "Velocity", ParentId = root.Id };
         InertialRoot = new GroupNode { Name = "Inertial", ParentId = root.Id };
@@ -99,10 +107,11 @@ internal sealed class HelmScene
         };
         Document.Nodes.AddRange(
         [
-            root, CraftRoot, Hull, PortCollarMaterial, AirlockMaterial, starboardMaterial, hatchMaterial, cameraMaterial, hullMaterial, stationMaterial,
+            root, CraftRoot, Hull, PortCollarMaterial, AirlockMaterial, starboardMaterial, hatchMaterial, cameraMaterial, hullMaterial, stationMaterial, plumeMaterial,
             PortCollar, PortHatch, StarboardCollar, StarboardHatch, PortDockCamera, StarboardDockCamera, ForwardCamera,
             StationRoot, VelocityRoot, InertialRoot, VelocityArrow,
         ]);
+        Document.Nodes.AddRange(Plumes);
         AddStation(stationMaterial.Id);
         AddInertialTriad();
         InertialRoot.Visible = false;
@@ -166,6 +175,51 @@ internal sealed class HelmScene
 
         InertialRoot.Transform.Position = [position.X, position.Y, position.Z];
         InertialRoot.Transform.RotationDeg = [0, 0, 0];
+        ApplyPlumes(snapshot.Thrusters);
+    }
+
+    private void ApplyPlumes(HelmThrusterSample[] samples)
+    {
+        var craft = HelmDartDefinition.Instance.Thrusters;
+        for (var i = 0; i < Plumes.Length; i++)
+        {
+            var plume = Plumes[i];
+            var fraction = i < samples.Length ? samples[i].Fraction : 0;
+            plume.Visible = fraction >= 0.02;
+            if (!plume.Visible)
+                continue;
+
+            var def = craft[i];
+            var exhaust = Vector3.Normalize(-def.ForceDirectionBody);
+            var length = (float)(6.0 + 28.0 * Math.Clamp(fraction, 0, 1));
+            var width = (float)(1.1 + 2.6 * Math.Clamp(fraction, 0, 1));
+            var center = CraftFrame.ToModeling(def.PositionBody + exhaust * (length * 0.5f));
+            var direction = CraftFrame.ToModeling(exhaust);
+            plume.Size = [width, length, width];
+            plume.Transform.Position = [center.X, center.Y, center.Z];
+            plume.Transform.RotationDeg = AlignYTo(direction);
+        }
+    }
+
+    private static MeshNode[] CreatePlumes(Guid parentId, Guid materialId)
+    {
+        var craft = HelmDartDefinition.Instance.Thrusters;
+        var plumes = new MeshNode[craft.Count];
+        for (var i = 0; i < craft.Count; i++)
+        {
+            plumes[i] = new MeshNode
+            {
+                Name = $"Plume-{craft[i].Id}",
+                ParentId = parentId,
+                Primitive = MeshPrimitiveKind.Cone,
+                Size = [0.4f, 1.4f, 0.4f],
+                Segments = 10,
+                MaterialId = materialId,
+                Visible = false,
+            };
+        }
+
+        return plumes;
     }
 
     public static void CameraPose(

@@ -83,6 +83,8 @@ internal sealed class HelmViewport : Panel
             _session.Evaluator.NotifyNodeChanged(_scene.PortDockCamera);
             _session.Evaluator.NotifyNodeChanged(_scene.StarboardDockCamera);
             _session.Evaluator.NotifyNodeChanged(_scene.ForwardCamera);
+            foreach (var plume in _scene.Plumes)
+                _session.Evaluator.NotifyNodeChanged(plume);
             _session.Evaluator.NotifyNodeChanged(_scene.StationRoot);
             _session.Evaluator.NotifyNodeChanged(_scene.StationHull);
             _session.Evaluator.NotifyNodeChanged(_scene.AirlockCollar);
