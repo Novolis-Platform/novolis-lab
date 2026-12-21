@@ -73,6 +73,55 @@ internal static class CadFabPartCollector
             }
         }
 
+        if(Session.CalypsoInputs.Crown)
+        {
+            foreach(var item in doc.Entities.Where(p=>p.Name is not null))
+            {
+                var name=item.Name!;
+                if(name.StartsWith("liner-") && item.MeshVertices is {Count:>0} vertices)
+                {
+                    // Cut the smaller (outer / aft) face. The full mesh retains
+                    // the haunch bevel and the change in slope at each station.
+                    var cap=name.StartsWith("liner-cap-");
+                    var id="P-WALL-"+Sanitize(name);
+                    var x=vertices.Average(p=>p[0]);var y=vertices.Average(p=>p[1]);
+                    var z=vertices.Average(p=>p[2]);
+                    List<(float X,float Y)> profile;
+                    if(cap) profile=vertices.Skip(vertices.Count/2).Select(p=>(p[0]-x,p[1]-y)).ToList();
+                    else
+                    {
+                        var face=vertices.Where(p=>Math.Abs(p[0])==vertices.Max(v=>Math.Abs(v[0])))
+                            .GroupBy(p=>p[2]).OrderByDescending(g=>g.Key).ToList();
+                        profile=[(z-face[0].Key,face[0].Min(p=>p[1])-y),(z-face[^1].Key,face[^1].Min(p=>p[1])-y),
+                            ..face.AsEnumerable().Reverse().Select(g=>(z-g.Key,g.Max(p=>p[1])-y))];
+                    }
+                    var area=Math.Abs(profile.Select((p,i)=>p.X*profile[(i+1)%profile.Count].Y-p.Y*profile[(i+1)%profile.Count].X).Sum())/2;
+                    if(area<=0 || !seenParts.Add(id))throw new InvalidDataException(id);
+                    DxfWriter.WritePolyline(Path.Combine(cutWallDir,id+".dxf"),profile);
+                    cuts.Add(new FabCutProfile{PartId=id,OuterLoop=profile,AreaM2=area,BendAllowed=false});
+                    var material=CalypsoMaterialMap.Designation("partition");
+                    var mass=area*WallThickness*CalypsoMaterialMap.DensityKgM3("partition");
+                    parts.Add(new FabPart{PartId=id,Process=FabPartProcess.Cut,ThicknessM=WallThickness,
+                        SourceDrawing="CAL-INT-GA-001.json",LockRef=name,MaterialDesignation=material,
+                        CutFileRelative=$"cuts/partition/{id}.dxf",MassKg=mass,CadEntityName=name});
+                    bomLines.Add(new PlateBomLine(id,"partition",area,WallThickness,1,mass,material));
+                    sequence.Add(MakeInstance(id,sequenceIndex++,x,y,loa/2-z,loa));
+                }
+                else if(name.StartsWith("wc-") || name.StartsWith("aft-") || name.StartsWith("recreation-") ||
+                    name is "brown-water-tank" or "ext-access-leaf-CARGO-AFT" || name.EndsWith("-swing-leaf") ||
+                    name.Contains("-pressure-leaf-"))
+                {
+                    var id="P-FIT-"+Sanitize(name);
+                    var pts=item.MeshVertices is {Count:>0} mesh ? mesh : item.Points;
+                    if(pts is not {Count:>0} || !seenParts.Add(id))throw new InvalidDataException(id);
+                    var centre=item.Kind=="box" ? pts[0] : Enumerable.Range(0,3).Select(i=>pts.Average(p=>p[i])).ToArray();
+                    // Envelopes are not solid steel. Do not invent rated masses.
+                    parts.Add(new FabPart{PartId=id,Process=FabPartProcess.Install,SourceDrawing="CAL-INT-GA-001.json",
+                        MaterialDesignation="Installation envelope / mass unassigned",LockRef=name,CadEntityName=name,MassKg=0});
+                    sequence.Add(MakeInstance(id,sequenceIndex++,centre[0],centre[1],loa/2-centre[2],loa));
+                }
+            }
+        }
         foreach (var e in doc.Entities.Where(e => string.Equals(e.Kind, "wall", StringComparison.OrdinalIgnoreCase)))
         {
             // Temporary vacuum-hatch hosts are CAD scaffolding, not cut plates.

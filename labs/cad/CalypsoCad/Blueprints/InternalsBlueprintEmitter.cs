@@ -99,6 +99,7 @@ internal static class InternalsBlueprintEmitter
         var drawW = FrameW - TbW - 16;
         var drawH = FrameH - 16;
 
+        drawH -= TbH + 90;
         var profileH = drawH * 0.42;
         var planH = drawH * 0.52;
         var gap = drawH * 0.06;
@@ -138,7 +139,7 @@ internal static class InternalsBlueprintEmitter
         var drawY = FrameY + 8;
         var drawW = FrameW - TbW - 16;
         var drawH = FrameH - 16;
-        var rowH = (drawH - 24) / 3.0;
+        var rowH = (drawH - TbH - 94) / 3.0;
 
         var dwg = mode == DeckAnnotMode.CadDimensions ? "CAL-INT-DK-001" : "CAL-INT-DK-002";
         var title = mode == DeckAnnotMode.CadDimensions ? "DECK PLANS — DIMENSIONS" : "DECK PLANS — C0n OVERLAY";
@@ -156,7 +157,7 @@ internal static class InternalsBlueprintEmitter
             var (d, name) = decks[i];
             var y = drawY + i * rowH;
             ViewLabel(sb, drawX, y + 10, name);
-            DrawDeckPlan(sb, L, d, drawX + 10, y + 16, drawW - 20, rowH - 22, out _, mode);
+            DrawDeckPlan(sb, L, d, drawX + 10, y + 16, drawW - 20, rowH - 22, out _, mode, 4);
         }
 
         var notes = mode == DeckAnnotMode.CadDimensions
@@ -192,10 +193,10 @@ internal static class InternalsBlueprintEmitter
 
         var sb = new StringBuilder(64_000);
         BeginSvg(sb, dwg, title, L);
-        SheetChrome(sb, dwg, title, $"FULL-SCALE DECK PLAN · DK {DeckLabel(deck)}", "1:175", L);
+        SheetChrome(sb, dwg, title, $"FULL-SCALE DECK PLAN · DK {DeckLabel(deck)}", "1:125", L);
         ViewLabel(sb, drawX, drawY + 10, viewName);
         DrawDeckPlan(sb, L, deck, drawX + 10, drawY + 18, drawW - 20, drawH - 100, out var sPlan,
-            DeckAnnotMode.CadDimensions);
+            DeckAnnotMode.CadDimensions, 8);
         ScaleCallout(sb, drawX + 10, FrameY + FrameH - TbH - 82, sPlan, "PLAN");
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 72, 280, 64, new[]
         {
@@ -218,7 +219,7 @@ internal static class InternalsBlueprintEmitter
 
         var sb = new StringBuilder(48_000);
         BeginSvg(sb, "CAL-INT-PRF-001", "SIDE ELEVATION (CL)", L);
-        SheetChrome(sb, "CAL-INT-PRF-001", "SIDE ELEVATION", "PROFILE ON CL · DECKS FROM CADJSON", "1:175", L);
+        SheetChrome(sb, "CAL-INT-PRF-001", "SIDE ELEVATION", "PROFILE ON CL · DECKS FROM CADJSON", "1:125", L);
         ViewLabel(sb, drawX, drawY + 10, "A — SIDE ELEVATION (CL) FULL");
         DrawProfile(sb, L, drawX + 10, drawY + 18, drawW - 20, drawH - 100, sandwiches, out var sProf);
         ScaleCallout(sb, drawX + 10, FrameY + FrameH - TbH - 82, sProf, "PROFILE");
@@ -329,6 +330,31 @@ internal static class InternalsBlueprintEmitter
         DrawOpeningElevation(sb, tableX + 160, elevY + 16, 2.0, 2.1, "CORR / WT 2.0×2.1");
         DrawOpeningElevation(sb, tableX + 320, elevY + 16, 1.2, 2.15, "PASSAGE PORTAL 2.15 CLR H");
 
+        if(Session.CalypsoInputs.Crown)
+        {
+            // Horizontal cut through the generated D2 male and female sections.
+            // At this magnification the entire thickness fits in 42 mm.
+            var left=tableX+387;
+            var centre=elevY+49;
+            var leaves=L.Generated.Entities.Where(e=>e.Name!.StartsWith("D2-P-pressure-leaf-")).ToArray();
+            var x0=leaves.Average(e=>e.Points![0][0]);
+            var z0=leaves[0].Points![0][2];
+            sb.Append($"<text x='{F(left)}' y='{F(elevY+9)}' class='anno'>D2 / HORIZONTAL CUT / CENTRE JOINT</text>");
+            foreach(var item in leaves)
+            {
+                var vertices=item.MeshVertices!;
+                var indexes=item.MeshIndices!;
+                var colour=item.Name!.EndsWith("--1") ? "#165d89" : "#087769";
+                for(int i=0;i<indexes.Count;i+=3)
+                {
+                    var tri=indexes.Skip(i).Take(3).Select(k=>vertices[k]).ToArray();
+                    if(tri.Any(p=>p[1]<item.Points![0][1])) continue;
+                    var uv=tri.Select(p=>$"{F(left+48+Math.Clamp((p[0]-x0)*700,-40,40))},{F(centre-(p[2]-z0)*700)}");
+                    sb.Append($"<polygon points='{string.Join(" ",uv)}' fill='{colour}' stroke='{colour}' stroke-width='.1'/>");
+                }
+            }
+            sb.Append($"<text x='{F(left)}' y='{F(centre+29)}' class='anno'>FULL HEIGHT / 14 mm TONGUE / ENDS CROPPED</text>");
+        }
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 70, 300, 62, new[]
         {
             "1. SCHEDULE AUTHORITY: CAL-INT-GA-001.json hatches[].",
@@ -349,7 +375,7 @@ internal static class InternalsBlueprintEmitter
 
         var sb = new StringBuilder(48_000);
         BeginSvg(sb, "CAL-INT-HOLD-001", "CARGO HOLD ARRANGEMENT", L);
-        SheetChrome(sb, "CAL-INT-HOLD-001", "CARGO HOLD", "HOLD PACK · C40 · AFT DOOR", "1:125", L);
+        SheetChrome(sb, "CAL-INT-HOLD-001", "CARGO HOLD", "HOLD PACK · C40 · AFT DOOR", "1:100 / 1:250", L);
         ViewLabel(sb, drawX, drawY + 10, "F — HOLD PACK (PLAN) FULL");
         DrawHoldPlan(sb, L, drawX + 20, drawY + 24, drawW - 40, drawH * 0.48, out var sHold);
         ScaleCallout(sb, drawX + 20, drawY + drawH * 0.48 + 20, sHold, "HOLD");
@@ -357,7 +383,7 @@ internal static class InternalsBlueprintEmitter
         // Hold footprint on deck −1 context strip
         ViewLabel(sb, drawX, drawY + drawH * 0.55, "G — HOLD IN DECK −1 CONTEXT");
         DrawDeckPlan(sb, L, -1, drawX + 10, drawY + drawH * 0.55 + 12, drawW - 20, drawH * 0.20, out _,
-            DeckAnnotMode.CadDimensions);
+            DeckAnnotMode.CadDimensions, 4);
 
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 72, 300, 64, new[]
         {
@@ -431,9 +457,9 @@ internal static class InternalsBlueprintEmitter
         StringBuilder sb, LockSnapshot L, double x, double y, double w, double h,
         IReadOnlyList<CadJsonStructureQuery.SandwichPanel> sandwiches, out double scale)
     {
-        scale = Math.Min(w / L.Loa, h / L.Oah) * 0.92;
+        scale = h > 350 ? 8 : 5;
         var ox = x + (w - L.Loa * scale) * 0.5;
-        var oy = y + h - 8; // keel baseline
+        var oy = y + (h + L.Oah * scale) / 2; // centre the elevation clear of the notes
 
         // CL long-dashed dotted (ISO centre line)
         CenterLine(sb, ox, oy - L.Oah * scale * 0.5, ox + L.Loa * scale, oy - L.Oah * scale * 0.5);
@@ -468,7 +494,16 @@ internal static class InternalsBlueprintEmitter
             {
                 // Open outline so the profile does not imply a ceiling plate.
                 sb.Append($"<path d='M{F(x0)} {F(y0)}V{F(y1)}H{F(x1)}V{F(y0)}' fill='none' stroke='#146455' stroke-width='.5'/>");
-                sb.Append($"<text x='{F((x0+x1)/2)}' y='{F((y0+y1)/2)}' class='room' text-anchor='middle'>HOLD / {Nice(c.Up1-c.Up0)} m TO IML</text>");
+                sb.Append($"<text x='{F((x0+x1)/2)}' y='{F(y0+scale*1.5)}' class='room' text-anchor='middle'>HOLD / {Nice(c.Up1-c.Up0)} m TO IML</text>");
+                double factor=scale;
+                foreach(var item in L.Generated.Entities.Where(e=>e.Kind=="box" && e.Points is {Count:2} &&
+                    (e.Name!.StartsWith("C40-c") || e.Name.StartsWith("cargo-catwalk-") || e.Name.StartsWith("recreation-"))))
+                {
+                    var a=item.Points![0];var r=item.Points[1];
+                    if(Math.Abs(a[0])>r[0]+.001f) continue;
+                    string color=item.Name!.StartsWith("C40") ? "#b9cbd4" : "#187368";
+                    sb.Append($"<rect x='{F(ox+(L.Loa/2+a[2]-r[2])*factor)}' y='{F(oy-(a[1]+r[1])*factor)}' width='{F(2*r[2]*factor)}' height='{F(2*r[1]*factor)}' fill='{color}' stroke='#305164' stroke-width='.25'/>");
+                }
                 continue;
             }
             sb.Append(
@@ -490,9 +525,9 @@ internal static class InternalsBlueprintEmitter
     }
 
     private static void DrawDeckPlan(StringBuilder sb, LockSnapshot L, int deck, double x, double y, double w, double h,
-        out double scale, DeckAnnotMode mode = DeckAnnotMode.CadDimensions)
+        out double scale, DeckAnnotMode mode = DeckAnnotMode.CadDimensions, double millimetresPerMetre = 5)
     {
-        scale = Math.Min(w / L.Loa, h / L.Beam) * 0.90;
+        scale = millimetresPerMetre;
         var ox = x + (w - L.Loa * scale) * 0.5;
         var oy = y + h * 0.5; // CL
 
@@ -854,7 +889,7 @@ internal static class InternalsBlueprintEmitter
         var packL = hold.HoldL;
         var plan=L.Generated.Entities.First(e=>e.Kind=="space" && e.Name=="HOLD").Points!;
         var packW=plan.Max(p=>p[0])-plan.Min(p=>p[0]);
-        scale=Math.Min(w/(packL+hold.ApronD),h/packW)*.82;
+        scale=h>=158 ? 10 : 8;
         var doorX=x+hold.ApronD*scale+5;
         var oy=y+h/2;
         var s=scale;
@@ -887,9 +922,9 @@ internal static class InternalsBlueprintEmitter
             upMax = L.Oah;
         }
 
-        var scale = Math.Min(w / (hb * 2.2), h / (upMax - upMin + 0.8)) * 0.88;
+        const double scale = 5;
         var ox = x + w * 0.5;
-        var oy = y + h - 10; // keel
+        var oy = y + (h + L.Oah * scale) / 2; // keel
 
         var top = oy - upMax * scale;
         var bot = oy - upMin * scale;
@@ -1002,7 +1037,7 @@ internal static class InternalsBlueprintEmitter
     private static void HighlightCorrTracks(
         StringBuilder sb, LockSnapshot L, double x, double y, double w, double h)
     {
-        var scale = Math.Min(w / L.Loa, h / L.Beam) * 0.90;
+        const double scale = 5;
         var ox = x + (w - L.Loa * scale) * 0.5;
         var oy = y + h * 0.5;
         if (L.CorrZ1 <= L.CorrZ0)
