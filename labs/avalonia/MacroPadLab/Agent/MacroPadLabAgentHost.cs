@@ -65,6 +65,7 @@ internal sealed class MacroPadLabAgentHost : IAgentHost
                 Action(MacroPadLabActionIds.WriteLighting, "Write lighting", loaded, approval: true),
                 Action(MacroPadLabActionIds.SetLed, "Stage one LED", loaded),
                 Action(MacroPadLabActionIds.WriteLeds, "Write LED map", loaded, approval: true),
+                Action(MacroPadLabActionIds.Sos, "Blink SOS", loaded, approval: true),
                 Action(MacroPadLabActionIds.StageMacro, "Stage macro", loaded),
                 Action(MacroPadLabActionIds.WriteMacros, "Write macros", loaded, approval: true),
                 Action(MacroPadLabActionIds.Verify, "Verify live pad", true),
@@ -121,6 +122,7 @@ internal sealed class MacroPadLabAgentHost : IAgentHost
                         RequireByte(command, "green"),
                         RequireByte(command, "blue")),
                     MacroPadLabActionIds.WriteLeds => _window.AgentWriteLeds(),
+                    MacroPadLabActionIds.Sos => _window.AgentBlinkSos(),
                     MacroPadLabActionIds.StageMacro => _window.AgentStageMacro(
                         RequireInt(command, "slot"),
                         command.Get("events") ?? string.Empty),

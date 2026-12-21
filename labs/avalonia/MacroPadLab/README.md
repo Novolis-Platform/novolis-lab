@@ -20,6 +20,9 @@ explicit flash write.
 A key can play a stored macro by choosing action type `0x07` and a macro slot.
 The Macros tab edits press/release events and delays, then writes the packed
 tables. The LED map tab edits the 16 per-key colors used by the Custom effect.
+Applying a pad color writes that map, because lighting-effect RGB does not
+recolor the keys. “Blink SOS” is the color acceptance check: blue blue blue,
+red red red, blue blue blue, then the previous map is restored.
 
 The lab exposes the Avalonia UI agent on pipe
 `novolis-avalonia-agent-macropadlab` and the domain agent surface on
@@ -28,6 +31,7 @@ The lab exposes the Avalonia UI agent on pipe
 ```powershell
 curl http://127.0.0.1:18801/agent/snapshot
 curl -X POST http://127.0.0.1:18801/agent/command -H "content-type: application/json" -d "{\"actionId\":\"pad.verify\"}"
+curl -X POST http://127.0.0.1:18801/agent/command -H "content-type: application/json" -d "{\"actionId\":\"pad.sos\",\"approvalToken\":\"sos\"}"
 ```
 
 Run locally with:

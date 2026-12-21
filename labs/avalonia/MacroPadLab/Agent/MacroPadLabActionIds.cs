@@ -14,6 +14,7 @@ internal static class MacroPadLabActionIds
     public const string WriteLighting = "pad.writeLighting";
     public const string SetLed = "pad.setLed";
     public const string WriteLeds = "pad.writeLeds";
+    public const string Sos = "pad.sos";
     public const string StageMacro = "pad.stageMacro";
     public const string WriteMacros = "pad.writeMacros";
     public const string Verify = "pad.verify";

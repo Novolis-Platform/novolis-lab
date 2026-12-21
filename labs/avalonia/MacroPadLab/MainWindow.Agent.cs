@@ -137,7 +137,7 @@ internal sealed partial class MainWindow
                 mode ?? _lightingSettings.EffectMode,
                 brightness ?? _lightingSettings.MasterBrightness,
                 speed ?? _lightingSettings.AnimationSpeed);
-            WriteLightingCore(settings);
+            ApplyPadColor(settings, paintAllKeys: true);
             BumpAgentRevision();
             return _statusText.Text ?? DescribeLightingSettings(_lightingSettings);
         });
@@ -156,6 +156,15 @@ internal sealed partial class MainWindow
             SelectLed(key);
             BumpAgentRevision();
             return $"Staged key {key + 1} LED {_ledColors[key]}.";
+        });
+
+    internal string AgentBlinkSos() =>
+        InvokeAgent(() =>
+        {
+            EnsureLoaded();
+            BlinkSosAsync(confirm: false).GetAwaiter().GetResult();
+            BumpAgentRevision();
+            return _statusText.Text ?? "SOS blink finished.";
         });
 
     internal string AgentWriteLeds() =>
@@ -264,6 +273,7 @@ internal sealed partial class MainWindow
         AgentProperties.SetId(_writeAllButton, "pad.writeStaged");
         AgentProperties.SetId(_writeLightingButton, "pad.writeLighting");
         AgentProperties.SetId(_readLightingButton, "pad.readLighting");
+        AgentProperties.SetId(_sosButton, "pad.sos");
         AgentProperties.SetId(_statusText, "pad.status");
     }
 
@@ -278,7 +288,7 @@ internal sealed partial class MainWindow
 
     private void BumpAgentRevision() => _agentRevision++;
 
-    private void WriteLightingCore(KeytronLegacyLightingSettings settings)
+    private void ApplyPadColor(KeytronLegacyLightingSettings settings, bool paintAllKeys)
     {
         if (_legacySession is null)
         {
@@ -286,18 +296,155 @@ internal sealed partial class MainWindow
                 "Read the connected F_K16 configuration before applying lighting.");
         }
 
-        _legacyLighting = _legacySession.WriteLighting(settings);
+        var (red, green, blue) = settings.ToRgb();
+        var custom = settings with
+        {
+            Mode = (byte)KeytronLegacyLedEffectMode.Custom,
+            Custom = true,
+        };
+        _legacyLighting = _legacySession.WriteLighting(custom);
+        _legacyLighting = _legacySession.ReadLighting();
         if (_legacyLighting.TryGetSettings(out var accepted))
         {
-            settings = accepted;
+            custom = accepted;
         }
 
-        _lightingSettings = settings;
+        if (paintAllKeys)
+        {
+            var color = new KeytronLegacyLedColor(red, green, blue);
+            _ledColors = Enumerable.Repeat(color, 16).ToArray();
+            _legacySession.WriteLedMap(_ledColors);
+            _ledColors = _legacySession.ReadLedMap().ToArray();
+            if (_ledColors.Any(item => item != color))
+            {
+                throw new InvalidOperationException(
+                    "LED map readback did not match the requested pad color.");
+            }
+
+            RefreshLedButtons();
+            SelectLed(_selectedLed);
+        }
+
+        _lightingSettings = custom;
         ApplyLightingSettingsToEditor();
         SetStatus(
-            $"Lighting command completed ({DescribeLightingSettings(settings)}).",
+            $"Pad color applied: RGB {red}, {green}, {blue}.",
             Profile.AccentFillBrush);
-        AppendDiagnostic($"FACTORY LIGHTING WRITE: {_legacyLighting.RawHex}");
+        AppendDiagnostic(
+            $"FACTORY LIGHTING WRITE: {_legacyLighting.RawHex}{Environment.NewLine}" +
+            $"FACTORY LED MAP: {string.Join(" ", _ledColors.Select(color => Convert.ToHexString(color.ToByteArray())))}");
         UpdateRawKvp();
+    }
+
+    private async Task BlinkSosAsync(bool confirm = true)
+    {
+        if (_legacySession is null)
+        {
+            SetStatus("Read the F_K16 before blinking SOS.", Profile.WarningBrush);
+            return;
+        }
+
+        if (confirm
+            && !await ConfirmAsync(
+                "Blink SOS?",
+                "Blink blue blue blue, red red red, blue blue blue on the F_K16, then restore the current colors?"))
+        {
+            return;
+        }
+
+        var previousMap = _legacySession.ReadLedMap().ToArray();
+        var previousLighting = _lightingSettings;
+        var verified = new List<string>();
+        try
+        {
+            SetStatus("Blinking SOS…", Profile.WarningBrush);
+            ApplyPadColor(
+                KeytronLegacyLightingSettings.FromRgb(
+                    0,
+                    0,
+                    255,
+                    (byte)KeytronLegacyLedEffectMode.Custom,
+                    previousLighting.MasterBrightness == 0
+                        ? (byte)0x6F
+                        : previousLighting.MasterBrightness,
+                    previousLighting.AnimationSpeed),
+                paintAllKeys: false);
+
+            for (var index = 0; index < SosBlinkPattern.Pulses.Count; index++)
+            {
+                var pulse = SosBlinkPattern.Pulses[index];
+                WriteSolidLedMap(pulse.Color);
+                verified.Add(
+                    $"{pulse.Letter}:{Convert.ToHexString(pulse.Color.ToByteArray())}");
+                Thread.Sleep(pulse.OnMilliseconds);
+                WriteSolidLedMap(SosBlinkPattern.Off);
+                if (index < SosBlinkPattern.Pulses.Count - 1)
+                {
+                    var next = SosBlinkPattern.Pulses[index + 1];
+                    Thread.Sleep(
+                        next.Letter == pulse.Letter
+                            ? SosBlinkPattern.GapMilliseconds
+                            : SosBlinkPattern.LetterGapMilliseconds);
+                }
+            }
+
+            RestoreLedMap(previousMap);
+            ApplyPadColor(previousLighting, paintAllKeys: false);
+            RestoreLedMap(previousMap);
+            var summary = "SOS " + string.Join(" ", verified);
+            SetStatus(summary + " restored.", Profile.AccentFillBrush);
+            AppendDiagnostic(summary);
+            AppendActivity(summary);
+            UpdateRawKvp();
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                RestoreLedMap(previousMap);
+                ApplyPadColor(previousLighting, paintAllKeys: false);
+                RestoreLedMap(previousMap);
+            }
+            catch (Exception restoreException)
+            {
+                AppendDiagnostic(restoreException.ToString());
+            }
+
+            SetStatus($"SOS blink failed: {exception.Message}", Profile.DangerBrush);
+            AppendDiagnostic(exception.ToString());
+        }
+    }
+
+    private void WriteSolidLedMap(KeytronLegacyLedColor color)
+    {
+        if (_legacySession is null)
+        {
+            throw new InvalidOperationException("The F_K16 session is closed.");
+        }
+
+        var map = Enumerable.Repeat(color, 16).ToArray();
+        _legacySession.WriteLedMap(map);
+        var verified = _legacySession.ReadLedMap();
+        if (verified.Any(item => item != color))
+        {
+            throw new InvalidOperationException(
+                $"LED map readback did not match {color}.");
+        }
+
+        _ledColors = verified.ToArray();
+        RefreshLedButtons();
+    }
+
+    private void RestoreLedMap(IReadOnlyList<KeytronLegacyLedColor> colors)
+    {
+        if (_legacySession is null)
+        {
+            throw new InvalidOperationException("The F_K16 session is closed.");
+        }
+
+        _legacySession.WriteLedMap(colors);
+        _ledColors = _legacySession.ReadLedMap().ToArray();
+        RefreshLedButtons();
+        SelectLed(_selectedLed);
     }
 }

@@ -17,7 +17,7 @@ internal sealed partial class MainWindow
         Margin = new Thickness(0, 6, 0, 12),
     };
     private readonly List<Button> _ledButtons = [];
-    private readonly ColorPicker _ledColor = CreateCompactColorPicker(Colors.Lime);
+    private readonly CompactColorEditor _ledColor = new(Colors.Lime);
     private readonly TextBlock _ledSummary = new()
     {
         Text = "Read the F_K16 to load the 16 per-key colors.",
@@ -61,7 +61,19 @@ internal sealed partial class MainWindow
         }
 
         _macroSlot.SelectionChanged += (_, _) => ShowSelectedMacro();
-        return new StackPanel
+        var buttons = new StackPanel
+        {
+            Spacing = 8,
+            Margin = new Thickness(0, 8, 0, 0),
+            Children =
+            {
+                CreateButton("Apply color to selected key", (_, _) => ApplySelectedLedColor()),
+                CreateButton("Apply color to every key", (_, _) => ApplyLedColorToAllKeys()),
+                CreateButton("Write LED map", async (_, _) => await WriteLedMapAsync()),
+                CreateButton("Blink SOS", async (_, _) => await BlinkSosAsync()),
+            },
+        };
+        var body = new StackPanel
         {
             Spacing = 8,
             Children =
@@ -70,17 +82,26 @@ internal sealed partial class MainWindow
                 new TextBlock
                 {
                     Text = "Custom lighting uses one RGB color per key. Select a key, pick a color, " +
-                        "then write the map. The live pad currently stores green on every key.",
+                        "then write the map. Blink SOS is the color-update acceptance check.",
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = Profile.MutedBrush,
                 },
                 _ledSummary,
                 _ledMapGrid,
                 Field("Selected key color", _ledColor),
-                CreateButton("Apply color to selected key", (_, _) => ApplySelectedLedColor()),
-                CreateButton("Write LED map", async (_, _) => await WriteLedMapAsync()),
             },
         };
+        var panel = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(buttons);
+        panel.Children.Add(
+            new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = body,
+            });
+        return panel;
     }
 
     private Control BuildMacroPanel() =>
@@ -153,6 +174,15 @@ internal sealed partial class MainWindow
     {
         var color = _ledColor.Color;
         _ledColors[_selectedLed] = new KeytronLegacyLedColor(color.R, color.G, color.B);
+        RefreshLedButtons();
+        SelectLed(_selectedLed);
+    }
+
+    private void ApplyLedColorToAllKeys()
+    {
+        var color = _ledColor.Color;
+        var led = new KeytronLegacyLedColor(color.R, color.G, color.B);
+        _ledColors = Enumerable.Repeat(led, 16).ToArray();
         RefreshLedButtons();
         SelectLed(_selectedLed);
     }

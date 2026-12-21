@@ -51,13 +51,14 @@ internal sealed partial class MainWindow : Window
     private readonly ComboBox _lightingMode;
     private readonly Slider _lightingBrightness;
     private readonly Slider _lightingSpeed;
-    private readonly ColorPicker _lightingColor;
+    private readonly CompactColorEditor _lightingColor;
     private readonly TextBlock _lightingBrightnessValue;
     private readonly TextBlock _lightingSpeedValue;
     private readonly CheckBox _lightingCustom;
     private readonly TextBlock _lightingSummary;
     private readonly Button _readLightingButton;
     private readonly Button _writeLightingButton;
+    private readonly Button _sosButton;
     private readonly TextBox _diagnostics;
     private readonly TextBox _rawKvp;
     private readonly TextBox _activityLog;
@@ -273,7 +274,7 @@ internal sealed partial class MainWindow : Window
         };
         _lightingBrightness = CreateLightingSlider();
         _lightingSpeed = CreateLightingSlider();
-        _lightingColor = CreateCompactColorPicker(Colors.Red);
+        _lightingColor = new CompactColorEditor(Colors.Red);
         _lightingBrightnessValue = CreateLightingValueLabel();
         _lightingSpeedValue = CreateLightingValueLabel();
         _lightingCustom = new CheckBox
@@ -292,7 +293,8 @@ internal sealed partial class MainWindow : Window
         _lightingSpeed.ValueChanged += (_, _) => UpdateLightingEditorSummary();
         _lightingColor.ColorChanged += (_, _) => UpdateLightingEditorSummary();
         _readLightingButton = CreateButton("Read lighting from F_K16", ReadLighting);
-        _writeLightingButton = CreateButton("Apply lighting to F_K16", WriteLighting);
+        _writeLightingButton = CreateButton("Apply color to F_K16", WriteLighting);
+        _sosButton = CreateButton("Blink SOS", async (_, _) => await BlinkSosAsync());
         ApplyLightingSettingsToEditor();
         devicePanel.Children.Add(new Separator { Margin = new Thickness(0, 8) });
         devicePanel.Children.Add(Heading("RGB lighting"));
@@ -300,10 +302,8 @@ internal sealed partial class MainWindow : Window
             new TextBlock
             {
                 Text =
-                    "Device-wide lighting belongs to the connected F_K16, not to an " +
-                    "individual key. Effect selects the pattern, brightness is the master " +
-                    "LED level, speed affects animated effects, and custom color selects " +
-                    "the selected color. The firmware details stay in Raw KVP.",
+                    "Pick a color and apply it. The F_K16 shows color from the per-key LED map, " +
+                    "so apply writes that map and switches to Custom.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = Profile.MutedBrush,
             });
@@ -317,8 +317,7 @@ internal sealed partial class MainWindow : Window
             Field(
                 "Animation speed",
                 LightingSliderField(_lightingSpeed, _lightingSpeedValue)));
-        devicePanel.Children.Add(Field("Color", _lightingColor));
-        devicePanel.Children.Add(_lightingCustom);
+        devicePanel.Children.Add(Field("Pad color", _lightingColor));
         var lightingButtons = new StackPanel
         {
             Spacing = 8,
@@ -326,6 +325,7 @@ internal sealed partial class MainWindow : Window
             {
                 _readLightingButton,
                 _writeLightingButton,
+                _sosButton,
             },
         };
         var deviceScroll = new ScrollViewer
@@ -483,7 +483,7 @@ internal sealed partial class MainWindow : Window
             Items =
             {
                 new TabItem { Header = "Keys", Content = actionEditorPanel },
-                new TabItem { Header = "LEDs", Content = ScrollTab(BuildLedMapPanel()) },
+                new TabItem { Header = "LEDs", Content = BuildLedMapPanel() },
                 new TabItem { Header = "Macros", Content = ScrollTab(BuildMacroPanel()) },
                 new TabItem { Header = "Raw", Content = ScrollTab(rawPanel) },
                 new TabItem { Header = "Wire", Content = ScrollTab(wirePanel) },
@@ -1309,8 +1309,8 @@ internal sealed partial class MainWindow : Window
         }
 
         var confirmed = await ConfirmAsync(
-            "Write RGB lighting?",
-            $"Apply {DescribeLightingSettings(settings)} to the connected F_K16?");
+            "Apply pad color?",
+            $"Apply {DescribeLightingSettings(settings)} to the connected F_K16 LED map?");
         if (!confirmed)
         {
             AppendActivity("LIGHTING write cancelled by user.");
@@ -1319,30 +1319,12 @@ internal sealed partial class MainWindow : Window
 
         try
         {
-            SetStatus("Applying lighting to the F_K16…", Profile.WarningBrush);
+            SetStatus("Applying color to the F_K16…", Profile.WarningBrush);
             AppendActivity($"LIGHTING write requested: {DescribeLightingSettings(settings)}");
-            var requested = settings;
-            _legacyLighting = _legacySession.WriteLighting(settings);
-            var hasEcho = _legacyLighting.TryGetSettings(out var accepted);
-            if (hasEcho)
-            {
-                settings = accepted;
-            }
-
-            _lightingSettings = settings;
-            ApplyLightingSettingsToEditor();
-            var verification = hasEcho
-                ? accepted == requested
-                    ? "acknowledged: device echoed the requested settings; LED effect remains unconfirmed"
-                    : $"warning: device echoed {DescribeLightingSettings(accepted)}"
-                : "response received; firmware did not echo the full settings record";
+            ApplyPadColor(settings, paintAllKeys: true);
             SetStatus(
-                $"Lighting command completed ({verification}).",
-                Profile.WarningBrush);
-            AppendDiagnostic(
-                $"FACTORY LIGHTING WRITE: {_legacyLighting.RawHex}{Environment.NewLine}" +
-                $"LIGHTING RESULT: {verification}");
-            UpdateRawKvp();
+                $"Pad color applied: {DescribeLightingSettings(_lightingSettings)}.",
+                Profile.AccentFillBrush);
         }
         catch (Exception exception)
         {
@@ -2144,6 +2126,7 @@ internal sealed partial class MainWindow : Window
         _lightingCustom.IsEnabled = readEnabled || writeEnabled;
         _readLightingButton.IsEnabled = readEnabled;
         _writeLightingButton.IsEnabled = writeEnabled;
+        _sosButton.IsEnabled = writeEnabled;
     }
 
     private void UpdateLightingEditorSummary()
@@ -2745,23 +2728,6 @@ internal sealed partial class MainWindow : Window
         Width = Math.Min(Width, maxWidth);
         Height = Math.Min(Height, maxHeight);
     }
-
-    private static ColorPicker CreateCompactColorPicker(Color color) =>
-        new()
-        {
-            Color = color,
-            IsAlphaEnabled = false,
-            IsAlphaVisible = false,
-            IsColorPaletteVisible = false,
-            IsColorSpectrumVisible = false,
-            IsColorComponentsVisible = true,
-            IsComponentSliderVisible = true,
-            IsComponentTextInputVisible = true,
-            IsHexInputVisible = true,
-            IsColorModelVisible = false,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            MinHeight = 168,
-        };
 
     private static Control ScrollTab(Control content) =>
         new ScrollViewer

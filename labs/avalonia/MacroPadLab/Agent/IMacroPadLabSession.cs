@@ -21,6 +21,7 @@ namespace MacroPadLab.Agent;
 [AgentAction("pad.writeLighting", Summary = "Write lighting mode, brightness, speed, and RGB", Params = "mode?; brightness?; speed?; red?; green?; blue?", Capability = "pad.flash", SafetyClass = "mutate", ApprovalRequired = true, EffectPreview = "Writes F_K16 lighting to flash.")]
 [AgentAction("pad.setLed", Summary = "Stage one per-key LED color", Params = "key|0-15; red; green; blue", Capability = "pad.mutate", SafetyClass = "mutate")]
 [AgentAction("pad.writeLeds", Summary = "Write the 16-key LED map and read it back", Capability = "pad.flash", SafetyClass = "mutate", ApprovalRequired = true, EffectPreview = "Writes the F_K16 per-key LED map to flash.")]
+[AgentAction("pad.sos", Summary = "Blink SOS as blue blue blue, red red red, blue blue blue", Capability = "pad.flash", SafetyClass = "mutate", ApprovalRequired = true, EffectPreview = "Blinks SOS on the F_K16 LED map, then restores the previous colors.")]
 [AgentAction("pad.stageMacro", Summary = "Stage one macro slot from press/release lines", Params = "slot|0-15; events", Capability = "pad.mutate", SafetyClass = "mutate")]
 [AgentAction("pad.writeMacros", Summary = "Write staged macro tables and read them back", Capability = "pad.flash", SafetyClass = "mutate", ApprovalRequired = true, EffectPreview = "Writes F_K16 macro tables to flash.")]
 [AgentAction("pad.verify", Summary = "Read the live pad and report whether configuration is complete", Capability = "pad.read", SafetyClass = "read", Idempotency = "repeatable")]
