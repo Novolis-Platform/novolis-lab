@@ -303,11 +303,24 @@ internal sealed partial class MainWindow
             Custom = true,
         };
         _legacyLighting = _legacySession.WriteLighting(custom);
-        _legacyLighting = _legacySession.ReadLighting();
-        if (_legacyLighting.TryGetSettings(out var accepted))
+        var liveLighting = _legacySession.ReadLighting();
+        if (liveLighting.TryGetSettings(out var live))
         {
-            custom = accepted;
+            custom = custom with
+            {
+                Mode = live.Mode,
+                Brightness = live.Brightness,
+                Speed = live.Speed,
+            };
+            if (live.Hue == custom.Hue
+                && live.Saturation == custom.Saturation
+                && live.Value == custom.Value)
+            {
+                custom = live;
+            }
         }
+
+        _legacyLighting = liveLighting;
 
         if (paintAllKeys)
         {
@@ -359,15 +372,19 @@ internal sealed partial class MainWindow
         {
             SetStatus("Blinking SOS…", Profile.WarningBrush);
             ApplyPadColor(
-                KeytronLegacyLightingSettings.FromRgb(
-                    0,
-                    0,
-                    255,
-                    (byte)KeytronLegacyLedEffectMode.Custom,
-                    previousLighting.MasterBrightness == 0
+                previousLighting with
+                {
+                    Mode = (byte)KeytronLegacyLedEffectMode.Custom,
+                    Custom = true,
+                    Brightness = previousLighting.MasterBrightness == 0
                         ? (byte)0x6F
                         : previousLighting.MasterBrightness,
-                    previousLighting.AnimationSpeed),
+                    Hue = previousLighting.Hue,
+                    Saturation = previousLighting.Saturation,
+                    Value = previousLighting.Value == 0
+                        ? (byte)0xFF
+                        : previousLighting.Value,
+                },
                 paintAllKeys: false);
 
             for (var index = 0; index < SosBlinkPattern.Pulses.Count; index++)

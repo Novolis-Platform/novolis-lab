@@ -297,13 +297,13 @@ internal sealed partial class MainWindow : Window
         _sosButton = CreateButton("Blink SOS", async (_, _) => await BlinkSosAsync());
         ApplyLightingSettingsToEditor();
         devicePanel.Children.Add(new Separator { Margin = new Thickness(0, 8) });
-        devicePanel.Children.Add(Heading("RGB lighting"));
+        devicePanel.Children.Add(Heading("Pad lighting"));
         devicePanel.Children.Add(
             new TextBlock
             {
                 Text =
-                    "Pick a color and apply it. The F_K16 shows color from the per-key LED map, " +
-                    "so apply writes that map and switches to Custom.",
+                    "Pick a color and apply it. Custom lighting shows the per-key RGB map. " +
+                    "The lighting-effect record stores HSV words from the vendor ColorMode.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = Profile.MutedBrush,
             });
