@@ -91,6 +91,8 @@ public static class CalypsoFabReleaseEmitter
         var bomPath = Path.Combine(outDir, "bom.json");
         File.WriteAllText(bomPath, JsonSerializer.Serialize(bom, FabricationJson.Options));
 
+        // This entry identifies the serialized payload with empty ContentHashes.
+        // Hash the complete, final document separately for file transfer.
         manifest.ContentHashes["calypso-fab-manifest.json"] = HullFabExporter.Sha256File(manifestPath);
         manifest.ContentHashes["bom.json"] = HullFabExporter.Sha256File(bomPath);
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, FabricationJson.Options));
@@ -102,6 +104,7 @@ public static class CalypsoFabReleaseEmitter
         WriteHtml(htmlPath, manifest, hull);
         File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, FabricationJson.Options));
 
+        File.WriteAllText(manifestPath + ".sha256", HullFabExporter.Sha256File(manifestPath) + "\n");
         CopyDocPointer(outDir);
         return htmlPath;
     }

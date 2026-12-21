@@ -31,8 +31,8 @@ internal static class DrawingPackageHtml
         sb.AppendLine("<p class=\"lede\">Class-style numbered register (elevated toward ISO 7200 / 5457 / 128-15): structure " +
                       "(bulkheads, frames, deck plates, members) and people-movement volumes.</p>");
         sb.AppendLine($"<p class=\"meta\">Rev {Rev} · {drawings.Count} drawings · {bom.Count} BOM lines · {StdNote}</p>");
-        sb.AppendLine("<p class=\"meta\"><a href=\"smart/GA-001.html\">Smart GA companion (CadBlueprint)</a> · " +
-                      "<a href=\"calypso.cadblueprint.json\">calypso.cadblueprint.json</a></p>");
+        sb.AppendLine($"<p class=\"meta\"><a href=\"{prefix}smart/GA-001.html\">Smart GA companion (CadBlueprint)</a> · " +
+                       $"<a href=\"{prefix}calypso.cadblueprint.json\">calypso.cadblueprint.json</a></p>");
         sb.AppendLine("</header>");
 
         sb.AppendLine("<nav class=\"cats\">");

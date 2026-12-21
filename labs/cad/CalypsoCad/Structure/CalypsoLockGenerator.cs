@@ -3235,7 +3235,7 @@ internal static partial class CalypsoLockGenerator
             {
                 [ShipPropertyKeys.Exterior] = JsonSerializer.SerializeToElement(exterior),
                 ["source"] = JsonSerializer.SerializeToElement($"CAL-HULL-CAD-001.json {shellName} rings loft"),
-                ["sourcePath"] = JsonSerializer.SerializeToElement(sourcePath),
+                ["sourcePath"] = JsonSerializer.SerializeToElement(Path.GetFileName(sourcePath)),
                 ["triangleCount"] = JsonSerializer.SerializeToElement(inds.Count / 3),
                 ["scale"] = JsonSerializer.SerializeToElement(new[] { sx, sy, sz }),
                 ["role"] = JsonSerializer.SerializeToElement(
@@ -3330,7 +3330,7 @@ internal static partial class CalypsoLockGenerator
             {
                 [ShipPropertyKeys.Exterior] = JsonSerializer.SerializeToElement(exterior),
                 ["source"] = JsonSerializer.SerializeToElement($"CAL-HULL-CAD-001.json {shellName} faces"),
-                ["sourcePath"] = JsonSerializer.SerializeToElement(sourcePath),
+                ["sourcePath"] = JsonSerializer.SerializeToElement(Path.GetFileName(sourcePath)),
                 ["triangleCount"] = JsonSerializer.SerializeToElement(inds.Count / 3),
                 ["scale"] = JsonSerializer.SerializeToElement(new[] { sx, sy, sz }),
                 ["role"] = JsonSerializer.SerializeToElement(

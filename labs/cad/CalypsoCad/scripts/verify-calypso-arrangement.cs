@@ -5,6 +5,7 @@
 #:property PublishAot=false
 #:include ../Session/CalypsoInputs.cs
 using System.Numerics;
+using System.Security.Cryptography;
 using System.Text.Json;
 using CalypsoCad.Session;
 
@@ -97,7 +98,7 @@ IEnumerable<string> MeshHits(Box volume)
     {
         if (!volume.IntersectsTriangle(m.Vertices[m.Indices[i]], m.Vertices[m.Indices[i+1]], m.Vertices[m.Indices[i+2]]))
             continue;
-        Console.WriteLine($"{volume.Name} hits {m.Name}: {m.Vertices[m.Indices[i]]} {m.Vertices[m.Indices[i+1]]} {m.Vertices[m.Indices[i+2]]}"); yield return m.Name;
+        yield return m.Name;
         break;
     }
 }
@@ -175,9 +176,44 @@ var shaft = new Box("pallet", new(pallet.C.X, 4.25f, pallet.C.Z), new(pallet.H.X
 var plates = boxes.Where(b => b.Name.StartsWith("cargo-catwalk-") && b.H.Y > .059f && b.H.Y < .061f).ToArray();
 Check(plates.Length == 8 && plates.All(b => !b.Intersects(shaft)) && pallet.H.X >= .55f && pallet.H.Z >= 1,
     "pallet platform clears both split floors", $"{pallet.H.X * 2:F2} x {pallet.H.Z * 2:F2} m");
-var sheets = File.ReadAllLines(Path.Combine(root, "docs/blueprints/drawing-list.csv")).Skip(1).ToArray();
-Check(sheets.Length == 51 && sheets.All(row => File.Exists(Path.Combine(root, "docs/blueprints", row.Split(',')[^2]))),
-    "51 indexed drawing files");
+var blueprintDir = Path.Combine(root, "docs", "blueprints");
+using var register = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(blueprintDir, "drawing-list.json")));
+var sheets = register.RootElement.GetProperty("drawings").EnumerateArray().ToArray();
+Check(sheets.Length == 51 && sheets.Select(s => s.GetProperty("DrawingNumber").GetString()).Distinct().Count() == sheets.Length
+    && sheets.All(s => File.Exists(Path.Combine(blueprintDir, s.GetProperty("RelativePath").GetString()!))),
+    "51 unique indexed drawings");
+var fab = Path.Combine(root, "CAL-MFG-002");
+var manifestPath = Path.Combine(fab, "calypso-fab-manifest.json");
+using var manifest = JsonDocument.Parse(File.ReadAllBytes(manifestPath));
+var parts = manifest.RootElement.GetProperty("Parts").EnumerateArray().ToDictionary(p => p.GetProperty("PartId").GetString()!);
+var cuts = manifest.RootElement.GetProperty("Cuts").EnumerateArray().Select(c => c.GetProperty("PartId").GetString()!).ToArray();
+var totals = manifest.RootElement.GetProperty("Totals");
+Check(parts.Count == totals.GetProperty("PartCount").GetInt32() &&
+    cuts.Distinct().Count() == cuts.Length && cuts.Length == totals.GetProperty("CutPartCount").GetInt32()
+    && cuts.All(id => parts.TryGetValue(id, out var part) &&
+        File.Exists(Path.Combine(fab, part.GetProperty("CutFileRelative").GetString()!))), "fabrication parts and cut paths",
+    $"{parts.Count} parts, {cuts.Length} cuts");
+static string Digest(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
+Check(Digest(manifestPath) == File.ReadAllText(manifestPath + ".sha256").Trim().ToLowerInvariant()
+    && Digest(Path.Combine(fab,"bom.json")) == manifest.RootElement.GetProperty("ContentHashes").GetProperty("bom.json").GetString(),
+    "final manifest and BOM digests");
+var stations = ga.RootElement.GetProperty("stations");
+var faces = new Dictionary<string,string>
+{
+    ["BOW-COLLISION"] = "Z_BRIDGE_AFT", ["CROSS-FORE"] = "Z_CROSS_FORE", ["CROSS-AFT"] = "Z_CROSS_AFT",
+    ["CREW-AFT"] = "Z_CREW_AFT", ["ENG-FORE"] = "Z_ENG_FORE", ["ENG-AFT"] = "Z_ENG_AFT"
+}.Select(kv =>
+{
+    var part = entities.Single(e => Name(e) == $"bh-{kv.Key}-plate");
+    var zs = part.GetProperty("meshVertices").EnumerateArray().Select(v => Point(v).Z).ToArray();
+    var zFromStem = (loa - zs.Max() - zs.Min()) / 2;
+    var expected = stations.GetProperty(kv.Value).GetSingle();
+    return new { bhId = kv.Key, station = kv.Value, zFromStem, expected };
+}).ToArray();
+Check(faces.All(f => Math.Abs(f.zFromStem - f.expected) < .001f), "bulkhead mesh stations against lock");
+var table = new { id = "calypso-sot-bh-stations", sourceLock = Path.GetFileName(CalypsoInputs.Arrangement),
+    sourceSha256 = Digest(CalypsoInputs.Arrangement), loaM = loa, faces };
+File.WriteAllText(Path.Combine(root, "sot-table.json"), JsonSerializer.Serialize(table, new JsonSerializerOptions { WriteIndented = true }));
 File.WriteAllText(Path.Combine(root, "arrangement-checks.json"), JsonSerializer.Serialize(checks, new JsonSerializerOptions { WriteIndented = true }));
 return failures == 0 ? 0 : 1;
 
