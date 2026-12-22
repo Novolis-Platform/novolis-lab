@@ -107,13 +107,24 @@ internal static partial class CalypsoLockGenerator
             // The guarded winch outlet crosses the non-pressure liner, not a hull penetration.
             if(riggingReview && (name=="liner-port" || name=="liner-starboard-fore"))
             {
-                var slot=rigging.GetProperty("riser").GetProperty("linerSlot").EnumerateArray().Select(x=>x.GetSingle()).ToArray();
-                if(slot.Length!=4 || slot[0]<=a || slot[1]>=b || slot[1]<=slot[0] || slot[2]<=baseY || slot[3]<=slot[2])
-                    throw new InvalidDataException("Invalid winch outlet slot");
-                Segment(name+"-forward",a,slot[0],baseY);
-                Segment(name+"-aft",slot[1],b,baseY);
-                Segment(name+"-upper",slot[0],slot[1],slot[3]);
-                Box(name+"-lower",left,right,slot[0],slot[1],baseY,slot[2]);
+                var slots=new List<float[]> { rigging.GetProperty("riser").GetProperty("linerSlot").EnumerateArray().Select(x=>x.GetSingle()).ToArray() };
+                // A second opening returns the low wire from its protected bypass
+                // behind the liner, aft of the pallet lift.
+                if(rigging.TryGetProperty("lowCargoRun",out var lowRun))
+                    slots.Add(lowRun.GetProperty("returnSlot").EnumerateArray().Select(x=>x.GetSingle()).ToArray());
+                float startOfSegment=a;
+                int index=0;
+                foreach(var slot in slots.OrderBy(s=>s[0]))
+                {
+                    if(slot.Length!=4 || slot[0]<=startOfSegment || slot[1]>=b || slot[1]<=slot[0] || slot[2]<=baseY || slot[3]<=slot[2])
+                        throw new InvalidDataException("Invalid winch outlet slot");
+                    Segment(name+"-forward-"+index,startOfSegment,slot[0],baseY);
+                    Segment(name+"-upper-"+index,slot[0],slot[1],slot[3]);
+                    Box(name+"-lower-"+index,left,right,slot[0],slot[1],baseY,slot[2]);
+                    startOfSegment=slot[1];
+                    index++;
+                }
+                Segment(name+"-aft",startOfSegment,b,baseY);
             }
             else Segment(name,a,b,baseY);
         }
