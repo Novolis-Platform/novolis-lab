@@ -4032,6 +4032,17 @@ internal static partial class CalypsoLockGenerator
         var portals = new List<FrameWebPlateBuilder.WebPlatePortal>();
         var roomH = lockDoc.Decks?.RoomH is > 1 ? (float)lockDoc.Decks.RoomH : 3.5f;
 
+        // Recesses are blind, backed by the locker shells. The steel web
+        // needs the same relief as the installed cases, including the 40 mm
+        // contour inset applied by the web generator.
+        if (Session.CalypsoInputs.Ramp && lockDoc.Arrangement is {} fit &&
+            Math.Abs(zStem - BulkheadStationMap(lockDoc)["Z_CROSS_FORE"]) < .001f)
+        {
+            foreach (var x in fit.ArmoryCenters)
+                portals.Add(new(x-fit.LockerWidth/2-.04f, x+fit.LockerWidth/2+.04f,
+                    deckUps[1]-.04f, deckUps[1]+2.14f, CenterOnSpine:false));
+        }
+
         // A dressing room straddles the forward crossing web. Its pressure
         // perimeter runs around the room, not down the middle of the bench.
         if (Session.CalypsoInputs.UsesArr002)

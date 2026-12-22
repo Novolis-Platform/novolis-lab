@@ -91,6 +91,6 @@ Cursor skill `calypso-generator-map` — symptom → owning module file.
 
 ## Rev K installation views
 
-After generating the Rev K model, run `dotnet run --file scripts/render-installed.cs` in this directory with the same bundle and output settings. The ten PNGs in `installed/` isolate the stairs, elevator, airlocks, pallet bed and folding gratings. The two upper landing views use the same screw stroke and travel sequence as the arrangement checks.
+After generating the Rev K model, run `dotnet run --file scripts/render-installed.cs` in this directory with the same bundle and output settings. The twelve PNGs in `installed/` isolate the stairs, elevator, airlocks, pallet bed, folding gratings and crossing armoury. The P1 view applies both 90 degree hinge rotations from the model. The two upper landing views use the same screw stroke and travel sequence as the arrangement checks.
 
 The 1.66 m edge faces the operator. Both leaves pivot toward the centered post. A 40 mm web connects the shoe to the bed through a 60 mm slot. The bed waits during each screw stroke. The clearance check samples all six routes with the 1.60 x 0.80 x 1.95 m combined load envelope. The warning logic models permission to move, fault holds and release after lock feedback. The model leaves the slot exposed. It does not establish stopping distance, sensor coverage or load capacity.

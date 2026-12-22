@@ -868,6 +868,34 @@ foreach (var group in steps.GroupBy(b=>b.Name.Split("-tread-")[0]))
 }
 foreach(var landing in landings)
     Clearance(new Box(landing.Name+" approach",landing.C+Vector3.UnitY*(landing.H.Y+1.05f),new(1.14f,1.05f,.37f)));
+if(kRamp)
+{
+    var ids=new[]{"P2","P1","S1","S2"};
+    float lastX=float.MinValue;
+    var frontWeb=entities.Single(e=>Name(e)=="bh-CROSS-FORE-plate").GetProperty("meshVertices").EnumerateArray().Min(p=>Point(p).Z);
+    foreach(var code in ids)
+    {
+        var prefix="armory-"+code+"-";
+        var back=Part(prefix+"case");
+        var lower=Part(prefix+"armor-door");
+        var upper=Part(prefix+"stunners-door");
+        var hinge=Part(prefix+"armor-hinge");
+        var topHinge=Part(prefix+"stunners-hinge");
+        Check(back.C.X>lastX && Math.Sign(back.C.X)==(code[0]=='P'?-1:1) &&
+            Math.Abs(frontWeb-lower.Min.Z)<.001f && Math.Abs(lower.Min.Z-upper.Min.Z)<.001f &&
+            Math.Abs(lower.C.X-upper.C.X)<.001f && Math.Abs(hinge.C.X-topHinge.C.X)<.001f &&
+            lower.Max.Y<upper.Min.Y && boxes.Count(b=>b.Name.StartsWith(prefix))==14,
+            prefix+"stacked aft-facing leaves flush with forward bulkhead");
+        lastX=back.C.X;
+        foreach(var item in boxes.Where(b=>b.Name.StartsWith(prefix)))
+            Clearance(item,b=>b==item);
+        // A rigid leaf rotates aft from the outside jamb. The enclosing
+        // quarter-circle box covers every angle from closed to 90 degrees.
+        float swingRadius=MathF.Sqrt(MathF.Pow(Math.Abs(hinge.C.X-lower.C.X)+lower.H.X,2)+.04f*.04f);
+        Clearance(new Box(prefix+"paired door sweep", new(hinge.C.X-Math.Sign(hinge.C.X)*swingRadius/2,
+            back.C.Y,lower.Min.Z-swingRadius/2),new(swingRadius/2,back.H.Y,swingRadius/2)),b=>b.Name.StartsWith(prefix));
+    }
+}
 foreach(var part in boxes.Where(b=>b.Name.StartsWith("armory-") && b.Name.EndsWith("-case")))
     Clearance(part with {Name=part.Name+" recess"}, b=>b==part);
 if(!crown)
@@ -991,6 +1019,15 @@ if (failures==0)
         {
             var n=b.Name;
             var level=b.C.Y<4.4 ? -1 : b.C.Y<8 ? 0 : 1;
+            if(kRamp && deck==0 && n.StartsWith("armory-") && n.EndsWith("-armor-door"))
+            {
+                var id=n.Split('-')[1];
+                var rear=Part("armory-"+id+"-case");
+                Draw($"<rect x='{X(rear.Min.X):F2}' y='{Y(rear.Max.Z):F2}' width='{rear.H.X*36:F2}' height='{Y(b.Min.Z)-Y(rear.Max.Z):F2}' fill='#e2a348' stroke='#724012'><title>Armoury {id}</title></rect>");
+                Draw($"<path d='M {XY(b.Min.X,b.Min.Z)} L {XY(b.Max.X,b.Min.Z)}' stroke='#753922' stroke-width='2'/>");
+                float labelX=X(b.C.X)+(id[1]=='1'? -1:1)*Math.Sign(b.C.X)*6;
+                Draw($"<text x='{labelX:F2}' y='{Y(rear.Max.Z)-4:F2}' text-anchor='middle' font-size='12' font-weight='bold' fill='#6c3b14'>{id}</text>");
+            }
             if(n=="pallet-lift-platform") Mark(b,"#8c79af","#584e78");
             if(level!=deck) continue;
             if(n.StartsWith("sys-") && !exteriorNames.Contains(n) && Math.Abs(b.C.X)<10.4f && b.C.Z>=-loa/2 && b.C.Z<=loa/2 ||
@@ -1030,7 +1067,7 @@ if (failures==0)
         Label(0,62,"15 C40 positions");
         if(deck==-1) Label(7.5f,65.95f,"WC",11);
     }
-    Draw($"<text x='43' y='1491' font-size='17'>A   EVA dressing room      B   Freight cycling chamber      C   Crew      P   Passenger      Arrow   Service rack withdrawal      Cabin doors shown closed</text>");
+    Draw($"<text x='43' y='1491' font-size='17'>A   EVA dressing room      B   Freight cycling chamber      C   Crew      P   Passenger      Arrow   Service rack withdrawal      Cabin doors shown closed      P2 / P1 / S1 / S2   Armoury</text>");
     Draw($"<text x='43' y='1522' font-size='16'>Hull shown at maximum breadth by station. See the numbered deck drawings for floor, headroom and ceiling cuts.</text></svg>");
     File.WriteAllText(Path.Combine(root,"service-access.svg"),svg.ToString());
 }

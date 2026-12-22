@@ -112,6 +112,25 @@ foreach(var pose in new[]{route.First(q=>q.Upper==.5f),route[^1]})
         docked?new(1,.77f,.42f):new(1,.74f,.43f),Include,pose:Placed);
 }
 
+// Chapter 61. The two doors share a vertical hinge line and lock at
+// ninety degrees. Read the hinge and rotation from each installed leaf.
+var doors=entities.Where(e=>e.GetProperty("name").GetString()!.StartsWith("armory-") &&
+    e.GetProperty("name").GetString()!.EndsWith("-door")).ToDictionary(
+    e=>e.GetProperty("name").GetString()!,e=>e.GetProperty("properties"));
+Vector3 LockOpen(Vector3 p,string name)
+{
+    if(!doors.TryGetValue(name,out var properties))return p;
+    var hinge=V(properties.GetProperty("hingeWorld"));
+    var angle=properties.GetProperty("rotationYDegrees").GetSingle()*MathF.PI/180;
+    return hinge+Vector3.Transform(p-hinge,Matrix4x4.CreateRotationY(angle));
+}
+Draw("armoury-p1","P1   /   First locker to port","Deck 0   /   Both doors locked at 90 degrees   /   Kit envelopes   /   Looking forward",
+    new(.56f,.29f,-1),n=>n.StartsWith("armory-P1-"),pose:LockOpen);
+Draw("armoury-crossing","Armoury   /   Crossing passage","Deck 0   /   Looking forward   /   Starboard at left   /   S2 and S1     -     bridge access     -     P1 and P2",
+    new(0,.10f,-1),n=>n.StartsWith("armory-")||n=="bh-CROSS-FORE-plate",
+    pose:(p,n)=>n.StartsWith("armory-P1-")?LockOpen(p,n):
+        p with {Y=Math.Clamp(p.Y,4.4f,7.42f), X=Math.Clamp(p.X,-6.66f,6.66f)});
+
 void Draw(string file,string title,string note,Vector3 eye,Func<string,bool> use,float ceiling=float.MaxValue,Func<Vector3,string,Vector3>? pose=null)
 {
     const int w=2400,h=1600;

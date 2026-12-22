@@ -277,21 +277,63 @@ internal static partial class CalypsoLockGenerator
         Part("service-rack", 0, rackY + .45f, decks[1]+1, spec.RackStation, .8f, 1.8f, 1);
         Part("service-rack-fire-shutter", 0, rackY + .9f, decks[1]+1, spec.RackStation, .06f, 1.9f, 1.1f);
 
-        var face = (float)RequiredCompartment(doc, "CROSSING").Z0 - WallThickness / 2;
-        var names = new[] { "P2", "P1", "S1", "S2" };
-        for (var i = 0; i < names.Length; i++)
+        if (Session.CalypsoInputs.Ramp)
         {
-            var x = spec.ArmoryCenters[i];
-            var id = "armory-" + names[i];
-            Part(id + "-case", 0, x, decks[1] + 1.05f, face - spec.LockerDepth / 2 - 0.04f,
-                spec.LockerWidth, 2.1f, spec.LockerDepth);
-            foreach (var (name, offset, height) in new[] { ("armor", 0.65f, 1.28f), ("stunners", 1.7f, 0.78f) })
+            var web = CalypsoBulkheads.BuildSchedule(loa,BulkheadStationMap(doc)).Single(f=>f.Id=="CROSS-FORE");
+            float gauge = doc.Structure?.TBh is > .05 ? (float)doc.Structure.TBh : .15f;
+            float front = web.ZStem + Math.Clamp(gauge*web.ThicknessScale,.18f,.65f)/2;
+            float width=spec.LockerWidth, depth=spec.LockerDepth, lockerFloor=decks[1];
+            string[] labels=["P2","P1","S1","S2"];
+            for(int i=0;i<labels.Length;i++)
             {
-                Part(id + "-" + name + "-door", 0, x, decks[1] + offset, face - 0.02f, spec.LockerWidth - 0.04f, height, 0.04f);
-                Part(id + "-" + name + "-hinge", 0, x - spec.LockerWidth / 2 + 0.01f, decks[1] + offset, face - 0.02f, 0.02f, height, 0.04f);
+                float x=spec.ArmoryCenters[i];
+                int sign=Math.Sign(x);
+                string prefix="armory-"+labels[i]+"-";
+                CadEntity Fixture(string name,float dx,float up,float inset,float w,float h,float d)
+                {
+                    Part(prefix+name,0,x+dx,lockerFloor+up,front-inset,w,h,d);
+                    return entities[^1];
+                }
+                // Keep the case enclosed behind the web. The shelf stands
+                // between the two leaves. Both lock open on one hinge line.
+                Fixture("case",0,1.05f,depth-.01f,width,2.10f,.02f);
+                foreach(int side in new[]{-1,1})
+                    Fixture("side-"+side,side*(width/2-.01f),1.05f,(depth+.02f)/2,.02f,2.1f,depth-.06f);
+                foreach(var (key,up) in new[]{("base",.01f),("shelf",1.30f),("top",2.09f)})
+                    Fixture(key,0,up,(depth+.02f)/2,width-.04f,.02f,depth-.06f);
+                foreach(var (key,up,height) in new[]{("armor",.65f,1.28f),("stunners",1.7f,.78f)})
+                {
+                    var leaf=Fixture(key+"-door",0,up,.02f,width-.04f,height,.04f);
+                    float hinge=sign*(width/2-.01f);
+                    Fixture(key+"-hinge",hinge,up,.02f,.02f,height,.04f).Color=[.18f,.23f,.27f];
+                    leaf.Properties!["kinematic"]=JsonSerializer.SerializeToElement(true);
+                    leaf.Properties["hingeWorld"]=JsonSerializer.SerializeToElement(new[]{x+hinge,lockerFloor+up,loa/2-front});
+                    leaf.Properties["rotationYDegrees"]=JsonSerializer.SerializeToElement(-sign*90);
+                    leaf.Properties["closure"]=JsonSerializer.SerializeToElement("biometric release, hull plate, locked open at 90 degrees");
+                }
+                Fixture("armor-kit",0,.60f,.30f,.51f,1.16f,.32f).Color=[.28f,.31f,.34f];
+                foreach(int side in new[]{-1,1})
+                    Fixture("stunner-mount-"+side,side*.16f,1.76f,depth-.10f,.095f,.46f,.16f).Color=[.81f,.15f,.10f];
+                Fixture("spare-packs",0,1.39f,.33f,.48f,.16f,.20f).Color=[.19f,.24f,.30f];
             }
         }
-
+        else
+        {
+            var face = (float)RequiredCompartment(doc, "CROSSING").Z0 - WallThickness / 2;
+            var names = new[] { "P2", "P1", "S1", "S2" };
+            for (var i = 0; i < names.Length; i++)
+            {
+                var x = spec.ArmoryCenters[i];
+                var id = "armory-" + names[i];
+                Part(id + "-case", 0, x, decks[1] + 1.05f, face - spec.LockerDepth / 2 - 0.04f,
+                    spec.LockerWidth, 2.1f, spec.LockerDepth);
+                foreach (var (name, offset, height) in new[] { ("armor", 0.65f, 1.28f), ("stunners", 1.7f, 0.78f) })
+                {
+                    Part(id + "-" + name + "-door", 0, x, decks[1] + offset, face - 0.02f, spec.LockerWidth - 0.04f, height, 0.04f);
+                    Part(id + "-" + name + "-hinge", 0, x - spec.LockerWidth / 2 + 0.01f, decks[1] + offset, face - 0.02f, 0.02f, height, 0.04f);
+                }
+            }
+        }
         foreach (var door in doc.Hatches!.Where(h => h.Id?.StartsWith("D3-", StringComparison.Ordinal) == true))
         {
             var x = (float)door.Y;
