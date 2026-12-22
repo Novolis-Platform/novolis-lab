@@ -123,10 +123,10 @@ internal static class CirculationDetail
                     2*scale*h[2],2*scale*h[1],color,name,.7);
             }
             Label(233,403,"A",34);Label(233,753,"B",34);
-            Label(port?446:35,459,"D1",20);Label(233,578,"D2",20);Label(port?38:453,765,"D3",20);
+            Label(port?446:35,459,"D1",20);Label(238,546,"D2",20);Label(port?38:453,765,"D3",20);
             Label(649,147,"02    "+(chamber?"B   /   PRESSURE CEILING AND OUTER HATCH":"A   /   SUIT LOCKERS AND BENCH"),19,Teal);
             Label(649,196,chamber?"3.222 x 2.90    /    2.50 pressure height":"3.15 x 4.00    /    3.20 clear height",21);
-            Label(660,220,"FORE",14,Steel);Label(1180,220,"AFT",14,Steel);
+            Label(660,237,"FORE",14,Steel);Label(1180,237,"AFT",14,Steel);
             if(!chamber)
             {
                 Label(832,698,"EAC 1",16,"white");Label(1055,698,"EAC 2",16,"white");
