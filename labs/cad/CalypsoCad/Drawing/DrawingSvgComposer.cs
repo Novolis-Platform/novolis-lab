@@ -216,7 +216,7 @@ internal static class DrawingSvgComposer
             if (fromStern > 0.05)
                 PackageDrawingChrome.DimH(sb, sternX, offY, xAft, PackageDrawingChrome.Nice(fromStern));
             if (fromBow > 0.05)
-                PackageDrawingChrome.DimH(sb, xFore, offY + 11, bowX, PackageDrawingChrome.Nice(fromBow));
+                PackageDrawingChrome.DimH(sb, xFore, offY, bowX, PackageDrawingChrome.Nice(fromBow));
         }
         else
         {
@@ -225,7 +225,7 @@ internal static class DrawingSvgComposer
             if (fromBow > 0.05)
                 PackageDrawingChrome.DimH(sb, xFore, offY, bowX, PackageDrawingChrome.Nice(fromBow));
             var span = Math.Abs(zAft - zFore);
-            if (span > 0.05)
+            if (span > 0.05 && Math.Abs(xFore - xAft) > 12)
                 PackageDrawingChrome.DimH(sb, xAft, offY + 11, xFore, PackageDrawingChrome.Nice(span));
         }
 
@@ -233,9 +233,9 @@ internal static class DrawingSvgComposer
         var fromStbd = halfBeam - yStbd;
         var fromPort = halfBeam + yPort; // port X is negative
         var athX = Math.Max(panelX + 10, left - 10);
-        if (fromStbd > 0.15 && fromStbd < halfBeam - 0.05)
+        if (Math.Abs(syStbd - hullStbdY) > 12 && fromStbd > 0.15 && fromStbd < halfBeam - 0.05)
             PackageDrawingChrome.DimV(sb, athX, hullStbdY, syStbd, PackageDrawingChrome.Nice(fromStbd));
-        if (fromPort > 0.15 && fromPort < halfBeam - 0.05)
+        if (Math.Abs(syPort - hullPortY) > 12 && fromPort > 0.15 && fromPort < halfBeam - 0.05)
             PackageDrawingChrome.DimV(sb, athX, syPort, hullPortY, PackageDrawingChrome.Nice(fromPort));
     }
 
@@ -293,7 +293,7 @@ internal static class DrawingSvgComposer
             if (fromStern > 0.05)
                 PackageDrawingChrome.DimH(sb, sternX, offY, xAft, PackageDrawingChrome.Nice(fromStern));
             if (fromBow > 0.05)
-                PackageDrawingChrome.DimH(sb, xFore, offY + 11, bowX, PackageDrawingChrome.Nice(fromBow));
+                PackageDrawingChrome.DimH(sb, xFore, offY, bowX, PackageDrawingChrome.Nice(fromBow));
         }
         else
         {
@@ -302,7 +302,7 @@ internal static class DrawingSvgComposer
             if (fromBow > 0.05)
                 PackageDrawingChrome.DimH(sb, xFore, offY, bowX, PackageDrawingChrome.Nice(fromBow));
             var span = Math.Abs(zAft - zFore);
-            if (span > 0.05)
+            if (span > 0.05 && Math.Abs(xFore - xAft) > 12)
                 PackageDrawingChrome.DimH(sb, xAft, offY + 11, xFore, PackageDrawingChrome.Nice(span));
         }
 
@@ -310,9 +310,9 @@ internal static class DrawingSvgComposer
         var athX = Math.Max(panelX + 10, left - 10);
         var fromKeel = u0 - hullU0;
         var fromTop = hullU1 - u1;
-        if (fromKeel > 0.15)
+        if (fromKeel > 0.15 && Math.Abs(yBot - hullBotY) > 12)
             PackageDrawingChrome.DimV(sb, athX, yBot, hullBotY, PackageDrawingChrome.Nice(fromKeel));
-        if (fromTop > 0.15)
+        if (fromTop > 0.15 && Math.Abs(yTop - hullTopY) > 12)
             PackageDrawingChrome.DimV(sb, athX, hullTopY, yTop, PackageDrawingChrome.Nice(fromTop));
         var height = u1 - u0;
         if (height > 0.15 && Math.Abs(yTop - yBot) > 4)
@@ -375,16 +375,29 @@ internal static class DrawingSvgComposer
         double SX(float u) => cx + (u - midU) * scale;
         double SY(float v) => cy - (v - midV) * scale;
 
-        foreach (var t in proj.FilledTriangles)
+        var filled = new HashSet<Guid>();
+        foreach (var group in proj.FilledTriangles.GroupBy(t => t.SourceEntityId))
         {
-            if (view.Orientation is not (StandardViewOrientation.TransverseLookingAft
-                or StandardViewOrientation.TransverseLookingForward))
-                continue;
-            sb.AppendLine(
-                $"<polygon points=\"{F(SX(t.A.U))},{F(SY(t.A.V))} {F(SX(t.B.U))},{F(SY(t.B.V))} {F(SX(t.C.U))},{F(SY(t.C.V))}\" fill=\"#9aa3ad\" fill-opacity=\"0.55\" stroke=\"none\"/>");
+            // Adjacent extruded regions can carry coincident internal edges.
+            // Union the front faces in sheet space before stroking their rims.
+            using var builder = new SkiaSharp.SKPathBuilder { FillType = SkiaSharp.SKPathFillType.Winding };
+            foreach (var t in group)
+            {
+                var area = (t.B.U - t.A.U) * (t.C.V - t.A.V) - (t.C.U - t.A.U) * (t.B.V - t.A.V);
+                if (Math.Abs(area) < 1e-9) continue;
+                builder.MoveTo((float)SX(t.A.U), (float)SY(t.A.V));
+                builder.LineTo((float)SX(t.B.U), (float)SY(t.B.V));
+                builder.LineTo((float)SX(t.C.U), (float)SY(t.C.V));
+                builder.Close();
+            }
+            using var faces = builder.Detach();
+            if (faces.IsEmpty) continue;
+            using var rim = faces.Simplify() ?? throw new InvalidDataException($"Cannot project {group.First().SourceName}");
+            sb.AppendLine($"<path d=\"{rim.ToSvgPathData()}\" fill-rule=\"evenodd\" fill=\"#9aa3ad\" fill-opacity=\"0.55\" stroke=\"#444\" stroke-width=\"0.7\"/>");
+            filled.Add(group.Key);
         }
 
-        foreach (var s in proj.Segments)
+        foreach (var s in proj.Segments.Where(s => !filled.Contains(s.SourceEntityId)))
         {
             var stroke = s.IsSectionCut ? "#222" : "#444";
             var width = s.IsSectionCut ? "1.8" : "0.7";

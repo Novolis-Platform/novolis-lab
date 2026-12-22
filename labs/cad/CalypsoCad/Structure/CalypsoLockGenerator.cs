@@ -5888,9 +5888,9 @@ internal static partial class CalypsoLockGenerator
         var lockerLength = Math.Clamp(RequirePositive(spec.LockerDepth, $"livingFitout.{name}.lockerLength"), 0.60f, spanZ * 0.35f);
         var lockerHeight = Math.Clamp(RequirePositive(spec.LockerHeight, $"livingFitout.{name}.lockerHeight"), 1.80f, MathF.Max(1.90f, ceil - floor - 0.12f));
         var lockerY = minY + lockerWidth * 0.5f + 0.08f;
-        // Keep the full-height locker near the fore/port entry, but leave a
-        // small structural margin behind the 1.0 m door opening footprint.
-        var lockerZ = minStem + lockerLength * 0.5f + 0.20f;
+        // Keep the entire port locker beyond the centered door sweep.
+        var setback = Session.CalypsoInputs.Ramp ? doorClear + .10f : .20f;
+        var lockerZ = minStem + lockerLength * 0.5f + setback;
         PlaceLivingFixture(entities, loa, space, $"{prefix}-locker",
             lockerY, floor + lockerHeight * 0.5f, lockerZ, lockerWidth * 0.5f, lockerHeight * 0.5f, lockerLength * 0.5f,
             [0.28f, 0.32f, 0.37f], "full-height personal effects locker", "habitation", 0.60f);

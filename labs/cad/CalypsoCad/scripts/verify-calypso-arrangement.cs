@@ -649,6 +649,17 @@ foreach(var pair in openings.Where(p=>p.Key.StartsWith("CREW") || p.Key.StartsWi
 {
     var points=pair.Value.GetProperty("footprint").EnumerateArray().Select(Point).ToArray();
     var center=points.Aggregate(Vector3.Zero,(a,b)=>a+b)/points.Length;
+    if(kRamp)
+    {
+        var roomId=pair.Value.GetProperty("properties").GetProperty("connects")[1].GetString();
+        var room=spaces.Single(r=>Name(r)==roomId);
+        var xs=room.GetProperty("points").EnumerateArray().Select(p=>Point(p).X).ToArray();
+        float cabinMid=(xs.Min()+xs.Max())/2;
+        var closed=Point(pair.Value.GetProperty("properties").GetProperty("closedCenter"));
+        Check(Math.Abs(center.X-cabinMid)<.001f && Math.Abs(closed.X-cabinMid)<.001f &&
+            Math.Abs(points.Max(p=>p.X)-points.Min(p=>p.X)-1)<.001f,
+            pair.Key+" opening and closed leaf centered on cabin", $"{cabinMid:F3} m");
+    }
     Clearance(new Box(pair.Key+" transfer",new(center.X,center.Y+.88f,11.77f),new(.35f,.78f,.95f)));
 }
 Clearance(new Box("empty hold yard route",new(kRamp ? 5.55f : 6.2f,1.38f,-24.8f),new(.35f,.78f,9.9f)),
@@ -988,6 +999,15 @@ if (failures==0)
             if(n.StartsWith("recreation-")) Mark(b,n.Contains("mats")?"#bad9cb":"#8a4418","#146455");
             if(n.StartsWith("service-rack")) Mark(b,"#ecb638","#815717");
             if(n.Contains("-ladder-") && n.Contains("rung-")) Mark(b,"#8c79af","#584e78");
+            if(kRamp && (n.StartsWith("CREW") || n.StartsWith("PAX")) && n.EndsWith("-swing-leaf"))
+            {
+                var opening=openings[n[..^"-swing-leaf".Length]];
+                var footprint=opening.GetProperty("footprint").EnumerateArray().Select(Point).ToArray();
+                float x0=footprint.Min(p=>p.X),x1=footprint.Max(p=>p.X);
+                float station=footprint.Average(p=>p.Z);
+                Draw($"<path d='M {XY(x0,station)} L {XY(x1,station)}' stroke='#a23c3f' stroke-width='3'><title>{Name(opening)} centered opening</title></path>");
+                continue;
+            }
             if(n.EndsWith("-swing-leaf") || n.Contains("-pressure-leaf-") || n.EndsWith("-gate")) Mark(b,"#a23c3f","#a23c3f");
         }
         void Label(float x,float z,string text,int size=15) =>
@@ -1010,7 +1030,7 @@ if (failures==0)
         Label(0,62,"15 C40 positions");
         if(deck==-1) Label(7.5f,65.95f,"WC",11);
     }
-    Draw($"<text x='43' y='1491' font-size='17'>A   EVA dressing room      B   Freight cycling chamber      C   Crew      P   Passenger      Arrow   Service rack withdrawal</text>");
+    Draw($"<text x='43' y='1491' font-size='17'>A   EVA dressing room      B   Freight cycling chamber      C   Crew      P   Passenger      Arrow   Service rack withdrawal      Cabin doors shown closed</text>");
     Draw($"<text x='43' y='1522' font-size='16'>Hull shown at maximum breadth by station. See the numbered deck drawings for floor, headroom and ceiling cuts.</text></svg>");
     File.WriteAllText(Path.Combine(root,"service-access.svg"),svg.ToString());
 }
