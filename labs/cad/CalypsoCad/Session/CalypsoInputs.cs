@@ -9,14 +9,14 @@ namespace CalypsoCad.Session;
 internal static class CalypsoInputs
 {
     private static readonly Lazy<Selection> Current = new(Resolve);
-    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel, bool Crown);
+    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel, bool Crown, bool Rigging);
     public static bool Crown => Current.Value.Crown;
     public static string Arrangement => Current.Value.Arrangement;
     public static string Hull => Current.Value.Hull;
     public static bool UsesArr002 => Current.Value.UsesArr002;
     public static string Output => Current.Value.Output;
     public static string Preview => Path.Combine(Current.Value.Vessel, "engineering", "checks",
-        UsesArr002 ? "arr-002" : "accepted");
+        Current.Value.Rigging ? "rigging-review" : UsesArr002 ? "arr-002" : "accepted");
     public static string Project => ProjectFromSource();
     private static string ProjectFromSource([System.Runtime.CompilerServices.CallerFilePath] string path = "") =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path)!, ".."));
@@ -39,19 +39,26 @@ internal static class CalypsoInputs
         if (m.GetProperty("schema").GetString() != "calypso-vessel-v1")
             throw new InvalidDataException("Expected calypso-vessel-v1.");
         var accepted = m.GetProperty("accepted").GetString();
-        var candidate = Environment.GetEnvironmentVariable("CALYPSO_VARIANT") switch
+        var variant = Environment.GetEnvironmentVariable("CALYPSO_VARIANT");
+        var rigging = variant == "rigging";
+        if (rigging && accepted != "J")
+            throw new InvalidDataException("Rigging review requires Rev J.");
+        var candidate = variant switch
         {
-            null or "" or "accepted" => false,
+            null or "" or "accepted" or "rigging" => false,
             "arr-002" => accepted is not ("I" or "J"),
             "rev-j" => accepted != "J",
-            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted, arr-002 or rev-j.")
+            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted, arr-002, rev-j or rigging.")
         };
         var source = Path.Combine(root, m.GetProperty("source").GetString()!);
         if (candidate)
             source = Path.Combine(source, m.GetProperty("candidate").GetProperty("directory").GetString()!);
         string Input(string field, string id)
         {
-            var path = Path.GetFullPath(Path.Combine(source, m.GetProperty(field).GetString()!));
+            var name = rigging && field == "arrangement"
+                ? m.GetProperty("riggingCandidate").GetProperty("arrangement").GetString()!
+                : m.GetProperty(field).GetString()!;
+            var path = Path.GetFullPath(Path.Combine(source, name));
             if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Input outside vessel directory.");
             using var file = JsonDocument.Parse(File.ReadAllBytes(path));
@@ -71,6 +78,6 @@ internal static class CalypsoInputs
         var output = Environment.GetEnvironmentVariable("CALYPSO_GENERATED_DIRECTORY") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad");
         return new(ga, hull, candidate || accepted is "I" or "J", Path.Combine(Path.GetFullPath(output),
-            candidate ? "arr-002-review" : "accepted", key[..16]), root, (candidate ? m.GetProperty("candidate").GetProperty("revision").GetString() : accepted) == "J");
+            rigging ? "rigging-review" : candidate ? "arr-002-review" : "accepted", key[..16]), root, (candidate ? m.GetProperty("candidate").GetProperty("revision").GetString() : accepted) == "J", rigging);
     }
 }

@@ -34,6 +34,7 @@ internal static partial class CalypsoLockGenerator
             ProfilePressureLeaf(leaf);
         using var source=JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Arrangement));
         var input=source.RootElement.GetProperty("hold");
+        bool riggingReview=input.TryGetProperty("RIGGING",out var rigging);
         using var hull=JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Hull));
         var root=hull.RootElement;
         float pad=root.GetProperty("envelope").GetProperty("PAD").GetSingle();
@@ -99,7 +100,22 @@ internal static partial class CalypsoLockGenerator
         }
         void Liner(string name,float left,float right,float a,float b,float baseY)
         {
-            LoftSolid(Mesh(name),Stations(a,b).Select(s=>Profile(s,left,right,baseY,false)).ToList());
+            void Segment(string id,float from,float to,float bottom)
+            {
+                if(to>from) LoftSolid(Mesh(id),Stations(from,to).Select(s=>Profile(s,left,right,bottom,false)).ToList());
+            }
+            // The guarded winch outlet crosses the non-pressure liner, not a hull penetration.
+            if(riggingReview && (name=="liner-port" || name=="liner-starboard-fore"))
+            {
+                var slot=rigging.GetProperty("riser").GetProperty("linerSlot").EnumerateArray().Select(x=>x.GetSingle()).ToArray();
+                if(slot.Length!=4 || slot[0]<=a || slot[1]>=b || slot[1]<=slot[0] || slot[2]<=baseY || slot[3]<=slot[2])
+                    throw new InvalidDataException("Invalid winch outlet slot");
+                Segment(name+"-forward",a,slot[0],baseY);
+                Segment(name+"-aft",slot[1],b,baseY);
+                Segment(name+"-upper",slot[0],slot[1],slot[3]);
+                Box(name+"-lower",left,right,slot[0],slot[1],baseY,slot[2]);
+            }
+            else Segment(name,a,b,baseY);
         }
         // Replace the long, rectangular wall runs. The fitted jamb insert
         // owns the full thickness below its local ceiling.
@@ -204,5 +220,6 @@ internal static partial class CalypsoLockGenerator
         Box("wc-waste-low",tank+.03f,7.92f,66.45f,66.51f,floor-.17f,floor-.12f);
         Box("wc-tank-inlet",tank-.03f,tank+.03f,66.45f,66.51f,floor-.20f,floor-.12f);
         Box("wc-vent",8.10f,8.22f,start+.04f,end-.04f,head+.09f,head+.21f);
+        if(riggingReview) AddCargoRiggingFitout(parts,rigging,loa);
     }
 }

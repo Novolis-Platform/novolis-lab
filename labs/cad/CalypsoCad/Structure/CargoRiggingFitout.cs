@@ -1,0 +1,41 @@
+using System.Text.Json;
+using Novolis.Cad.Primitives;
+
+namespace CalypsoCad.Structure;
+
+internal static partial class CalypsoLockGenerator
+{
+    // Review-only installation envelopes. No fabrication, stress or pressure
+    // qualification is implied. Moving wire is a route, not a parked solid.
+    private static void AddCargoRiggingFitout(List<CadEntity> parts, JsonElement rigging, float loa)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in rigging.GetProperty("parts").EnumerateArray())
+        {
+            var id = "hold-rigging-" + item.GetProperty("name").GetString();
+            if (!ids.Add(id)) throw new InvalidDataException($"Duplicate rigging envelope: {id}");
+            float F(string key) => item.GetProperty(key).GetSingle();
+            var x0=F("x0"); var x1=F("x1");
+            var s0=F("s0"); var s1=F("s1");
+            var u0=F("u0"); var u1=F("u1");
+            if (x1<=x0 || s1<=s0 || u1<=u0 || s0<49.25f || s1>loa || u0<.5f || u1>12.392f)
+                throw new InvalidDataException($"Invalid rigging envelope: {id}");
+            var obj=MakeSolid(id,LayerUtil,ShapeUtil,
+                LockToWorld((x0+x1)/2,(u0+u1)/2,(s0+s1)/2,loa),
+                new((x1-x0)/2,(u1-u0)/2,(s1-s0)/2),
+                [.52f,.48f,.36f],"arrangement-fitout","P-"+SanitizePartId(id));
+            obj.Deck=item.GetProperty("deck").GetInt32();
+            obj.Properties!["cargoRigging"]=JsonSerializer.SerializeToElement(true);
+            obj.Properties["fitoutEnvelope"]=JsonSerializer.SerializeToElement(true);
+            obj.Properties["riggingRole"]=item.GetProperty("role").Clone();
+            if (id.EndsWith("cargo-winch",StringComparison.Ordinal))
+            {
+                obj.Properties["wireRoutesLockXUpStation"]=rigging.GetProperty("paths").Clone();
+                obj.Properties["riggingPower"]=rigging.GetProperty("winch").Clone();
+            }
+            if (id.Contains("hinge-",StringComparison.Ordinal))
+                obj.Properties["hingeDesign"]=rigging.GetProperty("hinge").Clone();
+            parts.Add(obj);
+        }
+    }
+}
