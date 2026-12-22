@@ -84,6 +84,94 @@ internal static partial class CalypsoLockGenerator
                 Keep(l,left,fore,aft,"port");Keep(right,r,fore,aft,"stbd");
             }
         }
+        // The 240 mm bow bulkhead closes the forward end of the stair core.
+        // Its aft face leaves 5 mm beyond the first and last landings.
+        parts.RemoveAll(e=>e.Kind=="wall" && e.Name!.StartsWith("w-STAIRS_P-") &&
+            Math.Abs(e.A![2]-(loa/2-15.095f))<.001f && e.A[2]==e.B![2]);
+        foreach(var e in parts.Where(e=>e.Name!.StartsWith("outfit-ELEV_S-") && e.Kind=="box"))
+        {
+            var c=e.Points![0];var h=e.Points[1];
+            string name=e.Name!;
+            if(name.Contains("-car-side-") || name.EndsWith("-car-rear"))
+            {
+                c[1]=floors[1]+1.0825f;h[1]=1.0825f;
+                if(name.EndsWith("-car-rear"))h[2]=.81f;
+            }
+            if(name.Contains("-guide-"))
+            {
+                int level=e.Deck+1;
+                float top=level==2 ? floors[2]+3.2f : floors[level+1];
+                c[1]=(floors[level]+top)/2;h[1]=(top-floors[level])/2;
+            }
+            if(name.Contains("-lintel-")){c[0]=1.246f;h[0]=.03f;}
+            if(name.Contains("-door-sill-")){c[0]=1.247f;h[0]=.032f;}
+            e.Height=2*h[1];e.Thickness=2*h[0];
+        }
+        // Airlock sill strips abut the 15 mm integral wall thresholds.
+        // Place controls on the finished liner faces. Keep the separate
+        // service locker forward of the turning circle and below the lights.
+        foreach(string side in new[]{"port","stbd"})
+        {
+            int sign=side=="port"?-1:1;
+            void Fit(string id,float? x=null,float? up=null,float? z=null)
+            {
+                var item=parts.Single(e=>e.Name==id);
+                var c=item.Points![0];
+                if(x!=null)c[0]=sign*x.Value;
+                if(up!=null)c[1]=up.Value;
+                if(z!=null)c[2]=z.Value;
+            }
+            var a="outfit-AIRLOCK_A_"+side+"-";
+            var b="outfit-AIRLOCK_B_"+side+"-";
+            Fit("sys-eva-locker-"+side,9.31f,z:14.40f);
+            Fit(a+"handhold-outboard",9.945f,6.35f);
+            Fit(b+"handhold-outboard",7.355f);
+            parts.Single(e=>e.Name==b+"handhold-outboard").Points![1][2]=.76f;
+            foreach(var position in new[]{"outer","interstage"})
+            {
+                Fit(b+"control-"+position,7.365f,z:position=="outer"?10.99f:8.94f);
+                Fit(b+"status-lamp-"+position,7.355f,6.18f,position=="outer"?10.99f:8.94f);
+            }
+            Fit(a+"threshold-inner",7.39f);
+            Fit(a+"threshold-interstage",z:11.735f);
+            Fit(b+"threshold-interstage",z:11.07f);
+            Fit(b+"threshold-outer",9.82f);
+            // Inset the walking plate and split it at the crossing bulkhead.
+            foreach(var label in new[]{a,b})
+            {
+                var plate=parts.Single(e=>e.Name==label+"deck");
+                void Panel(CadEntity panel,float fore,float aft,float outside)
+                {
+                    float inside=label==a?7.17f:7.32f;
+                    Trim(Math.Min(sign*inside,sign*outside),Math.Max(sign*inside,sign*outside),fore,aft,floors[1]);
+                    panel.Points=[[sign*(inside+outside)/2,floors[1]-.015f,loa/2-(fore+aft)/2],
+                        [(outside-inside)/2,.015f,(aft-fore)/2]];
+                    panel.Height=.03f;
+                    panel.Thickness=outside-inside;
+                }
+                if(label==a)
+                {
+                    var fore=CloneEntity(plate);
+                    fore.Id=Guid.NewGuid();fore.Name=plate.Name+"-fore";
+                    fore.Properties![ShipPropertyKeys.FabPartId]=JsonSerializer.SerializeToElement("P-"+SanitizePartId(fore.Name));
+                    Panel(fore,19.17f,20.745f,9.98f);
+                    parts.Add(fore);
+                    Panel(plate,20.955f,22.83f,9.98f);
+                }
+                else Panel(plate,23.17f,25.73f,9.99f);
+            }
+        }
+        // Recess the three deck landings to the walking datum. The two
+        // switchback landings already terminate at their flight elevations.
+        foreach(var landing in parts.Where(e=>e.Name!.StartsWith("outfit-STAIRS_P-landing-d")).ToArray())
+        {
+            var c=landing.Points![0];var h=landing.Points[1];
+            float up=floors[landing.Deck+1];
+            Trim(c[0]-h[0],c[0]+h[0],loa/2-c[2]-h[2],loa/2-c[2]+h[2],up);
+            h[1]=.015f;
+            c[1]=up-h[1];
+            landing.Height=.03f;
+        }
         var platform=parts.Single(e=>e.Name=="pallet-lift-platform").Points!;
         float lx=platform[0][0],lz=loa/2-platform[0][2],hx=platform[1][0],hz=platform[1][2];
         Trim(lx-hx-.055f,lx+hx,lz-hz,lz+hz,floors[0]);

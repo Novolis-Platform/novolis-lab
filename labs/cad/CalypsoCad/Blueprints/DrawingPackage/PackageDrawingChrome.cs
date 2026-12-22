@@ -35,7 +35,7 @@ internal static class PackageDrawingChrome
             CalypsoBulkheads.BuildSchedule(loa, CadJsonStructureQuery.StationMap(cad)));
     }
 
-    public const string PackageRev = "B";
+    public static string PackageRev => Session.CalypsoInputs.Ramp ? "K" : "B";
 
     public const string ClassStyleDisclaimer =
         "CLASS-STYLE DESIGN PACKAGE (ISO 5457 / 7200 / 128-15). UNITS: m. STERN LEFT / BOW RIGHT. " +

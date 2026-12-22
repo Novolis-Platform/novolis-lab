@@ -796,7 +796,7 @@ Check(landings.Length==5 && landings.All(b=>b.H.Z>=.5999f && b.H.X>=1.25f),"five
 foreach (var group in steps.GroupBy(b=>b.Name.Split("-tread-")[0]))
 {
     var flight=group.OrderBy(b=>b.C.Y).ToArray();
-    var finishLanding = landings.Min(b=>Math.Abs(b.Max.Y-flight[^1].Max.Y)<.051f ?
+    var finishLanding = landings.Min(b=>Math.Abs(b.Max.Y-flight[^1].Max.Y)<(kRamp?.001f:.051f) ?
         Math.Abs(Math.Abs(b.C.Z-flight[^1].C.Z)-b.H.Z-flight[^1].H.Z) : 100);
     Check(finishLanding<.001f,group.Key+" flush termination", $"{finishLanding:F3} m gap");
     var riser=flight[1].C.Y-flight[0].C.Y;
@@ -971,6 +971,65 @@ var sheets = register.RootElement.GetProperty("drawings").EnumerateArray().ToArr
 Check(sheets.Length == 51 && sheets.Select(s => s.GetProperty("DrawingNumber").GetString()).Distinct().Count() == sheets.Length
     && sheets.All(s => File.Exists(Path.Combine(blueprintDir, s.GetProperty("RelativePath").GetString()!))),
     $"{sheets.Length} unique indexed drawings");
+var indexedPages=sheets.Select(s=>Path.Combine(blueprintDir,s.GetProperty("RelativePath").GetString()!)).ToArray();
+Check(indexedPages.All(path=>!File.ReadAllText(path).Contains("no drawable geometry",StringComparison.OrdinalIgnoreCase)) &&
+    indexedPages.Count(path=>Path.GetFileName(path).StartsWith("CAL-210-") &&
+        File.ReadAllText(path).Contains("Subject: bh-"))==6,"Registered views resolve all six bulkhead assemblies");
+if(kRamp)
+{
+    var liveIds=entities.Select(e=>e.GetProperty("id").GetGuid()).ToHashSet();
+    var registered=model.RootElement.GetProperty("properties").GetProperty("semanticRegistry")
+        .GetProperty("parts").EnumerateArray().ToArray();
+    Check(registered.All(p=>!p.TryGetProperty("entityId",out var eid)||eid.ValueKind==JsonValueKind.Null||
+        liveIds.Contains(eid.GetGuid())) &&
+        registered.Count(p=>p.GetProperty("id").GetString()!.StartsWith("passage-sheet-"))==12 &&
+        indexedPages.All(path=>!File.ReadAllText(path).Contains("Missing entity ")),
+        "Registered deck parts resolve to installed solids after trimming");
+    foreach(var family in new[]{"outfit-STAIRS_P-","outfit-ELEV_S-","outfit-AIRLOCK_A_","outfit-AIRLOCK_B_"})
+    {
+        var items=boxes.Where(b=>b.Name.StartsWith(family)).ToArray();
+        var conflicts=items.SelectMany(b=>Hits(b,x=>x==b).Select(hit=>b.Name+" / "+hit)).Distinct().ToArray();
+        Check(items.Length>0 && conflicts.Length==0,family+" installed parts clear boxes, walls and meshes",
+            $"{items.Length} pieces "+string.Join(", ",conflicts.Take(8)));
+    }
+    var guideRuns=boxes.Where(b=>b.Name.StartsWith("outfit-ELEV_S-guide-")).GroupBy(b=>b.Name[..b.Name.LastIndexOf("-d",StringComparison.Ordinal)]);
+    Check(guideRuns.Count()==4 && guideRuns.All(g=>{
+        var run=g.OrderBy(p=>p.C.Y).ToArray();
+        return run.Length==3 && run.Zip(run.Skip(1),(a,b)=>Math.Abs(a.Max.Y-b.Min.Y)<.001f &&
+            Math.Abs(a.C.X-b.C.X)<.001f && Math.Abs(a.C.Z-b.C.Z)<.001f).All(ok=>ok);
+    }),"Four continuous guide runs at both deck joints");
+    foreach(var subject in new[]{"STAIRS_P","ELEV_S","AIRLOCK_A_port","AIRLOCK_A_stbd","AIRLOCK_B_port","AIRLOCK_B_stbd"})
+    {
+        string page=File.ReadAllText(indexedPages.Single(path=>path.EndsWith("-"+subject+".html")));
+        var side=subject.EndsWith("_port")?"P":"S";
+        var features=subject switch
+        {
+            "STAIRS_P"=>steps.Concat(landings).Select(b=>b.Name),
+            "ELEV_S"=>carParts.Where(b=>!b.Name.EndsWith("ceiling")).Select(b=>b.Name)
+                .Concat(boxes.Where(b=>b.Name.StartsWith("outfit-ELEV_S-door-sill")).Select(b=>b.Name)),
+            _=>Enumerable.Range(1,3).SelectMany(i=>new[]{-1,1}.Select(sign=>$"D{i}-{side}-pressure-leaf-{sign}"))
+                .Concat(boxes.Where(b=>b.Name.StartsWith("outfit-"+subject+"-control-")).Select(b=>b.Name))
+        };
+        Check(page.Contains("Installed detail "+subject) && features.Any() &&
+            features.All(name=>page.Contains("<title>"+name+"</title>")),subject+" installed parts on registered detail");
+    }
+    foreach(var landing in landings)
+    {
+        Clearance(landing with {Name=landing.Name+" installed"},b=>b==landing);
+        var adjacent=steps.Where(b=>Math.Abs(Math.Abs(b.C.Z-landing.C.Z)-landing.H.Z-b.H.Z)<.001f);
+        Check(adjacent.Any(b=>Math.Abs(landing.Max.Y-b.Max.Y)<.001f ||
+            Math.Abs(landing.Max.Y+.195f-b.Max.Y)<.001f || Math.Abs(landing.Max.Y+.18f-b.Max.Y)<.001f),
+            landing.Name+" meets a flight at the walking datum");
+    }
+    foreach(var tread in steps)
+    {
+        var face=Part(tread.Name.Replace("-tread-","-riser-"));
+        if(Math.Abs(face.Max.Y-tread.Min.Y)>.001f || Math.Abs(face.H.X-tread.H.X)>.001f ||
+            Math.Abs(Math.Abs(face.C.Z-tread.C.Z)+face.H.Z-tread.H.Z)>.001f)
+            throw new InvalidDataException("Riser fit "+face.Name);
+    }
+    Check(steps.Length==40,"All 40 closed risers meet the underside of the corresponding tread");
+}
 var fab = Path.Combine(root, "CAL-MFG-002");
 var manifestPath = Path.Combine(fab, "calypso-fab-manifest.json");
 using var manifest = JsonDocument.Parse(File.ReadAllBytes(manifestPath));

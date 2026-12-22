@@ -1701,6 +1701,21 @@ internal static class CalypsoInteriorGeometryChecks
                 continue;
             }
 
+            // Guides bridge the service space above each room. End each
+            // segment at the next walking surface or the top of the shaft.
+            if (CalypsoCad.Session.CalypsoInputs.Ramp && owner == "ELEV_S" &&
+                HasStringProperty(entity, "elevatorComponent", "guide-rail"))
+            {
+                var level = ownerSpaces.Single(s => s.Deck == entity.Deck);
+                var above = ownerSpaces.SingleOrDefault(s => s.Deck == entity.Deck + 1);
+                float top = above is null ? SpaceFloor(level) + level.Height : SpaceFloor(above);
+                if (!TrySpaceBounds(level, out var shaft) ||
+                    Math.Abs(box.Y0 - shaft.Y0) > .001f || Math.Abs(box.Y1 - top) > .001f ||
+                    box.X0 < shaft.X0 || box.X1 > shaft.X1 || box.Z0 < shaft.Z0 || box.Z1 > shaft.Z1)
+                    failures.Add($"{entity.Name}:guide outside shaft or incorrect span");
+                continue;
+            }
+
             // A stair flight deliberately crosses the deck-local copies of
             // STAIRS_P.  Validate it against the union of that core's plan
             // footprint and vertical span instead of treating it as furniture

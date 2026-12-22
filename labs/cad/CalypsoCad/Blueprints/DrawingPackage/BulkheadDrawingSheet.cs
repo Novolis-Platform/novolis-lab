@@ -13,7 +13,7 @@ internal static class BulkheadDrawingSheet
         float zStem,
         string note)
     {
-        var request = DrawingTemplates.HeavyBulkhead(bhId, zStem, entry.DrawingNumber) with
+        var request = DrawingTemplates.HeavyBulkhead("bh-" + bhId, zStem, entry.DrawingNumber) with
         {
             Title = entry.Title,
             Label = entry.Label,

@@ -258,6 +258,42 @@ internal sealed class ShipPartRegistry
         }
     }
 
+    // The builder registers uncut panels. After penetration and edge cuts,
+    // rebind the part to its surviving solids and retire wholly consumed stock.
+    public void ReconcileInstalledEntities(IEnumerable<(Guid Entity,string? Part)> installed)
+    {
+        var live = new HashSet<Guid>();
+        foreach (var (id,part) in installed)
+        {
+            live.Add(id);
+            if (part is not null && _parts.ContainsKey(part))
+                RememberRepresentation(part,id);
+        }
+        foreach (var part in _parts.Values.ToArray())
+        {
+            if (part.EntityId is not { } primary || live.Contains(primary))
+                continue;
+            var key = part.Id.Value;
+            if (_representations.TryGetValue(key,out var ids))
+            {
+                ids.RemoveAll(id=>!live.Contains(id));
+                if (ids.Count>0)
+                {
+                    _parts[key]=part with { EntityId=ids[0] };
+                    continue;
+                }
+            }
+            _parts.Remove(key);
+            _representations.Remove(key);
+        }
+        foreach(var assembly in _assemblies.Values.ToArray())
+            if(assembly.MemberPartIds is { } members)
+                _assemblies[assembly.Id.Value]=assembly with
+                {
+                    MemberPartIds=members.Where(id=>_parts.ContainsKey(id.Value)).ToList()
+                };
+    }
+
     public int CountBySystem(CadSystem system) =>
         _parts.Values.Count(p => p.System == system);
 

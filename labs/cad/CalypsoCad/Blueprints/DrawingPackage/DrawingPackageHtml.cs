@@ -7,7 +7,7 @@ namespace CalypsoCad.Blueprints.DrawingPackage;
 /// <summary>ISO 7200 / class-society style HTML chrome for the drawing package.</summary>
 internal static class DrawingPackageHtml
 {
-    private const string Rev = PackageDrawingChrome.PackageRev;
+    private static string Rev => PackageDrawingChrome.PackageRev;
     private const string StdNote = PackageDrawingChrome.ClassStyleDisclaimer;
 
     /// <param name="nestDepth">

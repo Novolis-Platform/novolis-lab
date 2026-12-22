@@ -68,7 +68,7 @@ internal static class VolumeDrawingSheet
             "A/B: this volume only.",
             "C: extent on CL profile.");
 
-        return PackageDrawingChrome.EndHtml(sb);
+        return CirculationDetail.Add(PackageDrawingChrome.EndHtml(sb),entry,cad,spaceId);
     }
 
     private static void DrawVolumePlan(

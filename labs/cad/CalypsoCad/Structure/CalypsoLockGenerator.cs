@@ -1029,6 +1029,17 @@ internal static partial class CalypsoLockGenerator
         ShipStructureDocument.Attach(cad, spec, bom, mass);
 
         // Semantic hierarchy snapshot — Explorer / round-trip ownership (not geometry).
+        if (Session.CalypsoInputs.Ramp)
+        {
+            foreach (var sheet in entities.Where(e=>e.Name!.StartsWith("passage-sheet-")))
+            {
+                var assembly=sheet.Deck switch { -1=>"deck-dkm1",1=>"deck-dk1",_=>"deck-dk0" };
+                Publication.CadDocumentAdapter.StampAndRegister(sheet,sheet.Name!,"StructuralDeck",assembly,
+                    deckUp:deckUps[sheet.Deck+1],fabPartId:sheet.Properties!["fabPartId"].GetString());
+            }
+            Publication.CadDocumentAdapter.Active.ReconcileInstalledEntities(entities.Select(e=>
+                (e.Id,e.Properties?.TryGetValue("partId",out var part)==true ? part.GetString() : null)));
+        }
         Publication.CadDocumentAdapter.WriteRegistryToDocument(cad);
         return cad;
     }
@@ -5368,12 +5379,13 @@ internal static partial class CalypsoLockGenerator
         var prefix = "outfit-STAIRS_P";
         var deckUps = DeckStructureElevations(lockDoc);
         var clearWidth = MathF.Min(1.25f, MathF.Max(0.90f, spanY - 0.80f));
-        var stairYPort = minY + clearWidth * 0.5f + .12f;
-        var stairYStbd = maxY - clearWidth * 0.5f - .12f;
+        var stairYPort = minY + clearWidth * 0.5f + (Session.CalypsoInputs.Ramp ? .21f : .12f);
+        var stairYStbd = maxY - clearWidth * 0.5f - (Session.CalypsoInputs.Ramp ? .21f : .12f);
         var landingY = (minY + maxY) * 0.5f;
-        var landingHalfY = MathF.Max(clearWidth * 0.5f, spanY * 0.5f - 0.08f);
+        var landingHalfY = MathF.Max(clearWidth * 0.5f, spanY * 0.5f - (Session.CalypsoInputs.Ramp ? .17f : .08f));
         const float landingDepth = 1.2f;
         const float run = 2.8f;
+        if(Session.CalypsoInputs.Ramp) minStem+=.125f;
         var nearStem = minStem + landingDepth * 0.5f;
         var farStem = minStem + landingDepth * 1.5f + run;
         if (farStem + landingDepth * 0.5f > maxStem + 0.001f)
@@ -5456,16 +5468,18 @@ internal static partial class CalypsoLockGenerator
 
             // Closed riser face and two side stringer blocks make the flight a
             // structural stair assembly rather than a row of floating shelves.
-            var riserStem = firstStem + direction * (treadDepth * (i + 1));
-            var riserUp = lowFloor + riserHeight * (i + 0.5f);
+            var riserStem = firstStem + direction * (Session.CalypsoInputs.Ramp ? treadDepth*i+.035f : treadDepth*(i+1));
+            var faceHeight=Session.CalypsoInputs.Ramp ? riserHeight-.09f : riserHeight;
+            var riserUp = lowFloor + riserHeight*i + faceHeight/2;
             PlaceStairSolid(entities, loa, $"{prefix}-flight-{flight}-riser-{i + 1:00}",
-                stairY, riserUp, riserStem, clearWidth * 0.5f, riserHeight * 0.5f, 0.035f,
+                stairY, riserUp, riserStem, clearWidth * 0.5f, faceHeight * 0.5f, 0.035f,
                 riserColor, "riser", deck);
             foreach (var side in new[] { -1f, 1f })
             {
                 var y = stairY + side * (clearWidth * 0.5f - 0.08f);
                 PlaceStairSolid(entities, loa, $"{prefix}-flight-{flight}-stringer-{(side < 0f ? "port" : "stbd")}-{i + 1:00}",
-                    y, top - 0.15f, z, 0.06f, 0.08f, treadDepth * 0.43f,
+                    y, top - (Session.CalypsoInputs.Ramp ? .135f : .15f), z + (Session.CalypsoInputs.Ramp ? direction*.035f : 0),
+                    .06f, Session.CalypsoInputs.Ramp ? .045f : .08f, Session.CalypsoInputs.Ramp ? (treadDepth-.07f)/2 : treadDepth*.43f,
                     stringerColor, "stringer", deck);
             }
         }
@@ -5475,18 +5489,19 @@ internal static partial class CalypsoLockGenerator
         // These are compact switchback flights. Keep both handrails inside
         // the canonical core boundary; an outward offset would turn the
         // guardrail into an orphan outside STAIRS_P in the compartment map.
-        var railOffset = Session.CalypsoInputs.UsesArr002 ? clearWidth / 2 + .035f : MathF.Max(0.07f, clearWidth * 0.5f - 0.06f);
+        var railHalf=Session.CalypsoInputs.Ramp ? .02f : .035f;
+        var railOffset = Session.CalypsoInputs.UsesArr002 ? clearWidth / 2 + railHalf : MathF.Max(0.07f, clearWidth * 0.5f - 0.06f);
         for (var sideIndex = 0; sideIndex < 2; sideIndex++)
         {
             var side = sideIndex == 0 ? -1f : 1f;
             var y = stairY + side * railOffset;
-            for (var i = 0; i < risers; i += 2)
+            for (var i = 0; i < risers; i += Session.CalypsoInputs.Ramp && i==risers-2 ? 1 : 2)
             {
                 var z = firstStem + direction * (treadDepth * (i + 0.5f));
                 var top = lowFloor + riserHeight * (i + 1);
                 var postHeight = 1.02f;
                 PlaceStairSolid(entities, loa, $"{prefix}-flight-{flight}-post-{(side < 0f ? "port" : "stbd")}-{i + 1:00}",
-                    y, top + postHeight * 0.5f, z, 0.035f, postHeight * 0.5f, 0.035f,
+                    y, top + postHeight * 0.5f, z, railHalf, postHeight * 0.5f, railHalf,
                     railColor, "guard-post", deck);
 
                 var next = Math.Min(risers - 1, i + 2);
@@ -5494,10 +5509,10 @@ internal static partial class CalypsoLockGenerator
                     continue;
                 var nextZ = firstStem + direction * (treadDepth * (next + 0.5f));
                 var nextTop = lowFloor + riserHeight * (next + 1);
-                var halfZ = MathF.Abs(nextZ - z) * 0.5f + 0.035f;
-                var railUp = (top + nextTop) * 0.5f + postHeight;
+                var halfZ = MathF.Abs(nextZ - z) * 0.5f + (Session.CalypsoInputs.Ramp ? -railHalf : railHalf);
+                var railUp = Session.CalypsoInputs.Ramp ? top + postHeight : (top + nextTop) * 0.5f + postHeight;
                 PlaceStairSolid(entities, loa, $"{prefix}-flight-{flight}-handrail-{(side < 0f ? "port" : "stbd")}-{i + 1:00}",
-                    y, railUp, (z + nextZ) * 0.5f, 0.035f, 0.035f, halfZ,
+                    y, railUp, (z + nextZ) * 0.5f, railHalf, railHalf, halfZ,
                     railColor, "handrail", deck);
             }
         }
