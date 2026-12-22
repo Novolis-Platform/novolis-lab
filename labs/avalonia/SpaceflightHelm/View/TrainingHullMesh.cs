@@ -1,16 +1,29 @@
 using System.Numerics;
 using System.Text.Json;
-using CalypsoCad.Session;
+
 
 namespace SpaceflightHelm.View;
 
 /// <summary>Simulation mesh from the selected manufacturer faces, normalized to the lock envelope.</summary>
-internal static class CalypsoHullMesh
+internal static class TrainingHullMesh
 {
     public static void Load(out float[] vertices, out int[] indices)
     {
-        using var hull = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Hull));
-        using var arrangement = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Arrangement));
+        var hullPath = Environment.GetEnvironmentVariable("NOVOLIS_HELM_HULL");
+        var layoutPath = Environment.GetEnvironmentVariable("NOVOLIS_HELM_LAYOUT");
+        if (hullPath is null && layoutPath is null)
+        {
+            // Neutral training envelope in modelling axes.
+            vertices = [-30,-5,-9, 30,-5,-9, 30,5,-9, -30,5,-9,
+                        -30,-5,9, 30,-5,9, 30,5,9, -30,5,9];
+            indices = [0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,
+                       2,3,7,2,7,6,0,4,7,0,7,3,1,2,6,1,6,5];
+            return;
+        }
+        if (hullPath is null || layoutPath is null)
+            throw new InvalidDataException("Set both NOVOLIS_HELM_HULL and NOVOLIS_HELM_LAYOUT.");
+        using var hull = JsonDocument.Parse(File.ReadAllBytes(hullPath));
+        using var arrangement = JsonDocument.Parse(File.ReadAllBytes(layoutPath));
         var dimensions = arrangement.RootElement.GetProperty("envelope");
         var source = hull.RootElement.GetProperty("points").EnumerateArray()
             .ToDictionary(p => p.GetProperty("id").GetString()!,

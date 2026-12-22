@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SpaceflightHelm.Simulation;
 
 /// <summary>
-/// Keeps the Calypso hull and docking collars outside the station cylinder,
+/// Keeps the Training craft hull and docking collars outside the station cylinder,
 /// airlock protrusion, and port mating plane.
 /// </summary>
 internal static class HelmStationCollision

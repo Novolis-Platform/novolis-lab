@@ -57,7 +57,7 @@ internal sealed class MainWindow : Window
         _agentAttached = agentAttached;
         _sasRot = _commands.SasRot;
         _sasTrans = _commands.SasTrans;
-        Title = "Calypso Helm";
+        Title = "Training craft Helm";
         Width = 1440;
         Height = 900;
         MinWidth = 1280;
@@ -390,7 +390,7 @@ internal sealed class MainWindow : Window
         var scenario = snap.Target.Clamps == HelmClampStatus.Locked
             ? "DOCKED"
             : snap.Scenario == HelmScenarioKind.Dock ? "DOCKING" : "FREE";
-        _header.Text = $"CALYPSO / HELM    {scenario}    {MassLabel(snap.MassKind)}    {source}    {sas}    FRAME BODY    CAM {cam}    {status}    TICK {snap.Tick}";
+        _header.Text = $"TRAINING / HELM    {scenario}    {MassLabel(snap.MassKind)}    {source}    {sas}    FRAME BODY    CAM {cam}    {status}    TICK {snap.Tick}";
         var speed = snap.WorldVelocity.Length();
         _flight.Text =
             $"BODY m/s  FWD {snap.BodyVelocity.X:0.00}  PORT {snap.BodyVelocity.Y:0.00}  UP {snap.BodyVelocity.Z:0.00}{Environment.NewLine}" +

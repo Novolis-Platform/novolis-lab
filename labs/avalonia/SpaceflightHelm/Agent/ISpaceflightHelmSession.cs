@@ -8,7 +8,7 @@ namespace SpaceflightHelm.Agent;
     TcpPort = 18800,
     EnableEnv = "NOVOLIS_SPACEFLIGHT_HELM_SESSION",
     MarkerPrefix = "novolis-spaceflight-helm-session",
-    Description = "Calypso training helm — pilot station, driver, and 6DOF view.")]
+    Description = "Training craft training helm — pilot station, driver, and 6DOF view.")]
 [AgentAction("helm.set", Summary = "Hold agent THC/RHC (and optional ENG/gains)", Params = "fwd?; port?; up?; roll?; pitch?; yaw?; verticalEnable?; throttle?; engineGain?; translationGain?; rotationGain?")]
 [AgentAction("helm.clear", Summary = "Release agent helm; panel and keyboard remain")]
 [AgentAction("pause", Summary = "Pause the helm clock")]

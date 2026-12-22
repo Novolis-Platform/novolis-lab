@@ -3,12 +3,12 @@ using System.Numerics;
 namespace SpaceflightHelm.Simulation;
 
 /// <summary>
-/// Calypso-shaped training craft. Frame: +X forward, +Y port, +Z up.
+/// Training craft-shaped training craft. Frame: +X forward, +Y port, +Z up.
 /// Mass figures are helm-lab defaults for empty / loaded / asymmetric drills.
 /// </summary>
 public sealed class HelmDartDefinition
 {
-    public string Name { get; private set; } = "Calypso";
+    public string Name { get; private set; } = "Training craft";
     public HelmMassKind MassKind { get; private set; } = HelmMassKind.Empty;
     public double MassKg { get; private set; } = 420_000;
     public Vector3 InertiaDiagonalKgM2 { get; private set; } = new(1.90e7f, 1.72e8f, 1.68e8f);
@@ -53,21 +53,21 @@ public sealed class HelmDartDefinition
         switch (kind)
         {
             case HelmMassKind.Loaded:
-                Name = "Calypso loaded";
+                Name = "Training craft loaded";
                 MassKg = 780_000;
                 InertiaDiagonalKgM2 = new Vector3(3.55e7f, 3.20e8f, 3.12e8f);
                 CenterOfMassBody = Vector3.Zero;
                 PropellantCapacityKg = 360_000;
                 break;
             case HelmMassKind.Asymmetric:
-                Name = "Calypso asymmetric";
+                Name = "Training craft asymmetric";
                 MassKg = 780_000;
                 InertiaDiagonalKgM2 = new Vector3(3.70e7f, 3.28e8f, 3.18e8f);
                 CenterOfMassBody = new Vector3(-4.5f, 2.2f, -0.8f);
                 PropellantCapacityKg = 360_000;
                 break;
             default:
-                Name = "Calypso empty";
+                Name = "Training craft empty";
                 MassKg = 420_000;
                 InertiaDiagonalKgM2 = new Vector3(1.90e7f, 1.72e8f, 1.68e8f);
                 CenterOfMassBody = Vector3.Zero;

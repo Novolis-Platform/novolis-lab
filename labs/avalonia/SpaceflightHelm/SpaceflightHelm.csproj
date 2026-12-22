@@ -4,7 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>SpaceflightHelm</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <Description>Calypso training helm: pilot station, driver, and simplified 6DOF view.</Description>
+    <Description>Spaceflight training helm: pilot station, driver, and simplified 6DOF view.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
@@ -32,7 +32,5 @@
     <LibraryReference Include="Novolis.Rendering.Backends.Vulkan" />
     <LibraryReference Include="Novolis.Silk" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="..\..\cad\CalypsoCad\Session\CalypsoInputs.cs" Link="CalypsoInputs.cs" />
-  </ItemGroup>
+
 </Project>

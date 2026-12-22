@@ -252,22 +252,16 @@ internal static class SmokeRunner
             var validate = cad.Execute(new CadCommandDto { ActionId = ShipChrome.ValidateShipActionId });
             Check("legacy validateship", validate.Ok, validate.Message);
 
-            var calypso = CadShipImport.ResolveSourceCadjson();
-            if (calypso is null)
+            var seed = Path.Combine(root, "fixture.cadjson");
+            CadDocumentFile.Save(doc.Document, seed);
             {
-                Console.WriteLine(
-                    "  SKIP Calypso seed (no %LocalAppData%\\Novolis\\*\\generated\\*.cadjson)");
-            }
-            else
-            {
-                Console.WriteLine($"  … importing Calypso seed {calypso}");
-                var imported = cad.Execute(new CadCommandDto { ActionId = CadShipChrome.ImportShipActionId });
-                Check("importship Calypso seed", imported.Ok, imported.Message);
+                var imported = cad.Execute(new CadCommandDto { ActionId = CadShipChrome.ImportShipActionId, Path = seed });
+                Check("importship explicit fixture", imported.Ok, imported.Message);
                 if (imported.Ok)
                 {
                     design.ImportCadDocument(doc.Document);
                     Check(
-                        "calypso → ShipDesign",
+                        "fixture → ShipDesign",
                         design.Design.Hull.Geometry.Entities.Count > 0
                         || design.Design.Compartments.Count > 0);
                 }
