@@ -85,6 +85,11 @@ internal static partial class CalypsoLockGenerator
             platform.Properties["restraint"]=JsonSerializer.SerializeToElement("flush tie-downs");
             platform.Properties["riders"]=JsonSerializer.SerializeToElement(0);
             platform.Properties["loading"]=JsonSerializer.SerializeToElement("inboard edge, flat pallet and optional mover");
+            platform.Properties["warningSystem"]=JsonSerializer.SerializeToElement(new {
+                decks=new[]{-1,0,1}, amberRotating=true, audibleBeforeMotion=true,
+                footprint="yellow and black", detection=new[]{"standing","swing","above","below"},
+                fault="stop and hold", release="stationary and locks confirmed"
+            });
             entities.Add(platform);
         }
         else
@@ -105,7 +110,7 @@ internal static partial class CalypsoLockGenerator
             var high=decks[2]+spec.PalletMastHead;
             var width=spec.PalletMastWidth;
             var edgeX=lift-.87f;
-            var track=edgeX-.055f;
+            var track=edgeX-.11f;
             var post=track-.035f;
             var baseY=decks[0];
             if(post-spec.PalletMastDepth < -half+.035f || width<=0 || spec.PalletMastHead<2.25f)
@@ -120,10 +125,10 @@ internal static partial class CalypsoLockGenerator
                 member.Properties!["kinematic"]=JsonSerializer.SerializeToElement(moving);
                 if(side!=0)
                 {
-                    member.Properties["hingeWorld"]=JsonSerializer.SerializeToElement(new[]{edgeX-.01f,top,loa/2-center-side*.88f});
-                    member.Properties["rotationXDegrees"]=JsonSerializer.SerializeToElement(-side*90);
-                    member.Properties["rackLeadM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Lead);
-                    member.Properties["pitchRadiusM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Radius);
+                    member.Properties["hingeWorld"]=JsonSerializer.SerializeToElement(new[]{edgeX-Session.GoodsMotion.Pivot,top,loa/2-center});
+                    member.Properties["rotationZDegrees"]=JsonSerializer.SerializeToElement(90);
+                    member.Properties["waitBelowM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Below);
+                    member.Properties["waitAboveM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Above);
                 }
                 member.Deck=deck;
                 entities.Add(member);
@@ -131,31 +136,63 @@ internal static partial class CalypsoLockGenerator
             Member("mast",post-spec.PalletMastDepth,post,center,width,baseY,high,amber);
             Member("track",post,track,center,width*.55f,baseY,high,graphite);
             Member("drive",post-spec.PalletMastDepth,edgeX,center,width+.06f,high,high+.14f,graphite);
-            Member("carriage",track,edgeX,center,.32f,baseY-.1f,baseY+.23f,graphite,true);
-            Member("yoke",track,edgeX,center,1.66f,baseY+.23f,baseY+.28f,amber,true);
-            // The rack pitch line is tangent to the pinion envelope. Only the
-            // leading segment has teeth. The relieved back clears the detent.
+            // Keep the guide shoe behind the upright leaves. Only the
+            // central web traverses the slot. The bed carries the spreader.
+            Member("carriage",track,track+.02f,center,.28f,baseY-.10f,baseY+.23f,graphite,true);
+            Member("yoke",track+.02f,edgeX,center,.04f,baseY-.10f,baseY,amber,true);
+            float pivot=edgeX-Session.GoodsMotion.Pivot;
+            for(int i=0;i<3;i++)
+            {
+                Member("beacon-"+i,post-.14f,post-.04f,center+.19f,.10f,decks[i]+1.76f,decks[i]+1.90f,amber,false,i-1);
+                Member("sensor-"+i,post-.14f,post-.04f,center-.19f,.10f,decks[i]+1.76f,decks[i]+1.90f,graphite,false,i-1);
+            }
             foreach(int side in new[]{-1,1})
             {
-                var pivot=center+side*.88f;
-                var pitch=pivot-side*Session.GoodsMotion.Radius;
-                var lead=baseY+Session.GoodsMotion.Lead;
-                Member("rod-"+side,track,edgeX-.01f,pitch-side*.025f,.03f,baseY+.28f,lead-Session.GoodsMotion.Stroke,graphite,true);
-                Member("rack-"+side,track,edgeX-.01f,pitch-side*.02f,.04f,lead-Session.GoodsMotion.Stroke,lead,amber,true);
                 for(int level=0;level<2;level++)
                 {
                     float up=decks[level+1];
                     var id=$"grate-{level}-{side}-";
-                    Member(id+"pinion",track,edgeX-.01f,pivot,.1f,up-.05f,up+.05f,graphite,false,level);
-                    void Bar(string key,float x0,float x1,float offset,float length) =>
-                        Member(id+key,x0,x1,pivot-side*offset,length,up-.03f,up,steel,true,level,side);
-                    Bar("hinge",edgeX-.01f,lift, .02f,.04f);
-                    Bar("nose",edgeX-.01f,lift,.858f,.04f);
+                    var drive=$"drive-{level}-{side}-";
+                    float At(float offset)=>center+side*offset;
+                    Member(drive+"shaft",pivot-.02f,pivot+.02f,At(.905f),.03f,up-.02f,up+.02f,graphite,false,level);
+                    Member(drive+"ledge",pivot,lift,At(.865f),.05f,up-.085f,up-.045f,graphite,false,level);
+                    float halfGap=Session.GoodsMotion.Slot/2;
+                    float nose=pivot+Session.GoodsMotion.Leaf;
+                    void Bar(string key,float left,float right,float near,float far) =>
+                        Member(id+key,left,right,At((near+far)/2),far-near,up-.045f,up,steel,true,level,side);
+                    Bar("hinge",pivot,pivot+.04f,halfGap,.89f);
+                    Bar("nose",nose-.04f,nose,halfGap,.89f);
                     for(int i=0;i<15;i++)
                     {
-                        float x=edgeX-.01f+i*.061f;
-                        Bar("bar-"+i,x,x+.026f,.439f,.798f);
+                        float z=halfGap+i*(.89f-halfGap-.026f)/14;
+                        Bar("bar-"+i,pivot+.04f,nose-.04f,z,z+.026f);
                     }
+                    var (anchor,tip)=Session.GoodsMotion.Drive(0);
+                    var axis=Vector2.Normalize(tip-anchor);
+                    var split=anchor+axis*.20f;
+                    void Link(string key,float z0,float z1,Vector2 a,Vector2 b,float radius,float[] color)
+                    {
+                        var n=Vector2.Normalize(new Vector2(a.Y-b.Y,b.X-a.X))*radius;
+                        Vector2[] points=[a-n,b-n,b+n,a+n];
+                        if(side>0)Array.Reverse(points);
+                        string name="pallet-lift-"+drive+key;
+                        var item=MakeSolid(name,LayerCargo,ShapeCargo,
+                            LockToWorld(pivot+(a.X+b.X)/2,up+(a.Y+b.Y)/2,At((z0+z1)/2),loa),
+                            new(Math.Abs(b.X-a.X)/2+Math.Abs(n.X),Math.Abs(b.Y-a.Y)/2+Math.Abs(n.Y),(z1-z0)/2),
+                            color,"goods-only","P-"+SanitizePartId(name));
+                        item.Kind="mesh";
+                        item.Deck=level;
+                        item.MeshVertices=[..new[]{z0,z1}.SelectMany(z=>points.Select(p=>new[]{pivot+p.X,up+p.Y,loa/2-At(z)}))];
+                        item.MeshIndices=[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
+                        item.Properties!["kinematic"]=JsonSerializer.SerializeToElement(true);
+                        item.Properties["driveGroup"]=JsonSerializer.SerializeToElement(drive);
+                        item.Properties["holdBedDuringStroke"]=JsonSerializer.SerializeToElement(true);
+                        entities.Add(item);
+                    }
+                    Link("crank",.92f,.95f,Vector2.Zero,tip,.028f,amber);
+                    Link("motor",.95f,.995f,anchor-axis*.12f,anchor,.058f,graphite);
+                    Link("barrel",.95f,.995f,anchor,split,.05f,steel);
+                    Link("screw",.95f,.995f,split,tip,.023f,amber);
                 }
             }
         }

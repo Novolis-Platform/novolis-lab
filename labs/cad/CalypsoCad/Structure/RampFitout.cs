@@ -174,13 +174,13 @@ internal static partial class CalypsoLockGenerator
         }
         var platform=parts.Single(e=>e.Name=="pallet-lift-platform").Points!;
         float lx=platform[0][0],lz=loa/2-platform[0][2],hx=platform[1][0],hz=platform[1][2];
-        Trim(lx-hx-.055f,lx+hx,lz-hz,lz+hz,floors[0]);
+        Trim(lx-hx-.11f,lx+hx,lz-hz,lz+hz,floors[0]);
         // Keep cross members continuous beneath the shallow platform recess.
         foreach(var seat in parts.Where(e=>e.Kind=="box" &&
             (e.Name!.Contains("-deckseat-")||e.Name.Contains("-chord-"))))
         {
             var c=seat.Points![0];var h=seat.Points[1];
-            if(Math.Abs(c[2]-platform[0][2])<hz+h[2] && c[0]-h[0]<lx+hx && c[0]+h[0]>lx-hx-.055f &&
+            if(Math.Abs(c[2]-platform[0][2])<hz+h[2] && c[0]-h[0]<lx+hx && c[0]+h[0]>lx-hx-.11f &&
                 c[1]<floors[0] && c[1]+h[1]>floors[0]-.1f)
             {
                 c[1]=floors[0]-.1f-h[1];

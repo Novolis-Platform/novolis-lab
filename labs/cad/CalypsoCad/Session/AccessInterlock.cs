@@ -23,6 +23,21 @@ internal static class AccessInterlock
     public static bool CanCyclePressure(int openMask, bool closedConfirmed, bool power) =>
         power && closedConfirmed && openMask == 0;
 
+    // Warning outputs stay asserted throughout a trip, including a fault hold.
+    // Each mask requires feedback from the hold and both mezzanines.
+    internal enum Phase { Idle, Warn, Bed, Grating, Hold, Arrived }
+    internal readonly record struct CommandState(int AmberMask, bool Sound, bool Bed, bool Grating);
+    public static CommandState GoodsCycle(Phase phase, int beaconFeedback, int audibleCompleted,
+        bool sensorsHealthy, bool swingClear, bool aboveClear, bool belowClear,
+        bool restrained, bool rider, bool power, bool otherDriveLocked, bool stoppedAndLocked)
+    {
+        if ((phase is Phase.Idle or Phase.Arrived) && stoppedAndLocked)
+            return default;
+        bool run = beaconFeedback == 7 && audibleCompleted == 7 && sensorsHealthy && otherDriveLocked &&
+            FlatGoodsTravel(swingClear && aboveClear && belowClear, restrained, rider, power);
+        return new(7, phase == Phase.Warn, run && phase == Phase.Bed, run && phase == Phase.Grating);
+    }
+
     public static bool FlatGoodsTravel(bool clear, bool restrained, bool personPresent, bool power) =>
         clear && restrained && !personPresent && power;
 
