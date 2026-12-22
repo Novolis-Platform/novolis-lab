@@ -83,7 +83,7 @@ static class RampChecks
             }
         }
         check(clashes.Count==0 && poses>=1650,"Guided ramp sweep against installed hull, deck and fitout",$"{poses} poses "+string.Join(", ",clashes));
-        var extra=boxes.Where(b=>b.Name.StartsWith("hold-rigging-") || b.Name.StartsWith("ramp-") || b.Name.StartsWith("passage-sheet-")).ToArray();
+        var extra=boxes.Where(b=>b.Name.StartsWith("hold-rigging-") || b.Name.StartsWith("ramp-") || b.Name.StartsWith("pallet-lift-") || b.Name.StartsWith("passage-sheet-")).ToArray();
         var staticHits=new HashSet<string>();
         foreach(var a in extra.Where(b=>!moving.Contains(b.Name)))
         {

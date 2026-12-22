@@ -126,7 +126,7 @@ internal static class CadFabPartCollector
                     sequence.Add(MakeInstance(id,sequenceIndex++,x,y,loa/2-z,loa));
                 }
                 else if(name.StartsWith("wc-") || name.StartsWith("aft-") || name.StartsWith("recreation-") ||
-                    item.Properties?.ContainsKey("rampPart")==true || name.StartsWith("hold-rigging-") || name=="pallet-lift-platform" ||
+                    item.Properties?.ContainsKey("rampPart")==true || name.StartsWith("hold-rigging-") || name.StartsWith("pallet-lift-") ||
                     name is "brown-water-tank" or "ext-access-leaf-CARGO-AFT" || name.EndsWith("-swing-leaf") ||
                     name.Contains("-pressure-leaf-"))
                 {

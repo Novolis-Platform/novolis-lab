@@ -88,7 +88,7 @@ internal static class ShipObjectExporter
 
         if (HasRole(entity, "structure") || entity.Properties?.ContainsKey("rampPart")==true ||
             entity.Name?.StartsWith("passage-sheet-")==true || entity.Name?.StartsWith("hold-rigging-")==true ||
-            entity.Name=="pallet-lift-platform")
+            entity.Name?.StartsWith("pallet-lift-")==true)
             return true;
 
         var name = entity.Name ?? "";

@@ -305,6 +305,11 @@ if(kRamp)
         Enumerable.Range(0,16).All(f=>AccessInterlock.FlatGoodsTravel((f&1)!=0,(f&2)!=0,(f&4)!=0,(f&8)!=0)==(f==11)),
         "Flat flush goods platform, load secured, sweep clear and no riders");
     Clearance(pallet,b=>b==pallet);
+    Check(boxes.Count(b=>b.Name=="pallet-lift-mast")==1 && boxes.All(b=>!b.Name.StartsWith("pallet-guide-")),
+        "Single mast at aft platform edge");
+    foreach(var piece in boxes.Where(b=>b.Name is "pallet-lift-platform" or "pallet-lift-shoe" or "pallet-lift-carriage"))
+        Clearance(new Box(piece.Name+" full stroke",piece.C+3.75f*Vector3.UnitY,piece.H+3.75f*Vector3.UnitY),
+            b=>b.Name is "pallet-lift-platform" or "pallet-lift-shoe" or "pallet-lift-carriage");
 }
 else Check(boxes.Count(b=>b.Name.EndsWith("lift-gate"))==3 && boxes.Count(b=>b.Name.StartsWith("pallet-chock-"))==2 &&
       Enumerable.Range(0,64).All(f=>AccessInterlock.GoodsTravel(f&7,(f&8)!=0,(f&16)!=0,(f&32)!=0)==(f==47)),

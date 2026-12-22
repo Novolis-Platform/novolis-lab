@@ -13,7 +13,8 @@ internal static partial class CalypsoLockGenerator
         float WcFore, float WcInboard, float WcWidth, float WcLength,
         float UtilityFore, float UtilityAft, float UtilityInner, float EngineeringLadderX, float EngineeringLadderStation,
         float LiftDoorOffset, float EngineeringBridgeStation, float RackStation,
-        float ChamberCeiling, float CanisterDiameter, float CanisterLength);
+        float ChamberCeiling, float CanisterDiameter, float CanisterLength,
+        float PalletMastWidth=0, float PalletMastDepth=0, float PalletMastHead=0);
 
     private static void AddMezzanines(List<CadEntity> entities, CalypsoLockDocument doc, float loa,
         float fore, float available)
@@ -80,6 +81,7 @@ internal static partial class CalypsoLockGenerator
         platform.Properties!["stops"] = JsonSerializer.SerializeToElement(decks);
         if(Session.CalypsoInputs.Ramp)
         {
+            platform.Color=[.93f,.55f,.11f];
             platform.Properties["restraint"]=JsonSerializer.SerializeToElement("flush tie-downs");
             platform.Properties["riders"]=JsonSerializer.SerializeToElement(0);
             platform.Properties["loading"]=JsonSerializer.SerializeToElement("inboard edge, flat pallet and optional mover");
@@ -97,7 +99,33 @@ internal static partial class CalypsoLockGenerator
                 LockToWorld((lift-half)/2, decks[0]+.14f, (liftFore+aft)/2+endStop*.88f, loa),
                 new(.45f,.04f,.035f), [0.65f,0.53f,0.21f], "retractable-chock");
         }
-        foreach (var side in new[] { -1, 1 })
+        if(Session.CalypsoInputs.Ramp)
+        {
+            // A single aft mast leaves the inboard loading edge clear at all stops.
+            var x=(lift-half)/2;
+            var high=decks[2]+spec.PalletMastHead;
+            var width=spec.PalletMastWidth;
+            var mastDepth=spec.PalletMastDepth;
+            if(width<=0 || mastDepth<=0 || spec.PalletMastHead<.42f)
+                throw new InvalidDataException("Missing mast dimensions");
+            float[] graphite=[.13f,.20f,.24f],amber=[.93f,.55f,.11f];
+            void Member(string id,float w,float s0,float s1,float u0,float u1,float[] color,bool moving=false)
+            {
+                string name="pallet-lift-"+id;
+                var member=MakeSolid(name,LayerCargo,ShapeCargo,LockToWorld(x,(u0+u1)/2,(s0+s1)/2,loa),
+                    new(w/2,(u1-u0)/2,(s1-s0)/2),color,"goods-only","P-"+SanitizePartId(name));
+                member.Properties!["kinematic"]=JsonSerializer.SerializeToElement(moving);
+                member.Deck=-1;
+                entities.Add(member);
+            }
+            float startMast=aft+.10f;
+            Member("mast",width,startMast,startMast+mastDepth,decks[0],high,amber);
+            Member("track",width*.55f,aft+.065f,startMast,decks[0],high,graphite);
+            Member("drive",width+.06f,aft+.025f,startMast+mastDepth+.02f,high,high+.14f,graphite);
+            Member("carriage",width+.04f,aft-.06f,aft+.065f,decks[0],decks[0]+.29f,graphite,true);
+            Member("shoe",spec.PalletLiftWidth-.18f,aft-.15f,aft-.06f,decks[0],decks[0]+.07f,amber,true);
+        }
+        else foreach (var side in new[] { -1, 1 })
         {
             var x = (lift - half + side * (spec.PalletLiftWidth - 0.05f)) / 2;
             var high = decks[2] + 1.1f;
