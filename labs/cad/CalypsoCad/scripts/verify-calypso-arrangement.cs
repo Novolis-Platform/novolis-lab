@@ -5,6 +5,7 @@
 #:property PublishAot=false
 #:include ../Session/CalypsoInputs.cs
 #:include ../Session/AccessInterlock.cs
+#:include ../Session/GoodsMotion.cs
 #:include ../Session/LockCycle.cs
 #:include SternMotionFigure.cs
 #:include CrownSheets.cs
@@ -202,10 +203,11 @@ var liftObstacles = boxes.Where(b => !b.Name.StartsWith("outfit-ELEV_S-car-") &&
 Check(liftObstacles.Length == 0 && !MeshHits(carSweep).Any() && Math.Abs(car.Max.Y - 4.4f) < .001f, "lift travel from lower to upper landing", string.Join(", ", liftObstacles.Select(b => b.Name)));
 Check(guides.Length == 12 && guides.All(b => !b.Intersects(carSweep)) && ceiling.Min.Y - car.Max.Y >= 2.1f,
     "lift car clears guides", $"{ceiling.Min.Y - car.Max.Y:F3} m headroom");
+bool Grating(Box b)=>b.Name.StartsWith("pallet-lift-grate-") && !b.Name.EndsWith("-pinion");
 var pallet = Part("pallet-lift-platform");
 var shaft = new Box("pallet", new(pallet.C.X, 4.25f, pallet.C.Z), new(pallet.H.X, 3.75f, pallet.H.Z));
 var plates = boxes.Where(b => b.Name.StartsWith("cargo-catwalk-") && b.H.Y > .059f && b.H.Y < .061f).ToArray();
-Check(plates.Length == 8 && plates.All(b => !b.Intersects(shaft)) && pallet.H.X >= .55f && pallet.H.Z >= 1,
+Check(plates.Length == 8 && plates.All(b => !b.Intersects(shaft)) && (kRamp ? Math.Abs(pallet.H.X-.43f)<.001f && Math.Abs(pallet.H.Z-.83f)<.001f : pallet.H.X >= .55f && pallet.H.Z >= 1),
     "pallet platform clears both split floors", $"{pallet.H.X * 2:F2} x {pallet.H.Z * 2:F2} m");
 string[] Hits(Box volume, Func<Box,bool>? ignore = null) =>
     boxes.Where(b => !(ignore?.Invoke(b) ?? false) && b.Intersects(volume)).Concat(walls.Where(w => w.Intersects(volume)))
@@ -306,10 +308,48 @@ if(kRamp)
         "Flat flush goods platform, load secured, sweep clear and no riders");
     Clearance(pallet,b=>b==pallet);
     Check(boxes.Count(b=>b.Name=="pallet-lift-mast")==1 && boxes.All(b=>!b.Name.StartsWith("pallet-guide-")),
-        "Single mast at aft platform edge");
-    foreach(var piece in boxes.Where(b=>b.Name is "pallet-lift-platform" or "pallet-lift-shoe" or "pallet-lift-carriage"))
+        "Single mast on long edge");
+    bool Travelling(Box b)=>b.Name is "pallet-lift-platform" or "pallet-lift-yoke" or "pallet-lift-carriage"
+        || b.Name.StartsWith("pallet-lift-rod-") || b.Name.StartsWith("pallet-lift-rack-");
+    var travelling=boxes.Where(Travelling).ToArray();
+    var post=Part("pallet-lift-mast");
+    Check(travelling.Length==7 && post.Max.X<pallet.Min.X && Math.Abs(post.C.Z-pallet.C.Z)<.001f &&
+        post.Max.Y>8+GoodsMotion.Lead && Math.Abs(pallet.Max.Y+7.5f-8)<.001f,"Outboard post and loaded travel to D+1");
+    foreach(var piece in travelling)
         Clearance(new Box(piece.Name+" full stroke",piece.C+3.75f*Vector3.UnitY,piece.H+3.75f*Vector3.UnitY),
-            b=>b.Name is "pallet-lift-platform" or "pallet-lift-shoe" or "pallet-lift-carriage");
+            b=>Travelling(b)||Grating(b));
+    foreach(int level in new[]{0,1})
+    foreach(int side in new[]{-1,1})
+    {
+        var prefix=$"pallet-lift-grate-{level}-{side}-";
+        var hub=Part(prefix+"pinion");
+        var striker=Part("pallet-lift-rack-"+side);
+        var bars=boxes.Where(b=>Grating(b)&&b.Name.StartsWith(prefix)).ToArray();
+        float landing=level==0?4.4f:8;
+        var hinge=new Vector3(0,landing,hub.C.Z);
+        Check(bars.Length==17 && bars.All(b=>Math.Abs(b.Max.Y-landing)<.001f) &&
+            Math.Abs(hub.C.Y-landing)<.001f && Math.Abs(Math.Abs(hub.C.Z-striker.C.Z)-striker.H.Z-GoodsMotion.Radius)<.001f &&
+            Math.Abs(striker.Max.Y-floor-GoodsMotion.Lead)<.001f && Math.Abs(2*striker.H.Y-GoodsMotion.Stroke)<.001f,
+            prefix+"flush grating and rack engagement");
+        // Enclose the whole quadrant, including the underside of each bar.
+        Clearance(new Box(prefix+"swing",new(pallet.C.X,landing+.425f,hub.C.Z+side*.44f),new(.44f,.455f,.44f)),
+            b=>Travelling(b)||b.Name.StartsWith(prefix));
+        bool clear=true;
+        for(int step=0;step<=3000 && clear;step++)
+        {
+            float bed=floor+.005f*Math.Min(step,3000-step);
+            var rot=Matrix4x4.CreateRotationX(GoodsMotion.Angle(bed,landing,side));
+            var load=new Box("load",new(pallet.C.X,bed+.9275f,pallet.C.Z),new(.4f,.9275f,.8f));
+            foreach(var bar in bars)
+            {
+                var pose=new Box(bar.Name,hinge+Vector3.Transform(bar.C-hinge,rot),
+                    Vector3.Abs(Vector3.Transform(Vector3.UnitY*bar.H.Y,rot))+Vector3.Abs(Vector3.Transform(Vector3.UnitZ*bar.H.Z,rot))+Vector3.UnitX*bar.H.X);
+                if(pose.Intersects(load)||travelling.Any(b=>pose.Intersects(b with {C=b.C+(bed-floor)*Vector3.UnitY})) ||
+                    side*(pose.C.Z-pallet.C.Z)+pose.H.Z>0) clear=false;
+            }
+        }
+        Check(clear,prefix+"loaded ascent and return, 5 mm increments");
+    }
 }
 else Check(boxes.Count(b=>b.Name.EndsWith("lift-gate"))==3 && boxes.Count(b=>b.Name.StartsWith("pallet-chock-"))==2 &&
       Enumerable.Range(0,64).All(f=>AccessInterlock.GoodsTravel(f&7,(f&8)!=0,(f&16)!=0,(f&32)!=0)==(f==47)),
@@ -544,7 +584,7 @@ foreach(var id in new[]{"INF-P","GAL-S","UTILITY-P-DKM1","UTILITY-S-DKM1","ENG-S
     Clearance(new Box(id+" equipment entry",new(Math.Sign(center.X)*5.05f,center.Y+.88f,center.Z - (id.StartsWith("ENG-") ? .45f : 0f)),new(1.1f,.78f,.35f)));
 }
 Clearance(new Box("loaded pallet lift shaft",new(pallet.C.X,5.1f,pallet.C.Z),new(.4f,4.49f,.8f)),
-    b=>b.Name.StartsWith("pallet-chock-"));
+    b=>Grating(b)||b.Name.StartsWith("pallet-chock-"));
 foreach (var level in new[]{-1,0,1})
 {
     var y=new[]{.5f,4.4f,8f}[level+1]+.88f;

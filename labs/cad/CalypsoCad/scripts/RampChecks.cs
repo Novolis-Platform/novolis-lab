@@ -13,13 +13,40 @@ static class RampChecks
         var solids=entities.Where(e=>e.GetProperty("kind").GetString() is "box" or "wall" or "mesh" or "cylinder").ToArray();
         check(shapes.Count==solids.Length && solids.All(e=>{
             if(!shapes.TryGetValue(e.GetProperty("id").GetGuid(),out var c))return false;
-            switch(c.GetProperty("kind").GetString())
+            static Vector3 Read(JsonElement p)=>new(p[0].GetSingle(),p[1].GetSingle(),p[2].GetSingle());
+            static bool Same(Vector3 a,Vector3 b)=>Vector3.Distance(a,b)<.00001f;
+            var kind=e.GetProperty("kind").GetString();
+            var name=e.GetProperty("name").GetString()!;
+            if(name.StartsWith("pallet-lift-"))
             {
-                case "box":return c.GetProperty("halfExtents").EnumerateArray().All(x=>x.GetSingle()>0);
+                bool driven=name=="pallet-lift-platform" || e.GetProperty("properties").GetProperty("kinematic").GetBoolean();
+                if(driven!=(c.TryGetProperty("body",out var body)&&body.GetProperty("kinematic").GetBoolean()))return false;
+            }
+            if(c.GetProperty("kind").GetString()!=(kind=="wall"?"box":kind))return false;
+            switch(kind)
+            {
+                case "wall":
+                    var a=Read(e.GetProperty("a"));var b=Read(e.GetProperty("b"));
+                    float height=e.GetProperty("height").GetSingle(),gauge=e.GetProperty("thickness").GetSingle();
+                    if(a.X!=b.X && a.Z!=b.Z)return false;
+                    return Same(Read(c.GetProperty("center")),(a+b+Vector3.UnitY*height)/2) &&
+                        Same(Read(c.GetProperty("halfExtents")),new Vector3(a.X==b.X?gauge:Math.Abs(a.X-b.X),height,
+                            a.Z==b.Z?gauge:Math.Abs(a.Z-b.Z))/2);
+                case "box":
+                    bool pair=e.TryGetProperty("points",out var pts);
+                    return c.GetProperty("halfExtents").EnumerateArray().All(x=>x.GetSingle()>0) &&
+                        Same(Read(c.GetProperty("center")),Read(pair?pts[0]:e.GetProperty("center"))) &&
+                        Same(Read(c.GetProperty("halfExtents")),Read(pair?pts[1]:e.GetProperty("halfExtents")));
+                case "cylinder":
+                    var center=Read(e.GetProperty("center"));
+                    var offset=Vector3.UnitY*e.GetProperty("height").GetSingle()/2;
+                    return c.GetProperty("radius").GetSingle()==e.GetProperty("radius").GetSingle() &&
+                        Same(Read(c.GetProperty("a")),center-offset) && Same(Read(c.GetProperty("b")),center+offset);
+
                 case "mesh":return soup.TryGetValue(c.GetProperty("meshId").GetGuid(),out var mesh) &&
                     JsonElement.DeepEquals(mesh.GetProperty("vertices"),e.GetProperty("meshVertices")) &&
                     JsonElement.DeepEquals(mesh.GetProperty("indices"),e.GetProperty("meshIndices"));
-                case "cylinder":return c.GetProperty("radius").GetSingle()>0;
+
                 default:return false;
             }
         }),"Solid-to-collider coverage and exact triangle references",$"{shapes.Count} colliders");
@@ -58,15 +85,54 @@ static class RampChecks
         static bool ShaftPair(string a,string b)=>a=="ramp-shaft" && (b.StartsWith("ramp-input-") || b.StartsWith("ramp-gear-"));
         var clashes=new HashSet<string>();
         var poses=0;
-        for(int i=1;i<states.Length;i++)
+        // Joint envelopes share material at pins and bearings. The core and
+        // flange form one leaf with blind pockets for the three support sets.
+        static bool Joined(string a,string b)
         {
-            var prev=states[i-1];var next=states[i];
+            static string Family(string id) => id switch
+            {
+                "leaf-core" or "ext-access-leaf-CARGO-AFT" => "leaf",
+                _ when id.StartsWith("foot-") || id.StartsWith("jack-") => "support",
+                _ when id.Contains("-fork-") => "fork",
+                _ => id.Replace("--1","").Replace("-1","")
+            };
+            static bool Contact(string x,string y)=>x switch
+            {
+                "leaf" => y is "leaf" or "heel" or "support",
+                "fork" => y is "pin" or "heel" or "lug" or "eye-top",
+                "pin" => y is "lug" or "heel",
+                "lug" => y is "heel",
+                "link" => y is "eye-top" or "eye-bottom" or "slider",
+                "slider" => y is "eye-bottom",
+                _ => false
+            };
+            var x=Family(a);var y=Family(b);
+            return Contact(x,y)||Contact(y,x);
+        }
+        var lower=states.Single(q=>q[2]==90 && q[1]<0 && q[5]==0);
+        var inclined=(float[])lower.Clone();
+        inclined[2]+=5;
+        var toe=motion.Pose(inclined).Min(p=>p.Bottom);
+        check(toe<-.5f && inclined[7]==0,"Terminal-only incline with stowed supports requires clearance below landing",$"{-.5f-toe:F3} m");
+        var paths=states.Zip(states.Skip(1)).Append((lower,inclined));
+        foreach(var (prev,next) in paths)
+        {
+
             int steps=(int)Math.Ceiling(prev.Select((x,j)=>Math.Abs(x-next[j])/(j==2?.25f:.0025f)).Max());
             for(int k=0;k<=steps;k++)
             {
                 var q=prev.Select((x,j)=>float.Lerp(x,next[j],(float)k/steps)).ToArray();
                 poses++;
-                foreach(var p in motion.Pose(q))
+                var active=motion.Pose(q).ToArray();
+                for(int a=0;a<active.Length;a++)
+                for(int b=a+1;b<active.Length;b++)
+                {
+                    var first=active[a];var second=active[b];
+                    if(first.Right<=second.Left+.0001f || second.Right<=first.Left+.0001f ||
+                        Joined(first.Id,second.Id))continue;
+                    if(Overlaps(first,second.Profile))clashes.Add(first.Id+"/"+second.Id);
+                }
+                foreach(var p in active)
                 {
                     var lo=new Vector3(p.Left,p.Bottom,loa/2-p.Aft);var hi=new Vector3(p.Right,p.Top,loa/2-p.Fore);
                     var box=new Box(p.Id,(lo+hi)/2,(hi-lo)/2);

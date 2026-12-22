@@ -35,7 +35,12 @@ internal static class ShipObjectExporter
         StlBinaryWriter.Write(stl, merged, "calypso");
         written.Add(stl);
 
-        TryAssimp(Path.Combine(outDir, "calypso.glb"), named, written);
+        var glb = Path.Combine(outDir, "calypso.glb");
+        TryAssimp(glb, named, written);
+        // Some Assimp builds misreport the chunk size on large multi-node scenes.
+        // Re-export the same triangles as a single mesh and validate it independently.
+        if (!written.Contains(glb))
+            TryAssimp(glb, [("Calypso", merged)], written);
         // FBX export is optional — many Assimp native builds omit the FBX writer (SDK license).
         TryAssimp(Path.Combine(outDir, "calypso.fbx"), named, written);
         if (!written.Any(p => p.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)))
@@ -52,7 +57,7 @@ internal static class ShipObjectExporter
                     vertexCount = merged.VertexCount,
                     triangleCount = merged.TriangleCount,
                     files = written.Select(Path.GetFileName).ToArray(),
-                    filter = "structure role + hull/oml/iml meshes",
+                    filter = "structure and hull meshes, passage sheets, installed cargo rigging, pallet lift and ramp",
                 },
                 new JsonSerializerOptions { WriteIndented = true }));
         written.Add(manifest);
@@ -126,12 +131,42 @@ internal static class ShipObjectExporter
                 try
                 {
                     AssimpMeshExporter.Export(temp, named);
-                    using (var stream = File.OpenRead(temp))
+
+                    using (var stream = File.Open(temp,FileMode.Open,FileAccess.ReadWrite))
                     using (var header = new BinaryReader(stream))
                     {
-                        if (header.ReadUInt32() != 0x46546C67 || header.ReadUInt32() is not (1 or 2)
-                            || header.ReadUInt32() != stream.Length)
-                            throw new InvalidDataException("Invalid GLB header or declared length. Use OBJ or STL.");
+                        if(header.ReadUInt32()!=0x46546C67) throw new InvalidDataException("Invalid GLB magic");
+                        uint version=header.ReadUInt32(),declared=header.ReadUInt32();
+                        var count=header.ReadInt32();
+                        var kind=header.ReadInt32();
+                        if(version is not (1 or 2) || (version==1 ? kind!=0 : kind!=0x4e4f534a) ||
+                            count<=0 || count>stream.Length-stream.Position)
+                            throw new InvalidDataException("Invalid GLB scene header");
+                        using var scene=JsonDocument.Parse(header.ReadBytes(count));
+                        if(declared!=stream.Length)
+                        {
+                            // Assimp 1.0 sometimes leaves JSON alignment bytes out of both
+                            // lengths. Repair only the proven padding case, never truncated data.
+                            int pad=(4-count%4)%4;
+                            if(version!=1 || declared+pad!=stream.Length ||
+                                header.ReadBytes(pad).Any(b=>b!=0x20 && b!=0) ||
+                                scene.RootElement.GetProperty("bufferViews").EnumerateObject().Max(b=>
+                                    (b.Value.TryGetProperty("byteOffset",out var offset)?offset.GetInt64():0)+b.Value.GetProperty("byteLength").GetInt64())!=stream.Length-stream.Position)
+                                throw new InvalidDataException("Invalid GLB payload length");
+                            using var writer=new BinaryWriter(stream,System.Text.Encoding.UTF8,true);
+                            stream.Position=8;
+                            writer.Write(checked((uint)stream.Length));
+                            writer.Write(count+pad);
+                            stream.Position=20+count;
+                            for(int i=0;i<pad;i++)writer.Write((byte)0x20);
+                        }
+                        var accessors=scene.RootElement.GetProperty("accessors");
+                        var meshes=scene.RootElement.GetProperty("meshes");
+                        var primitives=(kind==0 ? meshes.EnumerateObject().Select(p=>p.Value) : meshes.EnumerateArray().AsEnumerable())
+                            .SelectMany(m=>m.GetProperty("primitives").EnumerateArray());
+                        int indices=primitives.Sum(p=> (kind==0 ? accessors.GetProperty(p.GetProperty("indices").GetString()!) :
+                            accessors[p.GetProperty("indices").GetInt32()]).GetProperty("count").GetInt32());
+                        if(indices!=named.Sum(p=>p.Mesh.Indices.Count)) throw new InvalidDataException("Incomplete GLB triangles");
                     }
                     File.Move(temp, path, true);
                 }

@@ -24,6 +24,68 @@ internal sealed class CrownSheets
         Text(44,46,title,32,"white",700);Text(45,78,subtitle,18,"#abdcd4");
         Text(1180,54,"CALYPSO   /   "+(CalypsoCad.Session.CalypsoInputs.Ramp?"K":"J")+"   /   "+code,17,"white",700);
     }
+    void GoodsLift(string root,Box[] boxes)
+    {
+        Start("Cargo hold   /   Single-mast pallet lift","Deck -1 to both mezzanines    /    Platform parked flush with the hold floor    /    Port side","04");
+        var lift=boxes.Where(b=>b.Name.StartsWith("pallet-lift-")).ToArray();
+        var platform=lift.Single(b=>b.Name=="pallet-lift-platform");
+        var mast=lift.Single(b=>b.Name=="pallet-lift-mast");
+        const string gold="#e5a134";
+        Text(48,151,"01    FROM INBOARD   /   FULL TRAVEL",18,teal,700);
+        double Height(double up)=>681-46*(up-platform.Max.Y);
+        foreach(var b in lift.Where(b=>!b.Name.Contains("grate")).OrderBy(b=>b.C.X))
+            Rect(289-46*(b.Max.Z-platform.C.Z),Height(b.Max.Y),92*b.H.Z,92*b.H.Y,
+                b==platform||b==mast||b.Name.Contains("rack")?gold:ink);
+        foreach(var (up,label) in new[]{(.5,"Hold"),(4.4,"Deck 0"),(8.0,"Deck +1")})
+        {
+            double y=Height(up);
+            Line(48,y,246,y,steel,3);Line(332,y,485,y,steel,3);
+            Text(48,y-11,label,20,ink,700);Text(370,y-11,N(up)+" m",19);
+            if(up>.5)
+            {
+                Rect(251,y,76,5,gold);
+                foreach(int sign in new[]{-1,1}) Line(289+sign*40,y,289+sign*40,y-40,teal,4);
+            }
+        }
+        Text(48,742,"One bed shown at each stop. Travel 7.50 m.",18);
+        Text(548,151,"02    PLATFORM   /   PLAN FROM ABOVE",18,teal,700);
+        const double k=300;
+        double X(float z)=>951-k*(z-platform.C.Z);
+        double Y(float x)=>387+k*(x-platform.C.X);
+        void Plan(Box b,string color)=>Rect(X(b.Max.Z),Y(b.Min.X),2*b.H.Z*k,2*b.H.X*k,color);
+        Plan(mast,ink);Plan(lift.Single(b=>b.Name.EndsWith("-track")),steel);
+        Plan(lift.Single(b=>b.Name.EndsWith("-carriage")),ink);
+        Plan(platform,gold);
+        Text(1010,209,"Outboard mast",18,ink,700);
+        Rect(711,267,480,240,teal); Rect(714,270,357,234,"#fff0ce");
+        for(int i=0;i<5;i++) Rect(725+i*70,280,53,213,"#f6dfab");
+        Rect(735,348,311,78,"#fff0ce");
+        Text(766,380,"1.20 x 0.80 m pallet",23,ink,700);
+        Text(760,410,"Compact loader underneath",18);
+        Text(1096,380,"Parked",17,"white",700);Text(1096,405,"tiller",17,"white",700);
+        Text(1218,380,"0.86 m",21,ink,700);Text(1218,405,"deep",18);
+        Text(880,544,"1.66 m wide",21,ink,700);
+        Text(548,303,"30 mm",19,ink,700);Text(548,328,"margin",19);
+        Line(620,308,706,308,ink,2);
+        Text(548,594,"03    CARRIAGE-DRIVEN GRATING   /   BOTH LANDINGS",18,teal,700);
+        for(int i=0;i<3;i++)
+        {
+            double x=666+i*288;
+            var angle=Math.Abs(CalypsoCad.Session.GoodsMotion.Angle(4.4f-CalypsoCad.Session.GoodsMotion.Lead+i*CalypsoCad.Session.GoodsMotion.Stroke/2,4.4f,1));
+            foreach(int sign in new[]{-1,1})
+            {
+                double p=x+sign*78;
+                Line(p,697,p+sign*37,697,steel,7);
+                Line(p,697,p-sign*76*Math.Cos(angle),697-76*Math.Sin(angle),teal,6);
+                Rect(p-sign*6-3,696-i*6,6,14,gold);
+            }
+            Text(x-84,740,new[]{"Closed and flush","Rack lifts both halves","Open for passage"}[i],17,ink,700);
+        }
+        Text(48,770,"Goods only   /   1.60 x 0.80 m combined footprint   /   Load from inboard   /   No gate or rider   /   Detents release on descent",19,steel,700);
+
+        Save(root,"goods-lift");
+    }
+
     void Motion(string root,CalypsoCad.Session.RampAssembly motion)
     {
         Start("Aft closure   /   Guided opening and transfer","Longitudinal projection   /   Bow left   /   Port and starboard drives projected together","01");
@@ -114,7 +176,7 @@ internal sealed class CrownSheets
         Text(48,736,"The incline is a study position for compatible vehicles. Support travel and bearing loads require separate qualification.");
         Save(root,"stern-motion");
         }
-        else Motion(root,motion);
+        else { Motion(root,motion); GoodsLift(root,boxes); }
 
         Start("Hold crown and upper mezzanine","Transverse sections    /    Looking forward    /    Port on left    /    Both views at the same scale","02");
         var sections=profile.Chunk(6).ToArray();

@@ -40,14 +40,14 @@ Do not put generic CAD types here — extend `Novolis.Cad.Primitives` / `Novolis
 
 ## Vessel inputs
 
-Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest. `CALYPSO_VARIANT=arr-002` selects the separate review inputs on older H bundles or the same accepted inputs on I bundles. Verification never changes the selected revision.
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest. `CALYPSO_VARIANT=arr-002` selects the separate review inputs on older H bundles or the same accepted inputs on I bundles. Use `CALYPSO_VARIANT=rev-k` for the pinned K candidate. Verification never changes the selected revision.
 
 Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
 
 | Spec | Value |
 |------|-------|
 | Outer hull | `engineering/source/CAL-HULL-CAD-001.json` OML; interiors nest in IML |
-| Envelope | **69 m LOA · 20.8 m beam · 12.4 m OAH** (Rev I working baseline) |
+| Envelope | **69 m LOA · 20.8 m beam · 12.9 m OAH** (Rev K, lower shell at −0.50 m) |
 | Frames | Open transverse web frames at `frames.bayM` (ring + chords); few pressure `bh-*` |
 | Hold | HILS-C40 **1 deep × 5 abreast × 3 high**; aft door **14×8.5** |
 | Bridge | Rev I spatial fitout reference: **8×8×2.7 m clear**, 10×2 video wall, 2×2 station banks |
@@ -56,7 +56,7 @@ Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\
 
 ## Arrangement verification
 
-From this directory, run `dotnet run --file scripts/verify-calypso-arrangement.cs` after the I model, drawings and fabrication package are generated. It reads the emitted solids, openings, sheet coordinates and cut profiles. The report, station table and service overlay are written under the selected output directory. The pressure tests model command and passive release states. Capacity, materials qualification and emergency closure timing require independent engineering evidence.
+From this directory, run `dotnet run --file scripts/verify-calypso-arrangement.cs` after the selected model, drawings and fabrication package are generated. It reads the emitted solids, openings, sheet coordinates and cut profiles. The report, station table and service overlay are written under the selected output directory. The pressure tests model command and passive release states. Capacity, materials qualification and emergency closure timing require independent engineering evidence.
 
 ## Run
 

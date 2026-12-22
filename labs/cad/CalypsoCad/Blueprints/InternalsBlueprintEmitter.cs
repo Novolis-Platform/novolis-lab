@@ -1338,7 +1338,10 @@ internal static class InternalsBlueprintEmitter
         }
 
         for (var i = zs.Count - 1; i >= 0; i--)
-            sb.Append($" {F(ShipX(ox, scale, L.Loa, zs[i]))},{F(oy)}");
+        {
+            LockDraftGeometry.SampleLoftUpRange(L.Loft,zs[i],L.Oah,out var bottom,out _);
+            sb.Append($" {F(ShipX(ox, scale, L.Loa, zs[i]))},{F(oy-bottom*scale)}");
+        }
         sb.Append(" Z");
         return sb.ToString();
     }

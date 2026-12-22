@@ -74,8 +74,8 @@ internal static partial class CalypsoLockGenerator
         }
 
         var platform = MakeSolid("pallet-lift-platform", LayerCargo, ShapeCargo,
-            LockToWorld((lift - half) / 2, decks[0] + (Session.CalypsoInputs.Ramp ? -.05f : .05f), (liftFore + aft) / 2, loa),
-            new(spec.PalletLiftWidth / 2 - 0.06f, 0.05f, spec.PalletLiftDepth / 2 - 0.06f),
+            LockToWorld(Session.CalypsoInputs.Ramp ? lift-.44f : (lift - half) / 2, decks[0] + (Session.CalypsoInputs.Ramp ? -.05f : .05f), (liftFore + aft) / 2, loa),
+            Session.CalypsoInputs.Ramp ? new(.43f,.05f,.83f) : new(spec.PalletLiftWidth / 2 - 0.06f, 0.05f, spec.PalletLiftDepth / 2 - 0.06f),
             [0.2f, 0.58f, 0.34f], "goods-only", "P-PALLET-LIFT");
         platform.Deck = -1;
         platform.Properties!["stops"] = JsonSerializer.SerializeToElement(decks);
@@ -101,29 +101,63 @@ internal static partial class CalypsoLockGenerator
         }
         if(Session.CalypsoInputs.Ramp)
         {
-            // A single aft mast leaves the inboard loading edge clear at all stops.
-            var x=(lift-half)/2;
+            var center=(aft+liftFore)/2;
             var high=decks[2]+spec.PalletMastHead;
             var width=spec.PalletMastWidth;
-            var mastDepth=spec.PalletMastDepth;
-            if(width<=0 || mastDepth<=0 || spec.PalletMastHead<.42f)
-                throw new InvalidDataException("Missing mast dimensions");
-            float[] graphite=[.13f,.20f,.24f],amber=[.93f,.55f,.11f];
-            void Member(string id,float w,float s0,float s1,float u0,float u1,float[] color,bool moving=false)
+            var edgeX=lift-.87f;
+            var track=edgeX-.055f;
+            var post=track-.035f;
+            var baseY=decks[0];
+            if(post-spec.PalletMastDepth < -half+.035f || width<=0 || spec.PalletMastHead<2.25f)
+                throw new InvalidDataException("Insufficient mast clearance");
+            float[] graphite=[.13f,.20f,.24f],amber=[.93f,.55f,.11f],steel=[.42f,.49f,.54f];
+            void Member(string id,float left,float right,float station,float span,float bottom,float top,
+                float[] color,bool moving=false,int deck=-1,int side=0)
             {
                 string name="pallet-lift-"+id;
-                var member=MakeSolid(name,LayerCargo,ShapeCargo,LockToWorld(x,(u0+u1)/2,(s0+s1)/2,loa),
-                    new(w/2,(u1-u0)/2,(s1-s0)/2),color,"goods-only","P-"+SanitizePartId(name));
+                var member=MakeSolid(name,LayerCargo,ShapeCargo,LockToWorld((left+right)/2,(bottom+top)/2,station,loa),
+                    new((right-left)/2,(top-bottom)/2,span/2),color,"goods-only","P-"+SanitizePartId(name));
                 member.Properties!["kinematic"]=JsonSerializer.SerializeToElement(moving);
-                member.Deck=-1;
+                if(side!=0)
+                {
+                    member.Properties["hingeWorld"]=JsonSerializer.SerializeToElement(new[]{edgeX-.01f,top,loa/2-center-side*.88f});
+                    member.Properties["rotationXDegrees"]=JsonSerializer.SerializeToElement(-side*90);
+                    member.Properties["rackLeadM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Lead);
+                    member.Properties["pitchRadiusM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Radius);
+                }
+                member.Deck=deck;
                 entities.Add(member);
             }
-            float startMast=aft+.10f;
-            Member("mast",width,startMast,startMast+mastDepth,decks[0],high,amber);
-            Member("track",width*.55f,aft+.065f,startMast,decks[0],high,graphite);
-            Member("drive",width+.06f,aft+.025f,startMast+mastDepth+.02f,high,high+.14f,graphite);
-            Member("carriage",width+.04f,aft-.06f,aft+.065f,decks[0],decks[0]+.29f,graphite,true);
-            Member("shoe",spec.PalletLiftWidth-.18f,aft-.15f,aft-.06f,decks[0],decks[0]+.07f,amber,true);
+            Member("mast",post-spec.PalletMastDepth,post,center,width,baseY,high,amber);
+            Member("track",post,track,center,width*.55f,baseY,high,graphite);
+            Member("drive",post-spec.PalletMastDepth,edgeX,center,width+.06f,high,high+.14f,graphite);
+            Member("carriage",track,edgeX,center,.32f,baseY-.1f,baseY+.23f,graphite,true);
+            Member("yoke",track,edgeX,center,1.66f,baseY+.23f,baseY+.28f,amber,true);
+            // The rack pitch line is tangent to the pinion envelope. Only the
+            // leading segment has teeth. The relieved back clears the detent.
+            foreach(int side in new[]{-1,1})
+            {
+                var pivot=center+side*.88f;
+                var pitch=pivot-side*Session.GoodsMotion.Radius;
+                var lead=baseY+Session.GoodsMotion.Lead;
+                Member("rod-"+side,track,edgeX-.01f,pitch-side*.025f,.03f,baseY+.28f,lead-Session.GoodsMotion.Stroke,graphite,true);
+                Member("rack-"+side,track,edgeX-.01f,pitch-side*.02f,.04f,lead-Session.GoodsMotion.Stroke,lead,amber,true);
+                for(int level=0;level<2;level++)
+                {
+                    float up=decks[level+1];
+                    var id=$"grate-{level}-{side}-";
+                    Member(id+"pinion",track,edgeX-.01f,pivot,.1f,up-.05f,up+.05f,graphite,false,level);
+                    void Bar(string key,float x0,float x1,float offset,float length) =>
+                        Member(id+key,x0,x1,pivot-side*offset,length,up-.03f,up,steel,true,level,side);
+                    Bar("hinge",edgeX-.01f,lift, .02f,.04f);
+                    Bar("nose",edgeX-.01f,lift,.858f,.04f);
+                    for(int i=0;i<15;i++)
+                    {
+                        float x=edgeX-.01f+i*.061f;
+                        Bar("bar-"+i,x,x+.026f,.439f,.798f);
+                    }
+                }
+            }
         }
         else foreach (var side in new[] { -1, 1 })
         {
