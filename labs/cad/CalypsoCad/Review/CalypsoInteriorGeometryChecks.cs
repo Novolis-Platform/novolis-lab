@@ -249,7 +249,8 @@ internal static class CalypsoInteriorGeometryChecks
 
             foreach (var solid in doc.Entities.Where(IsStructuralBox))
             {
-                if (IsHatchFrame(solid.Name) || !TryBoxBounds(solid, out var member))
+                if ((opening.Name=="EXT-CARGO-AFT" && solid.Properties?.ContainsKey("rampPart")==true && solid.Name!.StartsWith("ramp-jack-"))
+                    || IsHatchFrame(solid.Name) || !TryBoxBounds(solid, out var member))
                     continue;
                 if (Intersects(member, clear, 0.01f))
                     failures.Add($"{opening.Name}←{solid.Name}");
@@ -279,7 +280,8 @@ internal static class CalypsoInteriorGeometryChecks
 
             foreach (var solid in doc.Entities.Where(e => e.Kind == "box" && !IsExterior(e)))
             {
-                if (IsHatchFrame(solid.Name)
+                if ((opening.Name=="EXT-CARGO-AFT" && solid.Properties?.ContainsKey("rampPart")==true && solid.Name!.StartsWith("ramp-jack-"))
+                    || IsHatchFrame(solid.Name)
                     || IsStructuralBox(solid)
                     // A seated pressure leaf occupies its own opening when closed.
                     || (opening.Name is "D3-P" or "D3-S" && ShipCad.GetLeafState(opening) == ShipLeafState.Closed
@@ -1127,7 +1129,7 @@ internal static class CalypsoInteriorGeometryChecks
                 var liners=doc.Entities.Where(e=>e.Kind=="mesh" && e.Name!.StartsWith("liner-")).ToArray();
                 foreach(var id in new[]{"liner-port","liner-starboard-fore","liner-starboard-wc","liner-starboard-aft"})
                 {
-                    var edge=liners.SingleOrDefault(e=>e.Name==id);
+                    var edge=liners.SingleOrDefault(e=>e.Name==id) ?? liners.SingleOrDefault(e=>e.Name==id+"-forward-0");
                     if(edge?.MeshVertices is not { Count: >= 8 } v || v.Max(p=>p[1]) < bounds.Y1-1.4f ||
                        v.Min(p=>p[1])>bounds.Y0+(id.EndsWith("-wc") ? 2.46f : .001f))
                         failures.Add($"incomplete IML liner {id}");

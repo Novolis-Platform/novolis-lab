@@ -8,6 +8,8 @@
 #:include ../Session/LockCycle.cs
 #:include SternMotionFigure.cs
 #:include CrownSheets.cs
+#:include ../Session/RampAssembly.cs
+#:include RampChecks.cs
 #:include ../Session/BarrierState.cs
 #:include ../Session/PassiveBarrier.cs
 using System.Numerics;
@@ -72,7 +74,8 @@ Check(cargo.Length == 15 && Math.Abs(width - 12.99f) < .001f && Math.Abs(height 
 var start = hold.GetProperty("C40_FORE").GetSingle();
 var crown=CalypsoInputs.Crown;
 var finish = loa + hold.GetProperty(crown ? "C40_L" : "APRON_D").GetSingle();
-var sleds = boxes.Where(b => b.Name.StartsWith("transfer-sled-")).ToArray();
+var kRamp=CalypsoInputs.Ramp;
+var sleds = boxes.Where(b => kRamp ? b.Name.StartsWith("hold-rigging-sled-") : b.Name.StartsWith("transfer-sled-")).ToArray();
 var top = cargo.Max(c => c.Max.Y);
 var floor = sleds.Min(s => s.Min.Y);
 var aftLeaf = Part("ext-access-leaf-CARGO-AFT");
@@ -83,15 +86,22 @@ var threshold = Part("coaming-aft-sill").Max.Y;
 var gap = Part("coaming-aft-stbd").Min.X - Part("coaming-aft-port").Max.X;
 Check(Math.Abs(gap - 14) < .001f && Math.Abs(coamingHead - threshold - 8.5f) < .001f,
     "finished cargo opening between coaming faces");
-Check(sleds.Length == 5 && sleds.All(s => cargo.Count(c => Math.Abs(c.C.X - s.C.X) < .001f &&
+if(kRamp)
+{
+    var skin=Part("hold-rigging-sled-top-wear");
+    Check(sleds.Length==3 && Math.Abs(skin.H.X*2-13.4f)<.001f && Math.Abs(skin.H.Z*2-12.192f)<.001f &&
+        cargo.Count(c=>Math.Abs(c.Min.Y-skin.Max.Y)<.001f && c.Min.X>=skin.Min.X && c.Max.X<=skin.Max.X && Math.Abs(c.C.Z-skin.C.Z)<.001f)==5,
+        "Common sled carries the five bottom containers");
+}
+else Check(sleds.Length == 5 && sleds.All(s => cargo.Count(c => Math.Abs(c.C.X - s.C.X) < .001f &&
     Math.Abs(c.Min.Y - s.Max.Y) < .001f && Math.Abs(c.C.Z - s.C.Z) < .001f && c.H.Z <= s.H.Z) == 1)
     && (crown ? ramp.H.Z*2 < finish-loa : ramp.H.Z * 2 >= hold.GetProperty("APRON_D").GetSingle() - .001f)
     && ramp.H.X * 2 >= width && sleds.All(s => s.H.Z <= (crown ? (finish-loa)/2+.001f : ramp.H.Z)), "five sleds and supported transfer span",
     $"{ramp.H.Z * 2:F3} m, {coamingHead - top:F3} m overhead");
 var sweep = new Box("transfer", new(0, (floor + top) / 2, (loa - start - finish) / 2),
-    new(width / 2, (top - floor) / 2, (finish - start) / 2));
+    new(kRamp ? sleds[0].H.X : width / 2, (top - floor) / 2, (finish - start) / 2));
 bool Withdrawn(Box b) => crown && b.Name.StartsWith("aft-bearing-");
-bool OnLeaf(Box b) => crown && (b.Name.StartsWith("aft-distal-support") || b.Name.StartsWith("aft-rigging-eye"));
+bool OnLeaf(Box b) => kRamp ? b.Name.StartsWith("ramp-foot-") || b.Name.StartsWith("ramp-jack-") || b.Name=="ramp-leaf-core" || b.Name.EndsWith("-sled-fore-lug") : crown && (b.Name.StartsWith("aft-distal-support") || b.Name.StartsWith("aft-rigging-eye"));
 var obstacles = boxes.Where(b=>!OnLeaf(b)).Except(cargo).Except(sleds).Where(b => b.Name != "ext-access-leaf-CARGO-AFT" && b.Intersects(sweep));
 var walls = entities.Where(e => e.GetProperty("kind").GetString() == "wall").Select(e =>
 {
@@ -226,20 +236,20 @@ Check(leafProperties.GetProperty("releaseInhibit").GetString()!.Contains("mechan
 var travel = hold.GetProperty("UNSEAT_TRAVEL").GetSingle();
 var seat = hold.GetProperty("SEAT_WIDTH").GetSingle();
 var gasket = boxes.Where(b=>b.Name.StartsWith("aft-seat-")).ToArray();
-Check(gasket.Length==4 && gasket.All(b=>Math.Abs(b.Min.Z-aftLeaf.Max.Z)<.001f &&
+if(!kRamp) Check(gasket.Length==4 && gasket.All(b=>Math.Abs(b.Min.Z-aftLeaf.Max.Z)<.001f &&
     Math.Abs(b.Max.Z+loa/2)<.001f) && Math.Abs(gasket.Sum(b=>4*b.H.X*b.H.Y)-
     (4*aftLeaf.H.X*aftLeaf.H.Y-gap*(coamingHead-threshold)))<.001f &&
     boxes.Count(b=>b.Name.StartsWith(crown ? "aft-side-catch-" : "aft-draw-dog-"))==8 &&
     boxes.Count(b=>b.Name.StartsWith("aft-hinge-slide-"))==2,
     "continuous seated perimeter, draw dogs and bottom hinge slides");
-Clearance(new Box("axial unseating",aftLeaf.C-Vector3.UnitZ*travel/2,aftLeaf.H+Vector3.UnitZ*travel/2),b=>b==aftLeaf || OnLeaf(b) || Withdrawn(b));
+if(!kRamp) Clearance(new Box("axial unseating",aftLeaf.C-Vector3.UnitZ*travel/2,aftLeaf.H+Vector3.UnitZ*travel/2),b=>b==aftLeaf || OnLeaf(b) || Withdrawn(b));
 var liftStroke=crown ? hold.GetProperty("GUIDE_LIFT").GetSingle() : 0;
 var pivot = new Vector3(0,aftLeaf.Min.Y+liftStroke,aftLeaf.Max.Z-travel);
 var reach = 2 * MathF.Sqrt(aftLeaf.H.Y*aftLeaf.H.Y + aftLeaf.H.Z*aftLeaf.H.Z);
 var doorArc = new Box("bottom hinge swing through 90 degrees",
     pivot + new Vector3(0, aftLeaf.H.Y-aftLeaf.H.Z, -reach/2),
     new(aftLeaf.H.X,aftLeaf.H.Y+aftLeaf.H.Z,reach/2));
-Clearance(doorArc, b => b == aftLeaf || Withdrawn(b) || (crown && (b.Name.StartsWith("aft-distal-support") || b.Name.StartsWith("aft-rigging-eye"))));
+if(!kRamp) Clearance(doorArc, b => b == aftLeaf || Withdrawn(b) || (crown && (b.Name.StartsWith("aft-distal-support") || b.Name.StartsWith("aft-rigging-eye"))));
 var opened = new Box("lowered hatch",pivot - new Vector3(0,aftLeaf.H.Z,aftLeaf.H.Y),
     new(aftLeaf.H.X,aftLeaf.H.Z,aftLeaf.H.Y));
 if (!crown) Check(leafProperties.GetProperty("hingeAxis").GetString()=="bottom-transverse" &&
@@ -288,7 +298,15 @@ Check(Enumerable.Range(0,32).All(f=>
     AccessInterlock.CanCyclePressure(f&7,(f&8)!=0,(f&16)!=0)==(f==24) &&
     AccessInterlock.CanPressurizeHold((f&1)!=0,(f&2)!=0,(f&4)!=0,(f&8)!=0,(f&16)!=0)==(f==31)),
     "pressure changes inhibited on open, unproven or unpowered transitions");
-Check(boxes.Count(b=>b.Name.EndsWith("lift-gate"))==3 && boxes.Count(b=>b.Name.StartsWith("pallet-chock-"))==2 &&
+if(kRamp)
+{
+    Check(!boxes.Any(b=>b.Name.EndsWith("lift-gate")||b.Name.EndsWith("lift-rail")||b.Name.StartsWith("pallet-chock-")) &&
+        Math.Abs(pallet.Max.Y-floor)<.001f &&
+        Enumerable.Range(0,16).All(f=>AccessInterlock.FlatGoodsTravel((f&1)!=0,(f&2)!=0,(f&4)!=0,(f&8)!=0)==(f==11)),
+        "Flat flush goods platform, load secured, sweep clear and no riders");
+    Clearance(pallet,b=>b==pallet);
+}
+else Check(boxes.Count(b=>b.Name.EndsWith("lift-gate"))==3 && boxes.Count(b=>b.Name.StartsWith("pallet-chock-"))==2 &&
       Enumerable.Range(0,64).All(f=>AccessInterlock.GoodsTravel(f&7,(f&8)!=0,(f&16)!=0,(f&32)!=0)==(f==47)),
       "goods travel requires all three gates, restraint, no rider and power");
 var elevator = ga.RootElement.GetProperty("circulation").GetProperty("verticalAccess").GetProperty("elevator");
@@ -424,6 +442,14 @@ if(crown)
         var clashes=Hits(item,b=>b==item).ToArray();
         Check(clashes.Length==0,item.Name+" installed clearance",string.Join(", ",clashes.Take(6)));
     }
+    if(kRamp)
+    {
+        var motion=new RampAssembly(hold);
+        RampChecks.Verify(root,entities,boxes,walls,meshes,motion,loa,Check);
+        new CrownSheets().Write(root,loa,boxes,profile,liftStroke,0,0,motion);
+    }
+    else
+    {
     var lips=boxes.Where(Withdrawn).ToArray();
     Check(lips.Length==4 && lips.All(b=>Math.Abs(b.Max.Z-aftLeaf.Min.Z)<.001f) &&
         Math.Abs(lips.Sum(b=>4*b.H.X*b.H.Y)-gasket.Sum(b=>4*b.H.X*b.H.Y))<.001f &&
@@ -473,6 +499,7 @@ if(crown)
         "supported single-leaf RollerDeck, guided lift to flush and incline",
         $"{span:F3} m leaf, {finish-loa-span:F3} m on receiving deck, {span*Math.Sin(incline):F3} m drop");
 }
+}
 var spaces=entities.Where(e=>e.GetProperty("kind").GetString()=="space").ToArray();
 var outside=new List<string>();
 foreach(var space in spaces)
@@ -518,7 +545,10 @@ foreach (var level in new[]{-1,0,1})
     var y=new[]{.5f,4.4f,8f}[level+1]+.88f;
     Clearance(new Box($"transfer crossing D{level}",new(0,y,12.55f),new(6.54f,.78f,.35f)));
     Clearance(new Box($"lift link D{level}",new(0,y,(12.2f+entryZ)/2),new(.35f,.78f,(entryZ-12.2f)/2+.35f)));
-    Clearance(new Box($"goods loading D{level}",new(pallet.C.X,y+.06f,pallet.C.Z+1.05f),new(.40f,.78f,1.85f)),
+    if(kRamp)
+        Clearance(new Box($"Inboard pallet and mover loading D{level} (mats stowed)",new(pallet.C.X+1,y+.06f,pallet.C.Z),new(1.40f,.92f,.80f)),
+            b=>level==1 && b.Name=="recreation-interlocking-mats");
+    else Clearance(new Box($"goods loading D{level}",new(pallet.C.X,y+.06f,pallet.C.Z+1.05f),new(.40f,.78f,1.85f)),
         b=>b.Name.EndsWith("lift-gate") || b.Name.StartsWith("pallet-chock-"));
 }
 foreach(var pair in openings.Where(p=>p.Key.StartsWith("CREW") || p.Key.StartsWith("PAX")))
@@ -527,8 +557,8 @@ foreach(var pair in openings.Where(p=>p.Key.StartsWith("CREW") || p.Key.StartsWi
     var center=points.Aggregate(Vector3.Zero,(a,b)=>a+b)/points.Length;
     Clearance(new Box(pair.Key+" transfer",new(center.X,center.Y+.88f,11.77f),new(.35f,.78f,.95f)));
 }
-Clearance(new Box("empty hold yard route",new(6.2f,1.38f,-24.8f),new(.35f,.78f,9.9f)),
-    b=>cargo.Contains(b)||sleds.Contains(b)||b==aftLeaf);
+Clearance(new Box("empty hold yard route",new(kRamp ? 5.55f : 6.2f,1.38f,-24.8f),new(.35f,.78f,9.9f)),
+    b=>cargo.Contains(b)||sleds.Contains(b)||b==aftLeaf||OnLeaf(b));
 Clearance(new Box("lower engineering crossover",new(0,1.38f,-11.65f),new(4.5f,.78f,.35f)));
 foreach (var side in new[]{-1,1})
 {
@@ -895,7 +925,7 @@ using var register = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(blueprint
 var sheets = register.RootElement.GetProperty("drawings").EnumerateArray().ToArray();
 Check(sheets.Length == 51 && sheets.Select(s => s.GetProperty("DrawingNumber").GetString()).Distinct().Count() == sheets.Length
     && sheets.All(s => File.Exists(Path.Combine(blueprintDir, s.GetProperty("RelativePath").GetString()!))),
-    "51 unique indexed drawings");
+    $"{sheets.Length} unique indexed drawings");
 var fab = Path.Combine(root, "CAL-MFG-002");
 var manifestPath = Path.Combine(fab, "calypso-fab-manifest.json");
 using var manifest = JsonDocument.Parse(File.ReadAllBytes(manifestPath));

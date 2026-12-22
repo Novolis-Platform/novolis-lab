@@ -54,7 +54,7 @@ internal static class CriticalStructureConnectivity
 
                 var deckAsm = DeckAssemblyFor(deckUp, topo);
                 var seatName = $"{bhAsm}-deckseat-d{deckUp:0.#}";
-                var up = deckUp - tPlate * 0.5f;
+                var up = deckUp - tPlate * 0.5f - (Session.CalypsoInputs.Ramp ? .03f : 0);
                 var placed = CalypsoLockGenerator.TryAddStructureBar(
                     entities, loa, seatName, 0f, up, z,
                     halfY * 0.92f, seatHu, MathF.Max(seatHz, thickness * 0.55f),
@@ -97,7 +97,7 @@ internal static class CriticalStructureConnectivity
 
                 var deckAsm = DeckAssemblyFor(deckUp, topo);
                 var seatName = $"{frameName}-deckseat-d{deckUp:0.#}";
-                var up = deckUp - (hold && Session.CalypsoInputs.UsesArr002 ? seatHu : tPlate * 0.45f);
+                var up = deckUp - (Session.CalypsoInputs.Ramp && !hold ? seatHu+.03f : hold && Session.CalypsoInputs.UsesArr002 ? seatHu : tPlate * 0.45f);
                 // A continuous transverse seat would bridge the open stair and lift shafts.
                 var edge = halfY * 0.88f;
                 var left = -edge;

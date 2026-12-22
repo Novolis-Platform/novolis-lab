@@ -9,7 +9,8 @@ namespace CalypsoCad.Session;
 internal static class CalypsoInputs
 {
     private static readonly Lazy<Selection> Current = new(Resolve);
-    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel, bool Crown, bool Rigging);
+    private sealed record Selection(string Arrangement, string Hull, bool UsesArr002, string Output, string Vessel, bool Crown, bool Rigging, bool Ramp);
+    public static bool Ramp => Current.Value.Ramp;
     public static bool Crown => Current.Value.Crown;
     public static string Arrangement => Current.Value.Arrangement;
     public static string Hull => Current.Value.Hull;
@@ -46,9 +47,10 @@ internal static class CalypsoInputs
         var candidate = variant switch
         {
             null or "" or "accepted" or "rigging" => false,
-            "arr-002" => accepted is not ("I" or "J"),
+            "arr-002" => accepted is not ("I" or "J" or "K"),
             "rev-j" => accepted != "J",
-            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted, arr-002, rev-j or rigging.")
+            "rev-k" => accepted != "K",
+            _ => throw new InvalidOperationException("CALYPSO_VARIANT must be accepted, arr-002, rev-j, rev-k or rigging.")
         };
         var source = Path.Combine(root, m.GetProperty("source").GetString()!);
         if (candidate)
@@ -69,6 +71,9 @@ internal static class CalypsoInputs
                 throw new InvalidDataException($"Revision mismatch at {path}");
             return path;
         }
+        var revision = candidate ? m.GetProperty("candidate").GetProperty("revision").GetString() : accepted;
+        if (candidate && variant != "rev-" + revision?.ToLowerInvariant() && variant != "arr-002")
+            throw new InvalidDataException("Candidate revision does not match requested variant.");
         var ga = Input("arrangement", "CAL-INT-GA-001");
         var hull = Input("hull", "CAL-HULL-CAD-001");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -77,7 +82,7 @@ internal static class CalypsoInputs
         var key = Convert.ToHexString(hash.GetHashAndReset());
         var output = Environment.GetEnvironmentVariable("CALYPSO_GENERATED_DIRECTORY") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad");
-        return new(ga, hull, candidate || accepted is "I" or "J", Path.Combine(Path.GetFullPath(output),
-            rigging ? "rigging-review" : candidate ? "arr-002-review" : "accepted", key[..16]), root, (candidate ? m.GetProperty("candidate").GetProperty("revision").GetString() : accepted) == "J", rigging);
+        return new(ga, hull, candidate || accepted is "I" or "J" or "K", Path.Combine(Path.GetFullPath(output),
+            rigging ? "rigging-review" : candidate ? "arr-002-review" : "accepted", key[..16]), root, revision is "J" or "K", rigging, revision == "K");
     }
 }

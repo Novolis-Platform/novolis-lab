@@ -22,7 +22,36 @@ internal sealed class CrownSheets
         Add($"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 840' width='1440' height='840' font-family='Arial, sans-serif'>");
         Rect(0,0,1440,840,paper);Rect(0,0,1440,100,ink);
         Text(44,46,title,32,"white",700);Text(45,78,subtitle,18,"#abdcd4");
-        Text(1180,54,"CALYPSO   /   J   /   "+code,17,"white",700);
+        Text(1180,54,"CALYPSO   /   "+(CalypsoCad.Session.CalypsoInputs.Ramp?"K":"J")+"   /   "+code,17,"white",700);
+    }
+    void Motion(string root,CalypsoCad.Session.RampAssembly motion)
+    {
+        Start("Aft closure   /   Guided opening and transfer","Longitudinal projection   /   Bow left   /   Port and starboard drives projected together","01");
+        var states=motion.States;
+        for(int i=0;i<3;i++)
+        {
+            float[] state=(float[])states[new[]{0,5,10}[i]].Clone();
+            if(i==1)state[2]=45;
+            int x=45+i*458;
+            Text(x,150,new[]{"01    SEATED","02    ROTATING","03    SUPPORTED"}[i],21,teal,700);
+            double X(float station)=>x+29*(station-63);
+            double Y(float up)=>530-29*up;
+            Line(X(63),Y(-.5f),X(78),Y(-.5f),steel);
+            Rect(X(63),Y(.5f),145,3,ink);
+            foreach(var p in motion.Fixed().Concat(motion.Pose(state)).Where(p=>p.Left<0 &&
+                !p.Id.Contains("jamb") && !p.Id.Contains("port") && !p.Id.Contains("stbd")))
+            {
+                var points=string.Join(" ",p.Profile.Select(q=>FormattableString.Invariant($"{X(q.X):F2},{Y(q.Y):F2}")));
+                var fill=p.Id=="leaf-core"?teal:p.Id.StartsWith("foot")||p.Id.Contains("fork")?rust:steel;
+                Add($"<polygon points='{points}' fill='{fill}' stroke='{ink}' stroke-width='0.7'/>");
+            }
+            Text(x,590,new[]{"Equalize and release retainers.","Raise 150 mm. Shift aft 125 mm.","Lower to the transfer plane."}[i],18);
+            Text(x,619,new[]{"Draw 25 mm inboard.","Five drives on one shaft.","Extend and lift the sill strip."}[i],18);
+            Text(x,648,new[]{"Sides retract 500 mm, header 270 mm.","Rotate under brake control.","Lock three feet on the receiver."}[i],18);
+        }
+        Text(45,710,"RollerDeck interruption 260 mm    /    Common sled 13.4 x 12.192 m    /    Horizontal transfer only",22,ink,700);
+        Text(45,747,"Use a receiving deck. The 5 degree incline needs toe clearance below the landing plane. No apron.",18);
+        Save(root,"stern-motion");
     }
     void Save(string root,string name)
     {
@@ -31,15 +60,16 @@ internal sealed class CrownSheets
         Add($"</svg>");
         File.WriteAllText(Path.Combine(root,name+".svg"),svg.ToString());
     }
-    public void Write(string root,float loa,Box[] boxes,Vector3[] profile,float lift,float incline,float support)
+    public void Write(string root,float loa,Box[] boxes,Vector3[] profile,float lift,float incline,float support,CalypsoCad.Session.RampAssembly? motion=null)
     {
         Box Part(string name)=>boxes.Single(b=>b.Name==name);
         var door=Part("ext-access-leaf-CARGO-AFT");
         var unit=boxes.First(b=>b.Name.StartsWith("C40-c"));
         var leaf=door.H.Y*2;var length=unit.H.Z*2;
-        var floor=boxes.First(b=>b.Name.StartsWith("transfer-sled-")).Min.Y;
+        var floor=boxes.First(b=>b.Name.StartsWith("transfer-sled-") || b.Name=="hold-rigging-sled-underside-wear").Min.Y;
         var sill=Part("coaming-aft-sill").Max.Y;
         var head=Part("coaming-aft-head").Min.Y;
+        if(motion is null){
         var shoe=Part("aft-distal-support-1");
         var toe=shoe.C.Y-door.Min.Y;
         Start("Aft hatch and supported transfer","Longitudinal projection    /    Hold on left    /    RollerDeck faces up when lowered","01");
@@ -83,6 +113,8 @@ internal sealed class CrownSheets
         Text(48,694,"The hatch is the ramp. Keep the sled supported across the joint throughout transfer.",24,ink,700);
         Text(48,736,"The incline is a study position for compatible vehicles. Support travel and bearing loads require separate qualification.");
         Save(root,"stern-motion");
+        }
+        else Motion(root,motion);
 
         Start("Hold crown and upper mezzanine","Transverse sections    /    Looking forward    /    Port on left    /    Both views at the same scale","02");
         var sections=profile.Chunk(6).ToArray();

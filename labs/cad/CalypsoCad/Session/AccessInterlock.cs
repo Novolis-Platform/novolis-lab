@@ -23,6 +23,9 @@ internal static class AccessInterlock
     public static bool CanCyclePressure(int openMask, bool closedConfirmed, bool power) =>
         power && closedConfirmed && openMask == 0;
 
+    public static bool FlatGoodsTravel(bool clear, bool restrained, bool personPresent, bool power) =>
+        clear && restrained && !personPresent && power;
+
     public static bool GoodsTravel(int closedGateMask, bool restrained, bool personPresent, bool power) =>
         closedGateMask == 7 && restrained && !personPresent && power;
 

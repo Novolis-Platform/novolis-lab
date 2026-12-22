@@ -61,7 +61,7 @@ internal static class FrameWebPlateBuilder
             var pit = hatchPortals?.Any(p => p.Y0 > 0 && p.U1 - p.U0 > 8) == true;
             if (pit || Math.Abs(zStem - loa) < web)
             {
-                inset = pit ? .02f : .08f;
+                inset = pit ? .02f : Session.CalypsoInputs.Ramp ? .016f : .08f;
                 ring = HullSectionAuthority.InnerRing(zStem, inset);
             }
         }
@@ -71,7 +71,7 @@ internal static class FrameWebPlateBuilder
             gaps, portals, portalBands, upMin, upMax, zStem, inset, decks, 0f, bowAligned,
             skipLightening: true, openWebFrame: true);
         if (Session.CalypsoInputs.UsesArr002)
-            RegisterFabProfile(fabPartId, ring, [PolygonInset2D.Inset(ring, MathF.Max(.08f,web)).ToList()], zStem, 2*halfDepthZ);
+            RegisterFabProfile(fabPartId, ring, [PolygonInset2D.Inset(ring, Session.CalypsoInputs.Ramp && Math.Abs(zStem-loa)<web ? .065f : MathF.Max(.08f,web)).ToList()], zStem, 2*halfDepthZ);
         else
             RegisterFabProfile(fabPartId, ring, holeLoops, zStem, web);
 
@@ -249,7 +249,7 @@ internal static class FrameWebPlateBuilder
     {
         if (outerRing.Length < 3)
             return;
-        var webWidth = MathF.Max(0.08f, web);
+        var webWidth = Session.CalypsoInputs.Ramp && Math.Abs(zStem-loa)<web ? .065f : MathF.Max(0.08f, web);
         var inner = PolygonInset2D.Inset(outerRing, webWidth);
         if (inner.Length != outerRing.Length)
         {
@@ -398,7 +398,7 @@ internal static class FrameWebPlateBuilder
             var name = spans.Count == 1 ? chordName : $"{chordName}-seg{segment}";
             PlaceChordExact(
                 entities, loa, name, (y0 + y1) * 0.5f,
-                Session.CalypsoInputs.UsesArr002 ? deckUp - chordHalf : deckUp, zStem,
+                Session.CalypsoInputs.UsesArr002 ? deckUp - chordHalf - (Session.CalypsoInputs.Ramp && zStem<49.25f ? .03f : 0) : deckUp, zStem,
                 length * 0.5f, chordHalf, halfDepthZ, assembly, frameId);
             segment++;
         }
@@ -1039,9 +1039,9 @@ internal static class FrameWebPlateBuilder
         var bands = new List<(float U0, float U1)>();
         for (var i = 0; i < floors.Count; i++)
         {
-            var sill = floors[i] + (Session.CalypsoInputs.UsesArr002 ? -.04f : .02f);
+            var sill = floors[i] + (Session.CalypsoInputs.Ramp ? -.07f : Session.CalypsoInputs.UsesArr002 ? -.04f : .02f);
             var next = i + 1 < floors.Count ? floors[i + 1] : upMax;
-            var head = MathF.Min(sill + PassagePortalClearH + (Session.CalypsoInputs.UsesArr002 ? .08f : 0f), next - 0.12f);
+            var head = MathF.Min(sill + PassagePortalClearH + (Session.CalypsoInputs.Ramp ? .11f : Session.CalypsoInputs.UsesArr002 ? .08f : 0f), next - 0.12f);
             if (head > sill + 1.2f)
                 bands.Add((sill, head));
         }

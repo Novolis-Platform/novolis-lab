@@ -138,7 +138,7 @@ static float LoadOahMid()
     if (doc.RootElement.TryGetProperty("envelope", out var env)
         && env.TryGetProperty("OAH", out var oah)
         && oah.ValueKind == JsonValueKind.Number)
-        return oah.GetSingle() * 0.5f;
+        return oah.GetSingle() * 0.5f + (env.TryGetProperty("bottomUp",out var up)?up.GetSingle():0);
 
     return 6.2f;
 }

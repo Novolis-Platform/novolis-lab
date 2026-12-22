@@ -58,8 +58,8 @@ internal static partial class CalypsoLockGenerator
                     new(hx, 0.035f, hz), [0.65f, 0.53f, 0.21f], name);
 
             Guard("rail-aft", (half + lift) / 2, aft, (half - lift) / 2, 0.035f);
-            Guard("lift-gate", (lift - half) / 2, liftFore, spec.PalletLiftWidth / 2, 0.035f);
-            Guard("lift-rail", lift, (liftFore + aft) / 2, 0.035f, spec.PalletLiftDepth / 2);
+            if (!Session.CalypsoInputs.Ramp) Guard("lift-gate", (lift - half) / 2, liftFore, spec.PalletLiftWidth / 2, 0.035f);
+            if (!Session.CalypsoInputs.Ramp) Guard("lift-rail", lift, (liftFore + aft) / 2, 0.035f, spec.PalletLiftDepth / 2);
             foreach (var side in new[] { -1, 1 })
             {
                 var label = side < 0 ? "port" : "stbd";
@@ -73,11 +73,20 @@ internal static partial class CalypsoLockGenerator
         }
 
         var platform = MakeSolid("pallet-lift-platform", LayerCargo, ShapeCargo,
-            LockToWorld((lift - half) / 2, decks[0] + 0.05f, (liftFore + aft) / 2, loa),
+            LockToWorld((lift - half) / 2, decks[0] + (Session.CalypsoInputs.Ramp ? -.05f : .05f), (liftFore + aft) / 2, loa),
             new(spec.PalletLiftWidth / 2 - 0.06f, 0.05f, spec.PalletLiftDepth / 2 - 0.06f),
             [0.2f, 0.58f, 0.34f], "goods-only", "P-PALLET-LIFT");
         platform.Deck = -1;
         platform.Properties!["stops"] = JsonSerializer.SerializeToElement(decks);
+        if(Session.CalypsoInputs.Ramp)
+        {
+            platform.Properties["restraint"]=JsonSerializer.SerializeToElement("flush tie-downs");
+            platform.Properties["riders"]=JsonSerializer.SerializeToElement(0);
+            platform.Properties["loading"]=JsonSerializer.SerializeToElement("inboard edge, flat pallet and optional mover");
+            entities.Add(platform);
+        }
+        else
+        {
         platform.Properties["restraint"] = JsonSerializer.SerializeToElement("locking-wheel-chocks");
         entities.Add(platform);
         AddCargoCatwalkBox(entities, "cargo-floor-lift-gate", -1,
@@ -87,6 +96,7 @@ internal static partial class CalypsoLockGenerator
             AddCargoCatwalkBox(entities, "pallet-chock-"+endStop, -1,
                 LockToWorld((lift-half)/2, decks[0]+.14f, (liftFore+aft)/2+endStop*.88f, loa),
                 new(.45f,.04f,.035f), [0.65f,0.53f,0.21f], "retractable-chock");
+        }
         foreach (var side in new[] { -1, 1 })
         {
             var x = (lift - half + side * (spec.PalletLiftWidth - 0.05f)) / 2;

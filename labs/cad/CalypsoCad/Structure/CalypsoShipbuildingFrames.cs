@@ -363,7 +363,8 @@ internal static class CalypsoShipbuildingFrames
                     continue;
                 }
             }
-            var mesh = ShellPanelMesh.Build(wa0, wb0, wa1, wb1, inward, t);
+            var mesh = ShellPanelMesh.Build(wa0, wb0, wa1, wb1, inward,
+                Session.CalypsoInputs.Ramp && i==4 && z1>65 ? .008f : t);
             var name = $"shell-panel-{bayTag}-e{i}";
             var meta = new StructuralSolidMeta(
                 StructuralRoles.ShellPanel, "bay-shell",

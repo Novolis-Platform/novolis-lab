@@ -78,7 +78,7 @@ internal static class StructureAuditExporter
             cy /= sumV;
             cz /= sumV;
             var zStem = Loa * 0.5f - (float)cz;
-            // Spine mid = lock envelope OAH/2 (audit process does not run generate, so ActiveOahMid is stale).
+            // Spine mid = bottom datum plus OAH/2 (audit process does not run generate, so ActiveOahMid is stale).
             var sectionMid = LockOahMid();
             var absX = Math.Abs(cx);
             var deltaUp = cy - sectionMid;
@@ -182,6 +182,7 @@ internal static class StructureAuditExporter
     private static float LockOahMid()
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Arrangement));
-        return doc.RootElement.GetProperty("envelope").GetProperty("OAH").GetSingle() * 0.5f;
+        var env=doc.RootElement.GetProperty("envelope");
+        return env.GetProperty("OAH").GetSingle() * 0.5f + (env.TryGetProperty("bottomUp",out var up)?up.GetSingle():0);
     }
 }

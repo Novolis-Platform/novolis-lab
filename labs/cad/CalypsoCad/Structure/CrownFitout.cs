@@ -131,10 +131,11 @@ internal static partial class CalypsoLockGenerator
         // Replace the long, rectangular wall runs. The fitted jamb insert
         // owns the full thickness below its local ceiling.
         parts.RemoveAll(e=>e.Kind=="wall" && e.Name!.StartsWith("w-HOLD-") && char.IsDigit(e.Name[7]));
-        Liner("liner-port",port-WallThickness,port,fore,aft,floor);
+        float linerEnd=CalypsoInputs.Ramp?68.94f:aft;
+        Liner("liner-port",port-WallThickness,port,fore,linerEnd,floor);
         Liner("liner-starboard-fore",star,star+WallThickness,fore,start,floor);
         Liner("liner-starboard-wc",star,star+WallThickness,start,end,floor+2.45f);
-        Liner("liner-starboard-aft",star,star+WallThickness,end,aft,floor);
+        Liner("liner-starboard-aft",star,star+WallThickness,end,linerEnd,floor);
         foreach(var wall in parts.Where(p=>p.Kind=="wall" && p.Name!.StartsWith("w-HOLD-")).ToArray())
         {
             var a=wall.A!;var b=wall.B!;

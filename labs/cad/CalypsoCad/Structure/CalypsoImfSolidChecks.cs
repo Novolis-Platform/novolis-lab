@@ -28,7 +28,7 @@ internal static class CalypsoImfSolidChecks
                 foreach (var sampleY in new[] { y - hy, y, y + hy })
                 {
                     if (!CalypsoLockGenerator.InsideHullPublic(sampleY, sampleUp, zStem, 0.01f))
-                        violations++;
+                        {Console.Error.WriteLine($"IML violation {e.Name} at {sampleY}, {sampleUp}, {zStem}"); violations++;}
                 }
             }
         }

@@ -399,6 +399,7 @@ internal static partial class CalypsoLockGenerator
         if (preservedExterior is { Count: > 0 })
             cad.Entities.AddRange(preservedExterior);
         CadDocumentBundle.Write(dir, layers, shapes, cad, "calypso");
+        if (Session.CalypsoInputs.Ramp) WriteColliders(cad,dir);
         return dir;
     }
 
@@ -905,6 +906,7 @@ internal static partial class CalypsoLockGenerator
         // converted into bogus vertical hatches or host slabs.
         AddVerticalStairOpenings(entities, spaceByKey, deckUps);
         AddVerticalElevatorOpenings(entities, spaceByKey, deckUps);
+        if (Session.CalypsoInputs.Ramp) InstallRamp(entities, lockDoc, loa, deckUps);
 
         var lockRev = lockDoc.Rev ?? throw new InvalidDataException("Missing lock revision.");
         var loaLabel = loa.ToString("0.###", CultureInfo.InvariantCulture);
@@ -1807,7 +1809,7 @@ internal static partial class CalypsoLockGenerator
 
     private static float MaxUpInside(float z, float y, float inset)
     {
-        if (Geometry.HullGeometry.Active is { Sections: not null } hull && z > ActiveStations[^2].Z)
+        if (Geometry.HullGeometry.Active is { Sections: not null } hull && (Session.CalypsoInputs.Ramp && z<17 || z > ActiveStations[^2].Z))
         {
             var ring = hull.OuterOctagonRing(z);
             var a = ring[1];
@@ -1821,7 +1823,7 @@ internal static partial class CalypsoLockGenerator
 
     private static float MinUpInside(float z, float y, float inset)
     {
-        if (Geometry.HullGeometry.Active is { Sections: not null } hull && z > ActiveStations[^2].Z)
+        if (Geometry.HullGeometry.Active is { Sections: not null } hull && (Session.CalypsoInputs.Ramp && z<17 || z > ActiveStations[^2].Z))
         {
             var ring = hull.OuterOctagonRing(z);
             var a = ring[4];
@@ -3126,8 +3128,14 @@ internal static partial class CalypsoLockGenerator
                 var h = door.GetProperty("DOOR_H").GetSingle();
                 var sill = door.GetProperty("SILL").GetSingle();
                 const float x = 0;
+                // Gross transom rebate. The fixed sill, keys and header reduce this to the clear aperture.
+
                 var (points, triangles) = PolygonWithHolesExtrude.TriangulateOuterMinusRectHoles(
                     ring.Select(v => (v.X, v.Y)).ToList(),
+                    Session.CalypsoInputs.Ramp ?
+                    [[(-7.5f,-.31f),(-7.5f,.25f),(7.5f,.25f),(7.5f,-.31f)],
+                     [(-8.02f,.25f),(-8.02f,8.75f),(8.02f,8.75f),(8.02f,.25f)],
+                     [(-7.05f,8.75f),(-7.05f,9.35f),(7.05f,9.35f),(7.05f,8.75f)]] :
                     [[(x-w/2,sill), (x-w/2,sill+h), (x+w/2,sill+h), (x+w/2,sill)]], shellName);
                 Vector3 At(int i) => new(points[i].Y, points[i].Up, ring[0].Z);
                 foreach (var (a, b, c) in triangles)
@@ -3604,7 +3612,7 @@ internal static partial class CalypsoLockGenerator
         var envelope = lockDoc.Envelope
                        ?? throw new InvalidOperationException("Lock missing envelope");
         var oah = RequirePositive(envelope.Oah, "envelope.OAH");
-        ActiveOahMid = oah * 0.5f;
+        ActiveOahMid = (oah + (float)envelope.BottomUp * 2) * 0.5f;
         ActiveChamfer = envelope.Chamfer > 0d ? (float)envelope.Chamfer :
                         throw new InvalidOperationException("Lock missing envelope.CHAMFER");
 
@@ -4093,7 +4101,7 @@ internal static partial class CalypsoLockGenerator
         if (hold is not null && holdComp is not null
             && MathF.Abs((float)holdComp.Z1 - zStem) <= 0.45f)
         {
-            var doorW = hold.DoorW > 0 ? (float)hold.DoorW : 14f;
+            var doorW = Session.CalypsoInputs.Ramp ? 15.52f : hold.DoorW > 0 ? (float)hold.DoorW : 14f;
             var doorH = hold.DoorH > 0 ? (float)hold.DoorH : 8.5f;
             var sill = hold.Sill > 0 ? (float)hold.Sill : 0.25f;
             portals.Add(new FrameWebPlateBuilder.WebPlatePortal(
@@ -8030,6 +8038,7 @@ internal static partial class CalypsoLockGenerator
         public double Loa { get; set; }
         [JsonPropertyName("BEAM")]
         public double Beam { get; set; }
+        [JsonPropertyName("bottomUp")] public double BottomUp { get; set; }
         [JsonPropertyName("OAH")]
         public double Oah { get; set; }
         [JsonPropertyName("CHAMFER")]

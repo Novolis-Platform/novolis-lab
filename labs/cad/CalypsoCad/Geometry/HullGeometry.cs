@@ -62,6 +62,11 @@ internal sealed class HullGeometry
         halfB = beam * 0.5f;
         halfH = height * 0.5f;
         mid = _oahMid;
+        if (Session.CalypsoInputs.Ramp && Sections!=null && z<17)
+        {
+            var shape=OuterOctagonRing(z);
+            mid=(shape[0].Up+shape[4].Up)/2;
+        }
         cx = MathF.Min(SectionChamfer * (beam / 20f), halfB * 0.45f);
         cy = MathF.Min(SectionChamfer * (height / 12f), halfH * 0.45f);
     }
@@ -74,7 +79,7 @@ internal sealed class HullGeometry
 
     public (float Y, float Up)[] OuterOctagonRing(float zStem)
     {
-        if (Sections is { } rings && zStem > _stations[^2].Z)
+        if (Sections is { } rings && (Session.CalypsoInputs.Ramp && zStem<17 || zStem > _stations[^2].Z))
         {
             var upper = 1;
             while (upper < _stations.Length - 1 && zStem > _stations[upper].Z)
@@ -125,7 +130,7 @@ internal sealed class HullGeometry
     public float HalfBeamInside(float z, float up, float inset)
     {
         SectionAt(z, out var halfB, out var halfH, out var mid, out var cx, out var cy);
-        if (Sections != null && z > _stations[^2].Z)
+        if (Sections != null && (Session.CalypsoInputs.Ramp && z<17 || z > _stations[^2].Z))
         {
             var ring = OuterOctagonRing(z);
             for (var i = 1; i <= 3; i++)

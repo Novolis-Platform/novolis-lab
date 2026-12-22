@@ -225,7 +225,7 @@ internal static class InternalsBlueprintEmitter
         ScaleCallout(sb, drawX + 10, FrameY + FrameH - TbH - 82, sProf, "PROFILE");
         NotesBlock(sb, FrameX + 8, FrameY + FrameH - TbH - 72, 280, 64, new[]
         {
-            "1. DECK LINES FROM cadjson sandwich plate tops (merged spans).",
+            "1. DECK LINES FROM CAD PLATE TOPS (MERGED SPANS).",
             "2. KEY COMPARTMENTS SHOWN ON CL BAND — NOT FULL LOFT FILL.",
             "3. OUTER SKIN: CAL-HULL-GA-001 (SAME LOA).",
             "4. DO NOT SCALE — USE FIGURED DIMENSIONS.",
@@ -459,10 +459,10 @@ internal static class InternalsBlueprintEmitter
     {
         scale = h > 350 ? 8 : 5;
         var ox = x + (w - L.Loa * scale) * 0.5;
-        var oy = y + (h + L.Oah * scale) / 2; // centre the elevation clear of the notes
+        var oy = y + (h + L.Oah * scale) / 2 + L.Loft.SelectMany(p=>p.Verts).Min(v=>v.Up)*scale; // centre the elevation clear of the notes
 
         // CL long-dashed dotted (ISO centre line)
-        CenterLine(sb, ox, oy - L.Oah * scale * 0.5, ox + L.Loa * scale, oy - L.Oah * scale * 0.5);
+        CenterLine(sb, ox, y+h/2, ox + L.Loa * scale, y+h/2);
 
         // Hull outline (soft chamfer box silhouette at stations)
         sb.Append($"<path d=\"{HullProfilePath(L, ox, oy, scale)}\" class=\"ol\" fill=\"none\"/>");
@@ -517,7 +517,7 @@ internal static class InternalsBlueprintEmitter
 
         // Overall LOA dimension
         DimH(sb, ox, oy + 6, ox + L.Loa * scale, oy + 6, $"LOA {Nice(L.Loa)}");
-        DimV(sb, ox + L.Loa * scale + 8, oy, ox + L.Loa * scale + 8, oy - L.Oah * scale, $"OAH {Nice(L.Oah)}");
+        DimV(sb, ox + L.Loa * scale + 8, y+(h+L.Oah*scale)/2, ox + L.Loa * scale + 8, y+(h-L.Oah*scale)/2, $"OAH {Nice(L.Oah)}");
 
         // Orientation
         sb.Append($"<text x=\"{F(ox)}\" y=\"{F(y + 8)}\" class=\"anno\">STERN</text>");
@@ -924,7 +924,7 @@ internal static class InternalsBlueprintEmitter
 
         const double scale = 5;
         var ox = x + w * 0.5;
-        var oy = y + (h + L.Oah * scale) / 2; // keel
+        var oy = y + (h + L.Oah * scale) / 2 + L.Loft.SelectMany(p=>p.Verts).Min(v=>v.Up)*scale; // keel
 
         var top = oy - upMax * scale;
         var bot = oy - upMin * scale;

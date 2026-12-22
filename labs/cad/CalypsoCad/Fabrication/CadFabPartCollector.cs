@@ -41,6 +41,7 @@ internal static class CadFabPartCollector
             if (e.Name is null)
                 continue;
 
+            if (e.Properties?.ContainsKey("rampPart")==true) continue; // Installation envelopes have no bar cut or rated mass.
             if (e.Name.Contains("-web-solid-", StringComparison.OrdinalIgnoreCase)
                 || e.Name.EndsWith("-web-profile", StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -78,7 +79,24 @@ internal static class CadFabPartCollector
             foreach(var item in doc.Entities.Where(p=>p.Name is not null))
             {
                 var name=item.Name!;
-                if(name.StartsWith("liner-") && item.MeshVertices is {Count:>0} vertices)
+                if(name.StartsWith("passage-sheet-") && item.Points is {Count:2} sheet)
+                {
+                    var id="P-SHEET-"+Sanitize(name);
+                    var a=sheet[0];var b=sheet[1];
+                    List<(float X,float Y)> loop=[(-b[0],-b[2]),(b[0],-b[2]),(b[0],b[2]),(-b[0],b[2])];
+                    var gauge=2*b[1];var area=4*b[0]*b[2];
+                    if(!seenParts.Add(id))throw new InvalidDataException(id);
+                    DxfWriter.WritePolyline(Path.Combine(cutStructDir,id+".dxf"),loop);
+                    cuts.Add(new FabCutProfile{PartId=id,OuterLoop=loop,AreaM2=area,BendAllowed=false});
+                    var material=CalypsoMaterialMap.Designation("partition");
+                    var mass=area*gauge*CalypsoMaterialMap.DensityKgM3("partition");
+                    parts.Add(new FabPart{PartId=id,Process=FabPartProcess.Cut,ThicknessM=gauge,
+                        SourceDrawing="CAL-INT-GA-001.json",LockRef=name,MaterialDesignation=material,
+                        CutFileRelative=$"cuts/structure/{id}.dxf",MassKg=mass,CadEntityName=name});
+                    bomLines.Add(new PlateBomLine(id,"passage sheet",area,gauge,1,mass,material));
+                    sequence.Add(MakeInstance(id,sequenceIndex++,a[0],a[1],loa/2-a[2],loa));
+                }
+                else if(name.StartsWith("liner-") && item.MeshVertices is {Count:>0} vertices)
                 {
                     // Cut the smaller (outer / aft) face. The full mesh retains
                     // the haunch bevel and the change in slope at each station.
@@ -108,6 +126,7 @@ internal static class CadFabPartCollector
                     sequence.Add(MakeInstance(id,sequenceIndex++,x,y,loa/2-z,loa));
                 }
                 else if(name.StartsWith("wc-") || name.StartsWith("aft-") || name.StartsWith("recreation-") ||
+                    item.Properties?.ContainsKey("rampPart")==true || name.StartsWith("hold-rigging-") || name=="pallet-lift-platform" ||
                     name is "brown-water-tank" or "ext-access-leaf-CARGO-AFT" || name.EndsWith("-swing-leaf") ||
                     name.Contains("-pressure-leaf-"))
                 {

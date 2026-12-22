@@ -232,16 +232,17 @@ internal static class CadJsonStructureQuery
         var list = new List<SandwichPanel>();
         foreach (var e in doc.Entities ?? [])
         {
-            if (e.Name is null || !SandwichName.IsMatch(e.Name))
+            var sheet=e.Name?.StartsWith("passage-sheet-")==true;
+            if (e.Name is null || !sheet && !SandwichName.IsMatch(e.Name))
                 continue;
             // Footprints = face-top boxes only (actual plan extents, not solid-stack proxies).
             var n = e.Name;
-            if (!n.Contains("-face-top", StringComparison.OrdinalIgnoreCase))
+            if (!sheet && !n.Contains("-face-top", StringComparison.OrdinalIgnoreCase))
                 continue;
             if (!TryBox(e, out var center, out var half))
                 continue;
 
-            var deckNum = ParseDeckNum(e.Name);
+            var deckNum = sheet ? e.Deck : ParseDeckNum(e.Name);
             var faceT = MathF.Abs(half.Y) * 2f;
             var plateTop = e.Properties is not null
                 && e.Properties.TryGetValue("deckUp", out var duEl)
@@ -277,14 +278,15 @@ internal static class CadJsonStructureQuery
         var parts = 0;
         foreach (var e in doc.Entities ?? [])
         {
-            if (e.Name is null || !SandwichName.IsMatch(e.Name) || ParseDeckNum(e.Name) != deckNum)
+            var sheet=e.Name?.StartsWith("passage-sheet-")==true;
+            if(e.Name is null || (sheet ? e.Deck!=deckNum : !SandwichName.IsMatch(e.Name) || ParseDeckNum(e.Name)!=deckNum))
                 continue;
-            if (!IsSandwichSteelPart(e.Name) || !TryBox(e, out _, out var half))
+            if (!sheet && !IsSandwichSteelPart(e.Name) || !TryBox(e, out _, out var half))
                 continue;
 
             volume += BoxVolumeM3(half);
             parts++;
-            if (e.Name.Contains("-face-top", StringComparison.OrdinalIgnoreCase))
+            if (sheet || e.Name.Contains("-face-top", StringComparison.OrdinalIgnoreCase))
                 faceArea += 4f * MathF.Abs(half.X) * MathF.Abs(half.Z);
         }
 
