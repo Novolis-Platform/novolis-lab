@@ -9,7 +9,7 @@ It exercises:
 - `.shipjson` authoring with PLAN / MODEL / ANALYZE workspaces;
 - ship validation, airtight projection, object grips, and analysis;
 - `.cadjson` import/export as a bridge;
-- Calypso seed import;
+- explicit CAD document import;
 - `.nov3djson` scene evaluation.
 
 Run the UI:

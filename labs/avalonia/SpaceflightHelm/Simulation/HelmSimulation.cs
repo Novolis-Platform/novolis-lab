@@ -3,7 +3,7 @@ using SpaceflightHelm.Driver;
 
 namespace SpaceflightHelm.Simulation;
 
-/// <summary>Headless 120 Hz flight tick for the Calypso training hull.</summary>
+/// <summary>Headless 120 Hz flight tick for the Training craft training hull.</summary>
 public sealed class HelmSimulation
 {
     public const double PhysicsDt = 1.0 / 120.0;

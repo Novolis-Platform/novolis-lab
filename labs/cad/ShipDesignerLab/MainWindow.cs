@@ -87,7 +87,7 @@ internal sealed class MainWindow : Window
         file.Items.Add(MenuCmd("Save As .shipjson…", OnSaveShipAs));
         file.Items.Add(new Separator());
         file.Items.Add(MenuCmd("Export .cadjson…", OnExportCad));
-        file.Items.Add(MenuCmd("Import Calypso seed…", OnImportShip));
+        file.Items.Add(MenuCmd("Import CAD document…", OnImportShip));
         file.Items.Add(new Separator());
         file.Items.Add(MenuCmd("Exit", Close));
         var ship = new MenuItem { Header = "_Ship" };
@@ -185,9 +185,15 @@ internal sealed class MainWindow : Window
         _status.Text = $"Exported CAD {path}";
     }
 
-    private void OnImportShip()
+    private async void OnImportShip()
     {
-        var result = _cad.Execute(new CadCommandDto { ActionId = CadShipChrome.ImportShipActionId });
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Select CAD document",
+            FileTypeFilter = [new FilePickerFileType("CAD document") { Patterns = ["*.cadjson"] }]
+        });
+        if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+        var result = _cad.Execute(new CadCommandDto { ActionId = CadShipChrome.ImportShipActionId, Path = path });
         if (result.Ok)
             _design.ImportCadDocument(_session.Document);
         _status.Text = result.Message ?? (result.Ok ? "Imported → ShipDesign" : "Import failed");

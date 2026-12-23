@@ -4,7 +4,7 @@ namespace SpaceflightHelm.Simulation;
 
 /// <summary>
 /// Training station: a large cylinder with an airlock on a short protrusion.
-/// Calypso mates with the Deck 0 side airlock collars.
+/// Training craft mates with the Deck 0 side airlock collars.
 /// Approach axis points from open space toward the port, along the ship's port side.
 /// </summary>
 public static class HelmDockingTarget

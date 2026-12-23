@@ -28,9 +28,9 @@ internal sealed class HelmScene
 
     public HelmScene()
     {
-        Document = new SceneDocument { Name = "Calypso Helm" };
+        Document = new SceneDocument { Name = "Training craft Helm" };
         var root = new GroupNode { Name = "Scene" };
-        CraftRoot = new GroupNode { Name = "Calypso", ParentId = root.Id };
+        CraftRoot = new GroupNode { Name = "Training craft", ParentId = root.Id };
         Hull = CreateHull(CraftRoot.Id);
         PortCollarMaterial = new MaterialNode
         {
@@ -268,7 +268,7 @@ internal sealed class HelmScene
 
     private static MeshNode CreateHull(Guid parentId)
     {
-        CalypsoHullMesh.Load(out var vertices, out var indices);
+        TrainingHullMesh.Load(out var vertices, out var indices);
         return new MeshNode
         {
             Name = "Hull",

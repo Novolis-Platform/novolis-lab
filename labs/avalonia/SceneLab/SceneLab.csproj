@@ -18,7 +18,7 @@
     <LibraryReference Include="Novolis.Agent.Core" />
     <LibraryReference Include="Novolis.Agent.Surface" />
     <LibraryReference Include="Novolis.Modeling.Scene" />
-    <!-- Explicit: ProjectRef mode is non-transitive for NuGet graphs (same pattern as CalypsoCad). -->
+    <!-- Explicit: ProjectRef mode is non-transitive for NuGet graphs. -->
     <LibraryReference Include="Novolis.Avalonia.Raylib" />
     <LibraryReference Include="Novolis.Raylib" />
     <LibraryReference Include="Novolis.Raylib.Abstractions" />

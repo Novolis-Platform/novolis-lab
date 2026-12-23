@@ -1,14 +1,6 @@
-# Calypso Helm
+# Training helm
 
-Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest. `CALYPSO_VARIANT=arr-002` selects the separate review inputs on older H bundles or the same accepted inputs on I bundles. Verification never changes the selected revision.
-
-Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
-
-Helm reads the selected outer hull directly. Its station and flight model are simulation adaptations.
-
-Avalonia lab for the Calypso pilot station: panel, keyboard/panel driver, and a simplified 6DOF view. The helm starts on the docking approach, dock camera, alongside a cylinder station with an airlock on a short protrusion. Calypso mates with the Deck 0 port airlock collar; the starboard airlock carries the matching collar. FREE keeps the same station in view.
-
-Books layout used here: Mira flies from the pilot station; the command chair can call docking cameras, relative motion, and clamp status together. Camera choice is presentation only. The control frame stays BODY.
+The built-in training envelope needs no external files. To load an external hull, set both NOVOLIS_HELM_HULL (outer hull JSON with points and faces) and NOVOLIS_HELM_LAYOUT (layout JSON with envelope dimensions). These change the displayed mesh only. The docking and flight model uses fixed simulation parameters.
 
 ## Run
 
@@ -30,7 +22,7 @@ A slow frame drops excess catch-up time and keeps the flight loop running. Escap
 
 Mass: EMPTY, LOADED, ASYM. DOCKING starts on the approach and selects PORT CAM. FREE starts at the origin with the station still alongside. The command bar groups SAS, DRILL, LOAD, PORT COLLAR, and SESSION. LOCK stays available until the collar mates; UNLOCK stays available while it is locked. PAUSE is live while the drill is running; RESUME is live while it is paused.
 
-Camera choice is a top-view Calypso plan. FWD sits on the bow mount, PORT sits on the Deck 0 port collar housing, and CHASE sits off the port quarter. Those buttons only change the view. PORT CAM is the amber housing on top of the Deck 0 port collar and carries the docking HUD. CHASE sits on the port quarter so that housing stays in view. FWD is the bow camera. The matching housing sits on the starboard collar.
+Camera choice is a top-view craft plan. FWD sits on the bow mount, PORT sits on the Deck 0 port collar housing, and CHASE sits off the port quarter. Those buttons only change the view. PORT CAM is the amber housing on top of the Deck 0 port collar and carries the docking HUD. CHASE sits on the port quarter so that housing stays in view. FWD is the bow camera. The matching housing sits on the starboard collar.
 
 RESET restores the current drill: approach or origin, unlocked collars, EMPTY mass, SAS off, gains at 100%, and the scenario camera.
 
