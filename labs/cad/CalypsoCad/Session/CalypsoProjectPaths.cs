@@ -8,6 +8,9 @@ internal static class CalypsoProjectPaths
     /// <summary>Generated headless PNG tree (structure wire, build steps, visual CI).</summary>
     public static string RendersDirectory => Path.Combine(Documents, "renders");
 
+    /// <summary>Photoreal Cycles stills. Not the Silk visual-gate set.</summary>
+    public static string CyclesDirectory => Path.Combine(RendersDirectory, "cycles");
+
     /// <summary>Progressive structure-wire build-step slides.</summary>
     public static string BuildStepsDirectory => Path.Combine(RendersDirectory, "build-steps");
 

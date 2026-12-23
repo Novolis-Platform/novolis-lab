@@ -333,6 +333,11 @@ internal static class CalypsoAcceptanceGates
         }
     }
 
+    public static int CyclesStills(bool standard) =>
+        HeadlessCyclesExporter.Run(standard
+            ? Novolis.Cad.Rendering.RenderPreset.Standard
+            : Novolis.Cad.Rendering.RenderPreset.Preview);
+
     public static int CuratedStills() =>
         CalypsoHeadlessHost.WithViewport((session, renderer) =>
         {

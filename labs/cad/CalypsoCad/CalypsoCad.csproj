@@ -20,6 +20,7 @@
     <LibraryReference Include="Novolis.Cad.Drawing" />
     <LibraryReference Include="Novolis.Cad.Blueprint" />
     <LibraryReference Include="Novolis.Cad.Generation" />
+    <LibraryReference Include="Novolis.Cad.Query" />
     <LibraryReference Include="Novolis.Avalonia.Cad" />
     <LibraryReference Include="Novolis.Math.Geometry" />
     <LibraryReference Include="Novolis.Math.Topology" />

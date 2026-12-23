@@ -65,6 +65,7 @@ From this directory, run `dotnet run --file scripts/verify-calypso-arrangement.c
 | **GUI** | (default) | Avalonia Cad editor + Raylib shaded preview |
 | **Silk inspection** | `--explorer` / `--silk` | Avalonia `--explorer` chrome or Silk window |
 | **Headless export** | `--headless-export` | Generate + ISO blueprints + DNV-style `docs/blueprints/` package (structure/volumes/BOM) + 8K stills + ship OBJ/STL/GLB (+ FBX/DAE when Assimp supports) + 4K videos |
+| **Cycles stills** | `--cycles` | Photoreal Blender 5 stills under selected-output `docs/renders/cycles/`. `--cycles-standard` uses the Standard preset. Silk `--curated-stills` remains the visual gate. |
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj -p:NovolisUseProjectReferences=true
@@ -73,6 +74,7 @@ dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.cspro
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj -p:NovolisUseProjectReferences=true -- --acceptance
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj -p:NovolisUseProjectReferences=true -- --fab-release
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj -p:NovolisUseProjectReferences=true -- --blueprints
+dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoCad\CalypsoCad.csproj -p:NovolisUseProjectReferences=true -- --cycles
 ```
 
 Holistic fab / visual / blueprint gates (file-based apps next to this lab, not governance):

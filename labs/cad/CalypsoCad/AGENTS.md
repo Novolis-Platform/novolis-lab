@@ -29,6 +29,7 @@ Set exactly one of `CALYPSO_BOOKS_ROOT` or `CALYPSO_BUNDLE`. Private vessel file
 - Do not invent a second exterior hull; do not drag Avalonia into Gaming/Simulation libraries
 - Transverse annular rings and longitudinal knuckle paths are first-class — do not resurrect mid-bay axis-aligned knuckle boxes
 - Headless / `--silk` / `--explorer` render with `Novolis.Silk`. Default GUI is Avalonia Cad editor.
+- Photoreal stills: `--cycles` (`CadCycles` + Blender 5). Silk curated stills remain the visual gate.
 
 ## Cursor skills (when relevant)
 

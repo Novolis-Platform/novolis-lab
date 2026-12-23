@@ -39,6 +39,11 @@ internal static class Program
             Environment.ExitCode = CalypsoAcceptanceGates.CuratedStills();
             return;
         }
+        if (HasFlag(args, "--cycles"))
+        {
+            Environment.ExitCode = CalypsoAcceptanceGates.CyclesStills(HasFlag(args, "--cycles-standard"));
+            return;
+        }
         if (HasFlag(args, "--mcp") || HasFlag(args, "--stdio"))
         {
             Environment.ExitCode = RunAgent(HasFlag(args, "--mcp")).GetAwaiter().GetResult();
