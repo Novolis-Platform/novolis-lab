@@ -875,7 +875,8 @@ internal static class CalypsoAcceptance
             && !string.Equals(r.PartKind, nameof(Model.CadPartKind.BulkheadPlate), StringComparison.OrdinalIgnoreCase)
             && !string.Equals(r.PartKind, nameof(Model.CadPartKind.AnnularWebPlate), StringComparison.OrdinalIgnoreCase)
             && !r.PartKind.Contains("Ring", StringComparison.OrdinalIgnoreCase)
-            && !r.PartKind.Contains("Web", StringComparison.OrdinalIgnoreCase));
+            && !r.PartKind.Contains("Web", StringComparison.OrdinalIgnoreCase)
+            && r.DisplayName?.Contains("-wet-unit/", StringComparison.OrdinalIgnoreCase) != true);
         Add(
             "orange surfaces are BH plates (semantic)",
             orangeBh >= 6 && orangeMisclass == 0,

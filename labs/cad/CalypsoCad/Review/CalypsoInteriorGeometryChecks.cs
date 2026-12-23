@@ -1353,8 +1353,8 @@ internal static class CalypsoInteriorGeometryChecks
             var required = new[]
             {
                 "berth", "berth-2", "berth-storage", "locker", "worktop", "worktop-seat",
-                "bunk-lamp-outlet", "bunk-vent", "wet-unit-port-wall", "wet-unit-stbd-wall",
-                "wet-unit-aft-wall", "wet-unit-toilet", "wet-unit-sink", "wet-unit-shower",
+                "bunk-lamp-outlet", "bunk-vent", "wet-unit/wall-port", "wet-unit/wall-stbd",
+                "wet-unit/wall-aft", "wet-unit/toilet-bowl", "wet-unit/basin", "wet-unit/shower-tray",
                 "emergency-utilities-box", "emergency-utilities-box-access",
             };
             foreach (var suffix in required)
@@ -1368,10 +1368,10 @@ internal static class CalypsoInteriorGeometryChecks
                 || !TryBoxCenter(living, $"outfit-{id}-berth-2", out var upperBerth)
                 || !TryBoxCenter(living, $"outfit-{id}-locker", out var locker)
                 || !TryBoxCenter(living, $"outfit-{id}-worktop", out var worktop)
-                || !TryBoxCenter(living, $"outfit-{id}-wet-unit-shower", out var wet)
+                || !TryBoxCenter(living, $"outfit-{id}-wet-unit/shower-tray", out var wet)
                 || !living.TryGetValue($"outfit-{id}-worktop", out var worktopEntity)
                 || !living.TryGetValue($"outfit-{id}-worktop-seat", out var seatEntity)
-                || !living.TryGetValue($"outfit-{id}-wet-unit-stbd-wall", out var wetSideWall)
+                || !living.TryGetValue($"outfit-{id}-wet-unit/wall-stbd", out var wetSideWall)
                 || !living.TryGetValue($"outfit-{id}-emergency-utilities-box", out var emergencyBox)
                 || !TryBoxBounds(worktopEntity, out var worktopBounds)
                 || !TryBoxBounds(seatEntity, out var seatBounds)
@@ -1415,7 +1415,7 @@ internal static class CalypsoInteriorGeometryChecks
             "crew cabin fit-out follows the book SVG detail",
             failures.Count == 0,
             failures.Count == 0
-                ? "CREW_1–5 use the book's fore entry / port locker+desk / starboard stacked bunk / aft port 1.2 m wet-unit plus adjacent emergency-utilities box arrangement"
+                ? "CREW_1-5 use the book's fore entry / port locker+desk / starboard stacked bunk / aft port 0.82 x 1.30 m wet unit plus adjacent emergency-utilities box arrangement"
                 : string.Join(", ", failures.Take(20)));
     }
 
@@ -1918,20 +1918,16 @@ internal static class CalypsoInteriorGeometryChecks
 
     private static bool TryBoxBounds(CadEntity entity, out Bounds bounds)
     {
-        if (entity.Points is not { Count: >= 2 } points
-            || points[0].Length < 3
-            || points[1].Length < 3)
+        if (!CadShipGeometry.TryGetBox(entity, out var center, out var halfExtents))
         {
             bounds = default;
             return false;
         }
 
-        var c = points[0];
-        var h = points[1];
         bounds = new Bounds(
-            c[0] - MathF.Abs(h[0]), c[0] + MathF.Abs(h[0]),
-            c[1] - MathF.Abs(h[1]), c[1] + MathF.Abs(h[1]),
-            c[2] - MathF.Abs(h[2]), c[2] + MathF.Abs(h[2]));
+            center.X - MathF.Abs(halfExtents.X), center.X + MathF.Abs(halfExtents.X),
+            center.Y - MathF.Abs(halfExtents.Y), center.Y + MathF.Abs(halfExtents.Y),
+            center.Z - MathF.Abs(halfExtents.Z), center.Z + MathF.Abs(halfExtents.Z));
         return true;
     }
 

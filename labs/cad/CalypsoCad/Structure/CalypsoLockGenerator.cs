@@ -608,6 +608,7 @@ internal static partial class CalypsoLockGenerator
     private static CadDocument BuildCad(string stamp, CalypsoLockDocument lockDoc)
     {
         FrameWebPlateRegistry.Clear();
+        PendingWetUnits.Clear();
         Publication.CadDocumentAdapter.Reset();
         UseLoftStations(lockDoc);
         var env = lockDoc.Envelope ?? throw new InvalidOperationException("Lock missing envelope");
@@ -910,6 +911,7 @@ internal static partial class CalypsoLockGenerator
 
         var lockRev = lockDoc.Rev ?? throw new InvalidDataException("Missing lock revision.");
         var loaLabel = loa.ToString("0.###", CultureInfo.InvariantCulture);
+        PlaceCanonicalCabinWetUnits(entities);
         var cad = new CadDocument
         {
             Name = $"Calypso — Rev {lockRev}{(CalypsoCad.Session.CalypsoInputs.UsesArr002 ? " ARR-002" : "")} (CAL-INT-DK-001 / LOA {loaLabel})",
@@ -4653,6 +4655,9 @@ internal static partial class CalypsoLockGenerator
                     isPassenger
                         ? "fore entry; port locker; starboard berth; aft services by deck"
                         : "fore entry; port full-height lockers and desk; starboard double-height bunks; aft port wet unit; adjacent starboard emergency utilities box");
+                if (isPassenger)
+                    space.Properties["bookLayoutDirection"] = JsonSerializer.SerializeToElement(
+                        "fore entry; starboard berths; port aisle; aft port wet unit; adjacent starboard emergency utilities box");
                 AddCabinLivingFitout(
                     entities,
                     loa,
@@ -5924,7 +5929,7 @@ internal static partial class CalypsoLockGenerator
             0.20f, 0.16f, MathF.Min(0.20f, deskDepth * 0.5f),
             [0.40f, 0.42f, 0.46f], "fold-down work seat, stowed under worktop", "habitation", 0.60f);
 
-        if (bookCrewLayout && spec.WetUnit)
+        if (spec.WetUnit)
             AddBookWetUnitAndEmergencyUtilityFitout(entities, loa, space, minY, maxY, floor, ceil, minStem, maxStem, spanY, spanZ, spec);
 
         PlaceLivingFixture(entities, loa, space, $"{prefix}-utility-panel",
@@ -5963,53 +5968,22 @@ internal static partial class CalypsoLockGenerator
         LockCabinFitout spec)
     {
         var prefix = $"outfit-{space.Name}";
-        var size = Math.Clamp(RequirePositive(spec.WetUnitSize, "livingFitout.cabin.wetUnitSize"), 1.0f, MathF.Min(spanY - 0.20f, spanZ * 0.28f));
-        var wallT = 0.06f;
-        var sideMargin = 0.10f;
+        var width = spec.WetUnitWidth > 0 ? spec.WetUnitWidth : spec.WetUnitSize;
+        var depth = spec.WetUnitDepth > 0 ? spec.WetUnitDepth : spec.WetUnitSize;
+        width = Math.Clamp(RequirePositive(width, "livingFitout.cabin.wetUnitWidth"), 0.70f, spanY - 0.20f);
+        depth = Math.Clamp(RequirePositive(depth, "livingFitout.cabin.wetUnitDepth"), 0.90f, MathF.Min(spanZ * 0.28f, spanZ - 0.60f));
+        var sideMargin = 0.06f;
         var utilityGap = Math.Clamp(RequirePositive(spec.EmergencyUtilityBoxGap, "livingFitout.cabin.emergencyUtilityBoxGap"), 0.04f, 0.16f);
         var utilityWidthRequested = Math.Clamp(RequirePositive(spec.EmergencyUtilityBoxWidth, "livingFitout.cabin.emergencyUtilityBoxWidth"), 0.28f, spanY * 0.34f);
-        var utilityWidth = MathF.Min(utilityWidthRequested, MathF.Max(0.28f, spanY - sideMargin * 2f - size - utilityGap));
+        var utilityWidth = MathF.Min(utilityWidthRequested, MathF.Max(0.28f, spanY - sideMargin * 2f - (float)width - utilityGap));
         var wetOnPort = string.Equals(spec.WetUnitSide, "port", StringComparison.OrdinalIgnoreCase);
-        var wetY0 = wetOnPort ? minY + sideMargin : maxY - sideMargin - size;
-        var wetY1 = wetY0 + size;
+        var wetY0 = wetOnPort ? minY + sideMargin : maxY - sideMargin - (float)width;
+        var wetY1 = wetY0 + (float)width;
         var wetZ1 = maxStem - 0.24f;
-        var wetZ0 = MathF.Max(minStem + 0.30f, wetZ1 - size);
+        var wetZ0 = MathF.Max(minStem + 0.30f, wetZ1 - (float)depth);
         var wetY = (wetY0 + wetY1) * 0.5f;
         var wetZ = (wetZ0 + wetZ1) * 0.5f;
-        var wetHeight = MathF.Min(2.35f, ceil - floor - 0.16f);
-        var wallColor = new[] { 0.48f, 0.52f, 0.58f };
-
-        // The book plan shows a compact aft wet unit without a door swing in
-        // the 1.92 m cabin. Keep it explicitly to port, leaving a separate
-        // service strip immediately to starboard for the emergency-utilities
-        // box requested for the cabin survival-cell arrangement.
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-port-wall",
-            wetY0 + wallT * 0.5f, floor + wetHeight * 0.5f, wetZ, wallT * 0.5f, wetHeight * 0.5f, MathF.Max(0.25f, (wetZ1 - wetZ0) * 0.5f - wallT),
-            wallColor, "wet-unit privacy wall, port", "water and waste", 0.70f);
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-stbd-wall",
-            wetY1 - wallT * 0.5f, floor + wetHeight * 0.5f, wetZ, wallT * 0.5f, wetHeight * 0.5f, MathF.Max(0.25f, (wetZ1 - wetZ0) * 0.5f - wallT),
-            wallColor, "wet-unit privacy wall, starboard", "water and waste", 0.70f);
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-aft-wall",
-            wetY, floor + wetHeight * 0.5f, wetZ1 - wallT * 0.5f, MathF.Max(0.25f, (wetY1 - wetY0) * 0.5f - wallT), wetHeight * 0.5f, wallT * 0.5f,
-            wallColor, "wet-unit aft privacy wall", "water and waste", 0.70f);
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-curtain-track",
-            wetY, floor + MathF.Min(2.08f, wetHeight - 0.16f), wetZ0 + wallT,
-            MathF.Max(0.25f, (wetY1 - wetY0) * 0.5f - 0.06f), 0.025f, 0.025f,
-            [0.62f, 0.66f, 0.70f], "wet-unit privacy curtain track", "habitation", 0.70f);
-
-        // Fixtures are deliberately kept low-profile so the model remains
-        // walkable and the service enclosure reads as a room, not a filled
-        // solid block.
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-toilet",
-            wetY0 + 0.24f, floor + 0.20f, wetZ1 - 0.30f,
-            0.15f, 0.20f, 0.18f, [0.76f, 0.78f, 0.80f], "wet-unit toilet", "water and waste", 0.70f);
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-sink",
-            wetY1 - 0.22f, floor + 0.86f, wetZ1 - 0.34f,
-            0.18f, 0.06f, 0.14f, [0.72f, 0.77f, 0.80f], "wet-unit hand basin", "water and waste", 0.70f);
-        PlaceLivingFixture(entities, loa, space, $"{prefix}-wet-unit-shower",
-            wetY0 + (wetY1 - wetY0) * 0.46f, floor + 0.055f, wetZ0 + 0.22f,
-            MathF.Max(0.22f, (wetY1 - wetY0) * 0.34f), 0.055f, 0.16f,
-            [0.58f, 0.68f, 0.74f], "wet-unit shower tray", "water and waste", 0.70f);
+        PendingWetUnits.Add((space.Name ?? "CABIN", space.Deck, LockToWorld(wetY, floor, wetZ, loa), spec.WetUnitSource));
 
         if (!spec.EmergencyUtilityBox)
             return;
@@ -6032,6 +6006,107 @@ internal static partial class CalypsoLockGenerator
             utilityY, floor + MathF.Min(1.22f, utilityHeight * 0.56f), utilityZ0 + 0.035f,
             MathF.Max(0.10f, utilityWidth * 0.32f), MathF.Min(0.54f, utilityHeight * 0.24f), 0.025f,
             [0.88f, 0.62f, 0.18f], "emergency utilities access panel", "emergency and ECLSS", 0.60f);
+    }
+
+    private static readonly List<(string Cabin, int Deck, Vector3 Center, string? Source)> PendingWetUnits = [];
+
+    private static void PlaceCanonicalCabinWetUnits(List<CadEntity> entities)
+    {
+        if (PendingWetUnits.Count == 0)
+            return;
+
+        var sourceDir = Path.GetDirectoryName(GetLockPath())
+                        ?? throw new InvalidOperationException("Lock path has no directory.");
+        var cache = new Dictionary<string, CadDocument>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pending in PendingWetUnits)
+        {
+            var relative = string.IsNullOrWhiteSpace(pending.Source)
+                ? "crew-wet-stall/stall.cadjson"
+                : pending.Source.Replace('/', Path.DirectorySeparatorChar);
+            var unitPath = Path.GetFullPath(Path.Combine(sourceDir, relative));
+            if (!cache.TryGetValue(unitPath, out var unit))
+            {
+                if (!File.Exists(unitPath))
+                    throw new FileNotFoundException("Canonical cabin wet unit missing.", unitPath);
+                unit = CadDocumentFile.Open(unitPath);
+                cache[unitPath] = unit;
+            }
+
+            var host = new CadDocument { Layers = [], Entities = entities };
+            var before = entities.Count;
+            CadDocumentMerge.Merge(
+                host,
+                unit,
+                new CadTransform { Center = [pending.Center.X, pending.Center.Y, pending.Center.Z], RotationY = 0f },
+                $"outfit-{pending.Cabin}-wet-unit");
+            for (var i = before; i < entities.Count; i++)
+            {
+                var entity = entities[i];
+                entity.LayerId = LayerHab;
+                entity.Deck = pending.Deck;
+                EncodeShipBox(entity);
+                entity.Properties ??= new Dictionary<string, JsonElement>();
+                entity.Properties["interiorOnly"] = JsonSerializer.SerializeToElement(true);
+                entity.Properties["role"] = JsonSerializer.SerializeToElement("outfit");
+                entity.Properties["livingFunction"] = JsonSerializer.SerializeToElement("canonical cabin wet unit");
+            }
+
+            var tray = entities.Single(e => e.Name == $"outfit-{pending.Cabin}-wet-unit/tray");
+            var floorHost = entities
+                .Where(e => e.Name?.Contains("-face-top") == true && e.Points is { Count: >= 2 }
+                            && Math.Abs(e.Points[0][1] + e.Points[1][1] - pending.Center.Y) < 0.02f
+                            && Math.Abs(e.Points[0][0] - pending.Center.X) < e.Points[1][0] + 0.2f
+                            && Math.Abs(e.Points[0][2] - pending.Center.Z) < e.Points[1][2] + 0.2f)
+                .OrderBy(e => Math.Abs(e.Points![0][0] - pending.Center.X) + Math.Abs(e.Points[0][2] - pending.Center.Z))
+                .First();
+            RelateWetUnitPart(tray, floorHost);
+            foreach (var entity in entities.Where(e => e.Name?.StartsWith($"outfit-{pending.Cabin}-wet-unit/", StringComparison.OrdinalIgnoreCase) == true && e.Id != tray.Id))
+                RelateWetUnitPart(entity, tray);
+        }
+
+        PendingWetUnits.Clear();
+    }
+
+    private static void RelateWetUnitPart(CadEntity entity, CadEntity parent)
+    {
+        entity.Properties ??= new Dictionary<string, JsonElement>();
+        entity.Properties["physicalRelationship"] = JsonSerializer.SerializeToElement(new
+        {
+            parent = parent.Id,
+            relation = "canonical wet unit part",
+            constraint = "canonical assembly",
+            offsetM = WetUnitOffset(entity, parent),
+        });
+    }
+
+    private static float[] WetUnitOffset(CadEntity entity, CadEntity parent)
+    {
+        var a = WetUnitCenter(entity);
+        var b = WetUnitCenter(parent);
+        return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    }
+
+    private static float[] WetUnitCenter(CadEntity entity)
+    {
+        if (CadShipGeometry.TryGetBox(entity, out var center, out _))
+            return [center.X, center.Y, center.Z];
+        if (entity.MeshVertices is { Count: > 0 } verts)
+            return [
+                (verts.Min(v => v[0]) + verts.Max(v => v[0])) * 0.5f,
+                (verts.Min(v => v[1]) + verts.Max(v => v[1])) * 0.5f,
+                (verts.Min(v => v[2]) + verts.Max(v => v[2])) * 0.5f];
+        if (entity.Center is { Length: >= 3 } c)
+            return [c[0], c[1], c[2]];
+        throw new InvalidOperationException($"No center for {entity.Name}");
+    }
+
+    private static void EncodeShipBox(CadEntity entity)
+    {
+        if (!string.Equals(entity.Kind, "box", StringComparison.OrdinalIgnoreCase))
+            return;
+        if (!CadShipGeometry.TryGetBox(entity, out var center, out var halfExtents))
+            return;
+        entity.Points = [[center.X, center.Y, center.Z], [halfExtents.X, halfExtents.Y, halfExtents.Z]];
     }
 
     private static void AddGalleyLivingFitout(
@@ -7791,6 +7866,9 @@ internal static partial class CalypsoLockGenerator
         public double DoorClear { get; set; } = 1.10;
         public bool WetUnit { get; set; }
         public double WetUnitSize { get; set; } = 1.20;
+        public double WetUnitWidth { get; set; }
+        public double WetUnitDepth { get; set; }
+        public string? WetUnitSource { get; set; }
         public string WetUnitSide { get; set; } = "port";
         public bool EmergencyUtilityBox { get; set; }
         public double EmergencyUtilityBoxWidth { get; set; } = 0.44;
