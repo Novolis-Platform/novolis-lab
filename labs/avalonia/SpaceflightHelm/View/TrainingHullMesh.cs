@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace SpaceflightHelm.View;
 
-/// <summary>Simulation mesh from the selected manufacturer faces, normalized to the lock envelope.</summary>
+/// <summary>Simulation mesh from optional manufacturer faces, or a built-in training box.</summary>
 internal static class TrainingHullMesh
 {
     public static void Load(out float[] vertices, out int[] indices)

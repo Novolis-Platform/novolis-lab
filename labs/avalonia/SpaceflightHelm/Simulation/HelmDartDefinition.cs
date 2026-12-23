@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SpaceflightHelm.Simulation;
 
 /// <summary>
-/// Training craft-shaped training craft. Frame: +X forward, +Y port, +Z up.
+/// Training craft hull. Frame: +X forward, +Y port, +Z up.
 /// Mass figures are helm-lab defaults for empty / loaded / asymmetric drills.
 /// </summary>
 public sealed class HelmDartDefinition
