@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>BridgeCrewClearance</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <LibraryReference Include="Novolis.Cad.Query" />
+    <LibraryReference Include="Novolis.Cad.Primitives" />
+  </ItemGroup>
+</Project>
