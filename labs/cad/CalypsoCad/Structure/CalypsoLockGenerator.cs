@@ -4648,7 +4648,7 @@ internal static partial class CalypsoLockGenerator
                 space.Properties["cabinClearHeightM"] = JsonSerializer.SerializeToElement(requestedCabinClearHeight);
                 space.Properties["bookLayoutReference"] = JsonSerializer.SerializeToElement(
                     cabinSpec.BookLayoutReference
-                    ?? "References/ships/calypso/Assets/images/calypso-deckplans_revG_details_extended.svg");
+                    ?? "Assets/ships/calypso/Assets/images/calypso-deckplans_revG_details_extended.svg");
                 space.Properties["bookLayoutSheet"] = JsonSerializer.SerializeToElement("CALYPSO-BOOK-CABIN-01");
                 space.Properties["bookClearPathM"] = JsonSerializer.SerializeToElement(cabinSpec.ClearPath > 0 ? cabinSpec.ClearPath : 0.70);
                 space.Properties["bookLayoutDirection"] = JsonSerializer.SerializeToElement(

@@ -30,8 +30,7 @@ internal static class CalypsoInputs
         var bundle = Environment.GetEnvironmentVariable("CALYPSO_BUNDLE");
         if (string.IsNullOrWhiteSpace(books) == string.IsNullOrWhiteSpace(bundle))
             throw new InvalidOperationException("Set exactly one of CALYPSO_BOOKS_ROOT (Books checkout) or CALYPSO_BUNDLE (versioned vessel directory).");
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(!string.IsNullOrWhiteSpace(bundle) ? bundle : Path.Combine(books!,
-            "src/Fiction/galactic-confederation/the-calypso-cycle/References/ships/calypso")));
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(!string.IsNullOrWhiteSpace(bundle) ? bundle : ResolveBooksVessel(books!)));
         var manifest = Path.Combine(root, "vessel.json");
         if (!File.Exists(manifest))
             throw new FileNotFoundException($"Check CALYPSO_BOOKS_ROOT or CALYPSO_BUNDLE. Missing {manifest}");
@@ -84,5 +83,14 @@ internal static class CalypsoInputs
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Novolis", "CalypsoCad");
         return new(ga, hull, candidate || accepted is "I" or "J" or "K", Path.Combine(Path.GetFullPath(output),
             rigging ? "rigging-review" : candidate ? "arr-002-review" : "accepted", key[..16]), root, revision is "J" or "K", rigging, revision == "K");
+    }
+
+    private static string ResolveBooksVessel(string books)
+    {
+        var series = Path.Combine(books, "src/Fiction/galactic-confederation/the-calypso-cycle");
+        var assets = Path.Combine(series, "Assets/ships/calypso");
+        if (File.Exists(Path.Combine(assets, "vessel.json")))
+            return assets;
+        return Path.Combine(series, "References/ships/calypso");
     }
 }
