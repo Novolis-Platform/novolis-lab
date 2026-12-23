@@ -40,9 +40,9 @@ Do not put generic CAD types here — extend `Novolis.Cad.Primitives` / `Novolis
 
 ## Vessel inputs
 
-Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest. `CALYPSO_VARIANT=arr-002` selects the separate review inputs on older H bundles or the same accepted inputs on I bundles. Use `CALYPSO_VARIANT=rev-k` for the pinned K candidate. Verification never changes the selected revision.
+Set `CALYPSO_BOOKS_ROOT` to the private Books checkout or `CALYPSO_BUNDLE` to a versioned vessel directory containing `vessel.json` and its source tree. Set only one. The default follows `accepted` in the vessel manifest (currently Rev K). Optional `CALYPSO_VARIANT` is `accepted`, `arr-002`, `rev-j`, `rev-k`, or `rigging`. `arr-002` / `rev-k` select the candidate directory only when that revision is not already accepted. `rigging` requires accepted Rev J. Verification never changes the selected revision.
 
-Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted` or `arr-002-review` and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
+Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\Novolis\CalypsoCad`), then `accepted`, `arr-002-review`, or `rigging-review`, and the first 16 hex digits of SHA-256 over the arrangement and hull bytes, in that order. Use a clean output root when changing generator versions. Keep private inputs, drawings and captures out of this public repository.
 
 | Spec | Value |
 |------|-------|
@@ -50,7 +50,7 @@ Generated files go under `CALYPSO_GENERATED_DIRECTORY` (default `%LocalAppData%\
 | Envelope | **69 m LOA · 20.8 m beam · 12.9 m OAH** (Rev K, lower shell at −0.50 m) |
 | Frames | Open transverse web frames at `frames.bayM` (ring + chords); few pressure `bh-*` |
 | Hold | HILS-C40 **1 deep × 5 abreast × 3 high**; aft door **14×8.5** |
-| Bridge | Rev I spatial fitout reference: **8×8×2.7 m clear**, 10×2 video wall, 2×2 station banks |
+| Bridge | Rev K fitout: 10×2 video wall, 2×2 station banks, captain / pilots / jump seats |
 | Systems | Functional fiction baseline: 2 main engines, 4 RCS clusters, dual radiators, reactor/battery buses, ECLSS, avionics, two side docking interfaces, service port; see `engineering/source/CAL-INT-SYS-001.txt` |
 | Decks | **−1 @ 0.5 · 0 @ 4.4 · +1 @ 8.0** (lock plate tops) |
 
@@ -62,7 +62,8 @@ From this directory, run `dotnet run --file scripts/verify-calypso-arrangement.c
 
 | Mode | Invocation | Does |
 |------|------------|------|
-| **GUI** | (default; optional `--explorer` / `--silk`) | Avalonia chrome + Silk 3D |
+| **GUI** | (default) | Avalonia Cad editor + Raylib shaded preview |
+| **Silk inspection** | `--explorer` / `--silk` | Avalonia `--explorer` chrome or Silk window |
 | **Headless export** | `--headless-export` | Generate + ISO blueprints + DNV-style `docs/blueprints/` package (structure/volumes/BOM) + 8K stills + ship OBJ/STL/GLB (+ FBX/DAE when Assimp supports) + 4K videos |
 
 ```powershell

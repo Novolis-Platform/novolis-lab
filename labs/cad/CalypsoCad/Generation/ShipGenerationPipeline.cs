@@ -48,7 +48,7 @@ internal static class ShipGenerationPipeline
             loa, topo, bhSchedule, ordinaryFrames);
 
         var ship = CadDocumentAdapter.Active.Ship
-                   ?? new ShipDefinition("CALYPSO", loa, 20.8f, 12.4f, topo.DeckUps, bhStationMap);
+                   ?? new ShipDefinition("CALYPSO", loa, 20.8f, 12.9f, topo.DeckUps, bhStationMap);
         var context = new ShipGeometryContext
         {
             Ship = ship,

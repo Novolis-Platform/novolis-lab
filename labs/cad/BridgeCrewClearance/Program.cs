@@ -4,16 +4,15 @@ using BridgeCrewClearance;
 using Novolis.Cad.Primitives;
 using Novolis.Cad.Query;
 
-var cadPath = Arg("--cad") ?? Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "Novolis", "CalypsoCad", "generated", "calypso.cadjson");
-var outDir = Arg("--out") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(cadPath))!, "crew");
-
-if (!File.Exists(cadPath))
+var cadPath = Arg("--cad") ?? FindNewestAcceptedCad();
+if (string.IsNullOrWhiteSpace(cadPath) || !File.Exists(cadPath))
 {
-    Console.Error.WriteLine($"Missing Calypso CAD: {cadPath}");
+    Console.Error.WriteLine($"Missing Calypso CAD: {cadPath ?? "(no accepted hash output)"}");
+    Console.Error.WriteLine("Pass --cad <selected-output>\\calypso.cadjson, or generate CalypsoCad first.");
     return 2;
 }
+
+var outDir = Arg("--out") ?? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(cadPath))!, "crew");
 
 Directory.CreateDirectory(outDir);
 var ship = CadQuery.Load(cadPath);
@@ -80,6 +79,23 @@ string? Arg(string name)
 {
     var index = Array.FindIndex(args, value => string.Equals(value, name, StringComparison.OrdinalIgnoreCase));
     return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+}
+
+static string? FindNewestAcceptedCad()
+{
+    var root = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Novolis", "CalypsoCad", "accepted");
+    if (!Directory.Exists(root))
+        return null;
+
+    return Directory.EnumerateDirectories(root)
+        .Select(directory => Path.Combine(directory, "calypso.cadjson"))
+        .Where(File.Exists)
+        .Select(path => new FileInfo(path))
+        .OrderByDescending(file => file.LastWriteTimeUtc)
+        .Select(file => file.FullName)
+        .FirstOrDefault();
 }
 
 static bool IsBridge(CadEntity entity)

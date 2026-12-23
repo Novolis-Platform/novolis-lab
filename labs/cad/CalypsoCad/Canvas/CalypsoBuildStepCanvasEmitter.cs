@@ -103,7 +103,7 @@ internal static class CalypsoBuildStepCanvasEmitter
         sb.AppendLine("        </Text>");
         sb.AppendLine("        <Row gap={8} style={{ flexWrap: \"wrap\" }}>");
         sb.AppendLine($"          <Pill tone=\"info\">{steps.Count} slides</Pill>");
-        sb.AppendLine("          <Pill>docs/renders/build-steps</Pill>");
+        sb.AppendLine("          <Pill>selected-output docs/renders/build-steps</Pill>");
         sb.AppendLine("          <Pill tone=\"neutral\">CAL-MFG-002</Pill>");
         sb.AppendLine("        </Row>");
         sb.AppendLine("      </Stack>");

@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Run after --generate-only, --blueprints and --fab-release with CALYPSO_VARIANT=arr-002.
+// Run after --generate-only, --blueprints and --fab-release. UsesArr002 is true for accepted I/J/K.
 // Static dimensional checks on emitted entities. No payload or pressure certification.
 #:property TargetFramework=net11.0
 #:property PublishAot=false
@@ -188,7 +188,7 @@ foreach (var side in new[] { "P", "S" })
 var steps = boxes.Where(b => b.Name.Contains("-tread-") && b.Name.Contains("STAIRS_P")).ToArray();
 var headroom = steps.Min(step => boxes.Where(b => b.Min.Y > step.Max.Y + .01f &&
     Math.Abs(step.C.X - b.C.X) < b.H.X && Math.Abs(step.C.Z - b.C.Z) < b.H.Z)
-    .Select(b => b.Min.Y - step.Max.Y).DefaultIfEmpty(12.4f - step.Max.Y).Min());
+    .Select(b => b.Min.Y - step.Max.Y).DefaultIfEmpty(12.9f - step.Max.Y).Min());
 foreach (var step in steps)
 foreach (var obstacle in boxes.Where(b => b.Min.Y > step.Max.Y + .01f && b.Min.Y < step.Max.Y + 2.1f &&
     Math.Abs(step.C.X - b.C.X) < b.H.X && Math.Abs(step.C.Z - b.C.Z) < b.H.Z))
