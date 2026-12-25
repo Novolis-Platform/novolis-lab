@@ -499,10 +499,10 @@ internal static class ShipHierarchyBuilder
             registry.RegisterReference(new CadReferenceObject(
                 $"ref-space-{space.Name}",
                 CadReferenceKind.CompartmentEnvelope,
-                SpaceTitle(space.Name, space.Deck, parent),
+                SpaceTitle(space.Name, space.Level, parent),
                 AssemblyId.Of(parent),
                 EntityId: space.Id,
-                DeckUp: space.Deck,
+                DeckUp: space.Level,
                 CompartmentId: space.Name));
         }
     }
@@ -515,7 +515,7 @@ internal static class ShipHierarchyBuilder
             && string.Equals(scope.GetString(), "vertical", StringComparison.OrdinalIgnoreCase))
             return ShipHierarchyIds.SpacesVertical;
 
-        return space.Deck switch
+        return space.Level switch
         {
             -1 => ShipHierarchyIds.SpacesDeckM1,
             1 => ShipHierarchyIds.SpacesDeckP1,

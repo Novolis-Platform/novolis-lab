@@ -207,7 +207,7 @@ internal static class HeadlessInteriorSelectionExporter
         RoomView view)
     {
         var space = session.Spaces.FirstOrDefault(candidate =>
-            candidate.Deck == view.Deck
+            candidate.Level == view.Deck
             && string.Equals(candidate.Name, view.SpaceName, StringComparison.OrdinalIgnoreCase));
         if (space?.Points is not { Count: >= 3 } points)
             throw new InvalidOperationException(
@@ -223,7 +223,7 @@ internal static class HeadlessInteriorSelectionExporter
         session.ShowWalkthroughHud = true;
         session.SelectedHookId = null;
         session.SelectedSpaceId = space.Id;
-        session.DeckFilter = space.Deck;
+        session.DeckFilter = space.Level;
 
         var ring = points.Select(SvgCoords.FromArray).ToArray();
         BoundsOf(ring, out var min, out var max);
@@ -513,7 +513,7 @@ internal static class HeadlessInteriorSelectionExporter
     private static void PrepareCabinPlan(CalypsoSession session, int deck, string spaceName)
     {
         var space = session.Spaces.FirstOrDefault(candidate =>
-            candidate.Deck == deck
+            candidate.Level == deck
             && string.Equals(candidate.Name, spaceName, StringComparison.OrdinalIgnoreCase));
         if (space is null)
             throw new InvalidOperationException($"Cabin drawing review space '{spaceName}' on deck {deck} is missing.");

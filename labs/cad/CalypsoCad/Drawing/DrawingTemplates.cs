@@ -92,7 +92,7 @@ internal static class DrawingTemplates
                 new DrawingViewDefinition("C", DrawingViewKind.Orthographic, StandardViewOrientation.ProfileSternLeft,
                     Title: "Profile · deck elevation"),
             ],
-            new DrawingReferenceSet(DrawingReferenceFlags.DefaultContext | DrawingReferenceFlags.DeckElevations),
+            new DrawingReferenceSet(DrawingReferenceFlags.DefaultContext | DrawingReferenceFlags.LevelElevations),
             new DimensionPolicy(DimensionPolicyKind.OverallExtents),
             DrawingNumber: drawingNumber,
             Title: $"Deck · {deckAssemblyId}",

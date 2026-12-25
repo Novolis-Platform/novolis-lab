@@ -22,7 +22,7 @@ internal static partial class CalypsoLockGenerator
             var c=LockToWorld((shape.Left+shape.Right)/2,(shape.Top+shape.Bottom)/2,(shape.Fore+shape.Aft)/2,loa);
             var h=new Vector3(shape.Right-shape.Left,shape.Top-shape.Bottom,shape.Aft-shape.Fore)/2;
             var item=flange?leaf:MakeSolid(name,LayerDoor,ShapeUtil,c,h,moving?[.77f,.49f,.20f]:[.37f,.46f,.5f],"arrangement-fitout","P-"+SanitizePartId(name));
-            item.Deck=-1;
+            item.Level=-1;
             item.Points=[[c.X,c.Y,c.Z],[h.X,h.Y,h.Z]];
             item.Height=h.Y*2;item.Thickness=h.X*2;
             var props=item.Properties!;
@@ -99,7 +99,7 @@ internal static partial class CalypsoLockGenerator
             }
             if(name.Contains("-guide-"))
             {
-                int level=e.Deck+1;
+                int level=e.Level+1;
                 float top=level==2 ? floors[2]+3.2f : floors[level+1];
                 c[1]=(floors[level]+top)/2;h[1]=(top-floors[level])/2;
             }
@@ -166,7 +166,7 @@ internal static partial class CalypsoLockGenerator
         foreach(var landing in parts.Where(e=>e.Name!.StartsWith("outfit-STAIRS_P-landing-d")).ToArray())
         {
             var c=landing.Points![0];var h=landing.Points[1];
-            float up=floors[landing.Deck+1];
+            float up=floors[landing.Level+1];
             Trim(c[0]-h[0],c[0]+h[0],loa/2-c[2]-h[2],loa/2-c[2]+h[2],up);
             h[1]=.015f;
             c[1]=up-h[1];
@@ -209,7 +209,7 @@ internal static partial class CalypsoLockGenerator
             const float gauge=.03f;
             var item=MakeSolid(label,LayerCorr,ShapeCorridor,LockToWorld((l+r)/2,floor-gauge/2,(a+b)/2,loa),
                 new((r-l)/2,gauge/2,(b-a)/2),[.42f,.45f,.49f],"arrangement-fitout","P-"+SanitizePartId(label));
-            item.Deck=i-1;
+            item.Level=i-1;
             parts.Add(item);
         }
     }

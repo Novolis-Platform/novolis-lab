@@ -611,12 +611,12 @@ internal static class InternalsBlueprintEmitter
             DrawHoldCargoPlan(sb, L, ox, oy, scale);
 
         var planScale = scale;
-        foreach (var opening in L.Generated.Entities.Where(e => e.Kind == "opening" && e.Deck == deck && e.Height > 0 && e.Footprint is { Count: >= 3 }))
+        foreach (var opening in L.Generated.Entities.Where(e => e.Kind == "opening" && e.Level == deck && e.Height > 0 && e.Footprint is { Count: >= 3 }))
         {
             var path = string.Join(" L ", opening.Footprint!.Select(p => $"{F(ox + (L.Loa * 0.5 + p[2]) * planScale)},{F(oy - p[0] * planScale)}"));
             sb.Append($"<path d=\"M {path} Z\" class=\"hatch\"/>");
         }
-        foreach (var part in L.Generated.Entities.Where(e => e.Kind == "box" && e.Deck == deck))
+        foreach (var part in L.Generated.Entities.Where(e => e.Kind == "box" && e.Level == deck))
         {
             if (part.Points is not { Count: 2 } p || part.Name is not { } name)
                 continue;
@@ -794,7 +794,7 @@ internal static class InternalsBlueprintEmitter
             : "space";
 
         // Prefer lock planRing (fore taper); else AABB clipped to hull beam stations.
-        var generated = L.Generated.Entities.FirstOrDefault(e => e.Kind == "space" && e.Name == c.Id && (e.Deck == deck || c.DeckTag is "atrium" or "cargo"));
+        var generated = L.Generated.Entities.FirstOrDefault(e => e.Kind == "space" && e.Name == c.Id && (e.Level == deck || c.DeckTag is "atrium" or "cargo"));
         var ring = generated?.Points is { Count: >= 3 } points
             ? points.Select(p => (Y: (double)p[0], Z: L.Loa * 0.5 - p[2])).ToList()
             : throw new InvalidOperationException($"No generated plan geometry for {c.Id} on deck {deck}.");
@@ -1044,7 +1044,7 @@ internal static class InternalsBlueprintEmitter
             if (Session.CalypsoInputs.Crown && zStem>=L.Compartments.Single(c=>c.Id=="HOLD").Z0 && deckNum>=0)
             {
                 foreach(var plate in L.Generated.Entities.Where(e=>e.Name!.StartsWith("cargo-catwalk-") &&
-                    e.Points is {Count:2} && e.Deck==deckNum && e.Kind=="box"))
+                    e.Points is {Count:2} && e.Level==deckNum && e.Kind=="box"))
                 {
                     var p=plate.Points!;
                     if(Math.Abs(p[0][1]+p[1][1]-up)>.001 || Math.Abs(L.Loa/2-zStem-p[0][2])>p[1][2])continue;

@@ -224,7 +224,7 @@ internal static class CalypsoDnvReviewEmitter
     private static string CompartmentTable(CadDocument doc)
     {
         var rows = ShipCad.Spaces(doc)
-            .OrderBy(s => s.Deck)
+            .OrderBy(s => s.Level)
             .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         var sb = new StringBuilder();
@@ -242,7 +242,7 @@ internal static class CalypsoDnvReviewEmitter
                 depth = zs.Max() - zs.Min();
             }
 
-            sb.Append("<tr><td>").Append(E(s.Name ?? "")).Append("</td><td>").Append(s.Deck);
+            sb.Append("<tr><td>").Append(E(s.Name ?? "")).Append("</td><td>").Append(s.Level);
             sb.Append("</td><td>").Append(E(draw ?? "")).Append("</td><td>");
             sb.Append(w.ToString("0.##", CultureInfo.InvariantCulture)).Append(" × ");
             sb.Append(depth.ToString("0.##", CultureInfo.InvariantCulture)).Append(" m</td></tr>");

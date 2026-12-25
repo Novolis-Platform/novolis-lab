@@ -180,7 +180,7 @@ internal static class HeadlessWalkthroughExporter
                     if (hold is not null)
                     {
                         session.SelectedSpaceId = hold.Id;
-                        session.DeckFilter = hold.Deck;
+                        session.DeckFilter = hold.Level;
                         renderer.SyncInteriorFromSelection();
                     }
 
@@ -306,18 +306,18 @@ internal static class HeadlessWalkthroughExporter
             .Where(e => e.Kind == "opening")
             .ToDictionary(e => e.Id);
         var spaces = document.Entities
-            .Where(e => e.Kind == "space" && e.Deck == 0 && e.Name is not null)
+            .Where(e => e.Kind == "space" && e.Level == 0 && e.Name is not null)
             .GroupBy(e => e.Name!, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         var edges = ShipWalk.BuildOpenEdges(document)
             .Where(edge =>
                 openings.TryGetValue(edge.OpeningId, out var opening)
-                && opening.Deck == 0
+                && opening.Level == 0
                 && byId.TryGetValue(edge.FromSpaceId, out var from)
                 && byId.TryGetValue(edge.ToSpaceId, out var to)
-                && from.Deck == 0
-                && to.Deck == 0)
+                && from.Level == 0
+                && to.Level == 0)
             .ToList();
 
         var adjacency = edges
@@ -361,7 +361,7 @@ internal static class HeadlessWalkthroughExporter
             throw new InvalidOperationException("Deck 0 walkthrough produced no waypoints.");
 
         if (path.Any(waypoint =>
-                !byId.TryGetValue(waypoint.SpaceId, out var space) || space.Deck != 0))
+                !byId.TryGetValue(waypoint.SpaceId, out var space) || space.Level != 0))
         {
             throw new InvalidOperationException("Deck 0 walkthrough contains a non-DK0 waypoint.");
         }

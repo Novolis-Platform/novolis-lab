@@ -112,7 +112,7 @@ internal sealed class CalypsoSession
         GeneratedDirectory = dir;
         (LayersCatalog, Shapes, Document) = CadDocumentBundle.Read(dir, "calypso");
         ShapeById = Shapes.Shapes.ToDictionary(s => s.Id);
-        SelectedSpaceId = Spaces.FirstOrDefault(s => s.Name == "BRIDGE" && s.Deck == 0)?.Id
+        SelectedSpaceId = Spaces.FirstOrDefault(s => s.Name == "BRIDGE" && s.Level == 0)?.Id
                           ?? Spaces.FirstOrDefault()?.Id;
         RebuildSemanticRegistry();
         StatusText = $"Loaded → {dir}";
@@ -124,7 +124,7 @@ internal sealed class CalypsoSession
         GeneratedDirectory = CalypsoLockGenerator.Generate();
         (LayersCatalog, Shapes, Document) = CadDocumentBundle.Read(GeneratedDirectory, "calypso");
         ShapeById = Shapes.Shapes.ToDictionary(s => s.Id);
-        SelectedSpaceId = Spaces.FirstOrDefault(s => s.Name == "BRIDGE" && s.Deck == 0)?.Id
+        SelectedSpaceId = Spaces.FirstOrDefault(s => s.Name == "BRIDGE" && s.Level == 0)?.Id
                           ?? Spaces.FirstOrDefault()?.Id;
         RebuildSemanticRegistry();
         StatusText = $"Generated → {GeneratedDirectory}";

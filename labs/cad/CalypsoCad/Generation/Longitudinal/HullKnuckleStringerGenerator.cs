@@ -6,6 +6,7 @@ using CalypsoCad.Model;
 using CalypsoCad.Structure;
 using Novolis.Cad.Primitives;
 using Novolis.Math.Geometry;
+using CadAssembly = CalypsoCad.Model.CadAssembly;
 
 namespace CalypsoCad.Generation.Longitudinal;
 

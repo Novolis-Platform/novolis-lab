@@ -199,7 +199,7 @@ internal sealed class CalypsoRenderer
         if (space is not null)
         {
             _session.SelectedSpaceId = space.Id;
-            _session.DeckFilter = space.Deck;
+            _session.DeckFilter = space.Level;
             _interiorEye = ShipWalk.ClampToSpace(space, eye, ShipWalk.DefaultInset);
         }
         else
@@ -228,11 +228,11 @@ internal sealed class CalypsoRenderer
         var cargoVoid = _session.Spaces.FirstOrDefault(s =>
             string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase));
         var catwalk = _session.Spaces.FirstOrDefault(s =>
-            string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase) && s.Deck == 0);
+            string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase) && s.Level == 0);
         var portCorr = _session.Spaces.FirstOrDefault(s =>
-            string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Deck == 0);
+            string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Level == 0);
         var stbdCorr = _session.Spaces.FirstOrDefault(s =>
-            string.Equals(s.Name, "CORR_S", StringComparison.OrdinalIgnoreCase) && s.Deck == 0);
+            string.Equals(s.Name, "CORR_S", StringComparison.OrdinalIgnoreCase) && s.Level == 0);
 
         if (cargoVoid is null)
         {
@@ -414,7 +414,7 @@ internal sealed class CalypsoRenderer
 
         // Crossing is a wide, shallow junction — look along the hall (+X), stay mid-span.
         var name = space.Name ?? "";
-        if (space.Deck == -1)
+        if (space.Level == -1)
         {
             // Deck -1 contains several non-standard volumes.  Give each a
             // deliberate inspection pose so the live viewer reads the
@@ -921,12 +921,12 @@ internal sealed class CalypsoRenderer
 
         _openingsByDeck = _session.Document.Entities
             .Where(e => e.Kind == "opening")
-            .GroupBy(e => e.Deck)
+            .GroupBy(e => e.Level)
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var deckForSpaces = _session.DeckFilter;
         if (_session.ViewMode == CalypsoViewMode.Interior && _session.SelectedSpace is { } selected)
-            deckForSpaces = selected.Deck;
+            deckForSpaces = selected.Level;
 
         HashSet<int>? deckForWalls = null;
         if (deckForSpaces is { } d)
@@ -1059,7 +1059,7 @@ internal sealed class CalypsoRenderer
                         }
                         else if (_session.ViewMode == CalypsoViewMode.Plan)
                         {
-                            if (deckForSpaces is null || entity.Deck == deckForSpaces)
+                            if (deckForSpaces is null || entity.Level == deckForSpaces)
                                 DrawOpeningPlanSymbol(entity);
                         }
                         else if (IsExternalAccessOpening(entity))
@@ -1275,7 +1275,7 @@ internal sealed class CalypsoRenderer
 
         var prefix = _session.DeckFilter == 0 ? "CREW_" : "PAX_";
         foreach (var cabin in _session.Spaces
-                     .Where(s => s.Deck == _session.DeckFilter
+                     .Where(s => s.Level == _session.DeckFilter
                                  && s.Name?.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) == true)
                      .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase))
         {
@@ -1404,7 +1404,7 @@ internal sealed class CalypsoRenderer
 
         if (string.Equals(entity.Kind, "opening", StringComparison.OrdinalIgnoreCase))
         {
-            if (entity.Deck != deck)
+            if (entity.Level != deck)
                 return false;
 
             if (entity.Properties is not null
@@ -1494,7 +1494,7 @@ internal sealed class CalypsoRenderer
                                || string.Equals(space.Name, "ENG", StringComparison.OrdinalIgnoreCase);
         var encloseH = fullHeightVolume ? h : Math.Min(h, 3.6f);
 
-        _openingsByDeck.TryGetValue(space.Deck, out var deckOpenings);
+        _openingsByDeck.TryGetValue(space.Level, out var deckOpenings);
         // Only openings that connect to THIS space — otherwise one long hallway wall is carved away by every nearby door.
         List<CadEntity>? openings = null;
         if (deckOpenings is { Count: > 0 })
@@ -1783,7 +1783,7 @@ internal sealed class CalypsoRenderer
 
     private bool OpeningTouchesVisibleInterior(CadEntity opening)
     {
-        if (opening.Deck != (_session.SelectedSpace?.Deck ?? opening.Deck) &&
+        if (opening.Level != (_session.SelectedSpace?.Level ?? opening.Level) &&
             _interiorEnsemble != "catwalk-dk0")
         {
             // Still allow if deck matches any visible ensemble space.
@@ -1848,10 +1848,10 @@ internal sealed class CalypsoRenderer
 
         if (_interiorEnsemble == "walk")
         {
-            var selDeck = _session.SelectedSpace?.Deck ?? space.Deck;
+            var selDeck = _session.SelectedSpace?.Level ?? space.Level;
             var name = space.Name ?? "";
             // Adjacent walkable volumes on the same deck + continuous voids (hold / eng atrium).
-            if (space.Deck == selDeck)
+            if (space.Level == selDeck)
                 return true;
             return name is "HOLD" or "ENG";
         }
@@ -1862,7 +1862,7 @@ internal sealed class CalypsoRenderer
         var nm = space.Name ?? "";
         if (string.Equals(nm, "HOLD", StringComparison.OrdinalIgnoreCase))
             return true;
-        if (space.Deck != 0)
+        if (space.Level != 0)
             return false;
         return nm is "CORR_P" or "CORR_S" or "CROSSING" or "ENG";
     }
@@ -3750,7 +3750,7 @@ internal sealed class CalypsoRenderer
 
     private static bool SpaceVisibleOnDeck(CadEntity space, int deck)
     {
-        if (space.Deck == deck)
+        if (space.Level == deck)
             return true;
         if (space.Properties is null)
             return false;
@@ -3784,7 +3784,7 @@ internal sealed class CalypsoRenderer
 
         if (string.Equals(entity.Kind, "opening", StringComparison.OrdinalIgnoreCase))
         {
-            if (entity.Deck == deck)
+            if (entity.Level == deck)
                 return true;
 
             // A selected vertical volume is one compartment across the three
@@ -3814,7 +3814,7 @@ internal sealed class CalypsoRenderer
                 if (_session.ViewMode == CalypsoViewMode.Plan)
                     return entity.Name.StartsWith("C40", StringComparison.OrdinalIgnoreCase)
                         ? deck == 0
-                        : entity.Deck == deck;
+                        : entity.Level == deck;
             }
 
             // Functional system boxes are room-owned, despite not carrying an
@@ -3830,7 +3830,7 @@ internal sealed class CalypsoRenderer
                 if (_session.ViewMode == CalypsoViewMode.Interior)
                     return IsInteriorSystemInScope(entity);
                 if (_session.ViewMode == CalypsoViewMode.Plan)
-                    return entity.Deck == deck;
+                    return entity.Level == deck;
             }
 
             // Deck sandwich entities use a canonical name tag.  Their legacy
@@ -3851,7 +3851,7 @@ internal sealed class CalypsoRenderer
 
     private static bool WallVisibleOnDecks(CadEntity wall, HashSet<int> decks)
     {
-        if (decks.Contains(wall.Deck))
+        if (decks.Contains(wall.Level))
             return true;
         // ENG/HOLD are single full-height pressure volumes, anchored once in
         // the document.  Their boundary must remain present when DK-1, DK0,
@@ -3948,7 +3948,7 @@ internal sealed class CalypsoRenderer
     {
         var selected = _session.SelectedSpace;
         if (selected is null)
-            return box.Deck == (_session.DeckFilter ?? box.Deck);
+            return box.Level == (_session.DeckFilter ?? box.Level);
 
         return BoxOccupiesSpace(box, selected);
     }

@@ -42,7 +42,7 @@ internal static class CalypsoFunctionalCanvasEmitter
         var hold = ShipCad.Spaces(doc).FirstOrDefault(s =>
             string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase));
         var corr = ShipCad.Spaces(doc).FirstOrDefault(s =>
-            string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Deck == 0)
+            string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Level == 0)
             ?? ShipCad.Spaces(doc).FirstOrDefault(s =>
                 string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase));
         var visitedOps = new HashSet<Guid>(circulation.VisitedOpeningIds);

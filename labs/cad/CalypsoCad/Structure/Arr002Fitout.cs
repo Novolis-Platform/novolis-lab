@@ -42,7 +42,7 @@ internal static partial class CalypsoLockGenerator
                     LockToWorld((x0 + x1) / 2, up - 0.06f, (z0 + z1) / 2, loa),
                     new((x1 - x0) / 2, 0.06f, (z1 - z0) / 2), [0.42f, 0.46f, 0.50f],
                     "cargo-catwalk", "P-" + SanitizePartId(id + suffix));
-                plate.Deck = deck;
+                plate.Level = deck;
                 plate.Properties!["cargoCatwalk"] = JsonSerializer.SerializeToElement(true);
                 plate.Properties["catwalkLevel"] = JsonSerializer.SerializeToElement(deck);
                 plate.Properties["catwalkDepthM"] = JsonSerializer.SerializeToElement(depth);
@@ -77,7 +77,7 @@ internal static partial class CalypsoLockGenerator
             LockToWorld(Session.CalypsoInputs.Ramp ? lift-.44f : (lift - half) / 2, decks[0] + (Session.CalypsoInputs.Ramp ? -.05f : .05f), (liftFore + aft) / 2, loa),
             Session.CalypsoInputs.Ramp ? new(.43f,.05f,.83f) : new(spec.PalletLiftWidth / 2 - 0.06f, 0.05f, spec.PalletLiftDepth / 2 - 0.06f),
             [0.2f, 0.58f, 0.34f], "goods-only", "P-PALLET-LIFT");
-        platform.Deck = -1;
+        platform.Level = -1;
         platform.Properties!["stops"] = JsonSerializer.SerializeToElement(decks);
         if(Session.CalypsoInputs.Ramp)
         {
@@ -130,7 +130,7 @@ internal static partial class CalypsoLockGenerator
                     member.Properties["waitBelowM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Below);
                     member.Properties["waitAboveM"]=JsonSerializer.SerializeToElement(Session.GoodsMotion.Above);
                 }
-                member.Deck=deck;
+                member.Level=deck;
                 entities.Add(member);
             }
             Member("mast",post-spec.PalletMastDepth,post,center,width,baseY,high,amber);
@@ -181,7 +181,7 @@ internal static partial class CalypsoLockGenerator
                             new(Math.Abs(b.X-a.X)/2+Math.Abs(n.X),Math.Abs(b.Y-a.Y)/2+Math.Abs(n.Y),(z1-z0)/2),
                             color,"goods-only","P-"+SanitizePartId(name));
                         item.Kind="mesh";
-                        item.Deck=level;
+                        item.Level=level;
                         item.MeshVertices=[..new[]{z0,z1}.SelectMany(z=>points.Select(p=>new[]{pivot+p.X,up+p.Y,loa/2-At(z)}))];
                         item.MeshIndices=[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
                         item.Properties!["kinematic"]=JsonSerializer.SerializeToElement(true);
@@ -216,7 +216,7 @@ internal static partial class CalypsoLockGenerator
             var part = MakeSolid(id, LayerUtil, ShapeUtil, LockToWorld(x, up, z, loa),
                 new(width / 2, height / 2, depth / 2), [0.40f, 0.58f, 0.62f],
                 "arrangement-fitout", "P-" + SanitizePartId(id));
-            part.Deck = deck;
+            part.Level = deck;
             entities.Add(part);
         }
 
@@ -453,7 +453,7 @@ internal static partial class CalypsoLockGenerator
              h.Id.StartsWith("D2-") || h.Id.StartsWith("D3-"))))
         {
             var door = doors[hatch.Id!];
-            var up = hatch.Id!.StartsWith("D") ? (float)hatch.Up : floors[door.Deck + 1] + (float)hatch.ClearH / 2;
+            var up = hatch.Id!.StartsWith("D") ? (float)hatch.Up : floors[door.Level + 1] + (float)hatch.ClearH / 2;
             var center = LockToWorld((float)hatch.Y, up, (float)hatch.Z, loa);
             door.Footprint = BuildHatchFootprint(center, (float)hatch.ClearW, (float)hatch.ClearH, hatch.Normal);
         }
@@ -493,7 +493,7 @@ internal static partial class CalypsoLockGenerator
             var widthEnd = openings[0].Footprint!.Max(p => p[along]);
             var left = Piece(ends.Min(), widthStart, bottom, top);
             var right = Piece(widthEnd, ends.Max(), bottom, top);
-            foreach (var door in openings.OrderBy(d => d.Deck))
+            foreach (var door in openings.OrderBy(d => d.Level))
             {
                 var fp = door.Footprint!;
                 var low = fp.Min(p => p[1]);
@@ -592,7 +592,7 @@ internal static partial class CalypsoLockGenerator
                 Vector3.Abs(into)*length+Vector3.Abs(axis)*.026f;
             var leaf=MakeSolid(id+"-swing-leaf",LayerDoor,ShapeUtil,parked,half,
                 [.42f,.56f,.61f],"arrangement-fitout","P-SWING-"+id);
-            leaf.Deck=door.Deck;
+            leaf.Level=door.Level;
             leaf.Properties!["closureFor"]=JsonSerializer.SerializeToElement(id);
             entities.Add(leaf);
         }

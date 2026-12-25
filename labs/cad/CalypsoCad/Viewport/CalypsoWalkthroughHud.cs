@@ -319,14 +319,14 @@ internal static class CalypsoWalkthroughHud
     private static List<CadEntity> SpacesForDeck(IReadOnlyList<CadEntity> allSpaces, int deck)
     {
         var spaces = allSpaces
-            .Where(e => e.Deck == deck)
+            .Where(e => e.Level == deck)
             .ToList();
 
         // ENG and HOLD are deck-independent vertical volumes. They are emitted once
         // as boundary volumes, but must appear in every deck thumbnail they occupy.
         if (deck != 0)
         {
-            foreach (var volume in allSpaces.Where(e => e.Deck == 0 && IsVerticalVolume(e.Name)))
+            foreach (var volume in allSpaces.Where(e => e.Level == 0 && IsVerticalVolume(e.Name)))
             {
                 if (!spaces.Any(e => string.Equals(e.Name, volume.Name, StringComparison.OrdinalIgnoreCase)))
                     spaces.Add(volume);
@@ -348,7 +348,7 @@ internal static class CalypsoWalkthroughHud
         if (session.ViewMode != CalypsoViewMode.Interior
             || selected is null
             || !IsVerticalVolume(selected.Name))
-            return session.DeckFilter ?? selected?.Deck ?? 0;
+            return session.DeckFilter ?? selected?.Level ?? 0;
 
         // ENG and HOLD are emitted once as continuous pressure volumes. Their
         // entity deck is an ownership anchor, not the deck occupied by the
@@ -357,7 +357,7 @@ internal static class CalypsoWalkthroughHud
         var candidates = allSpaces
             .Where(space => !IsVerticalVolume(space.Name)
                             && space.Points is { Count: >= 3 })
-            .GroupBy(space => space.Deck)
+            .GroupBy(space => space.Level)
             .Select(group =>
             {
                 var floor = group
@@ -372,7 +372,7 @@ internal static class CalypsoWalkthroughHud
             .OrderBy(candidate => MathF.Abs(candidate.StandingY - eye.Y))
             .FirstOrDefault();
 
-        return candidates == default ? selected.Deck : candidates.Deck;
+        return candidates == default ? selected.Level : candidates.Deck;
     }
 
     private static string SideLabel(float x) => x switch

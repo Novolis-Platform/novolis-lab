@@ -206,7 +206,7 @@ internal static class CadJsonStructureQuery
             }
             else
             {
-                byId[e.Name!] = new SpaceVolume(e.Name!, e.Deck, z0, z1, y0, y1, u0, u1, ring);
+                byId[e.Name!] = new SpaceVolume(e.Name!, e.Level, z0, z1, y0, y1, u0, u1, ring);
             }
         }
 
@@ -242,7 +242,7 @@ internal static class CadJsonStructureQuery
             if (!TryBox(e, out var center, out var half))
                 continue;
 
-            var deckNum = sheet ? e.Deck : ParseDeckNum(e.Name);
+            var deckNum = sheet ? e.Level : ParseDeckNum(e.Name);
             var faceT = MathF.Abs(half.Y) * 2f;
             var plateTop = e.Properties is not null
                 && e.Properties.TryGetValue("deckUp", out var duEl)
@@ -279,7 +279,7 @@ internal static class CadJsonStructureQuery
         foreach (var e in doc.Entities ?? [])
         {
             var sheet=e.Name?.StartsWith("passage-sheet-")==true;
-            if(e.Name is null || (sheet ? e.Deck!=deckNum : !SandwichName.IsMatch(e.Name) || ParseDeckNum(e.Name)!=deckNum))
+            if(e.Name is null || (sheet ? e.Level!=deckNum : !SandwichName.IsMatch(e.Name) || ParseDeckNum(e.Name)!=deckNum))
                 continue;
             if (!sheet && !IsSandwichSteelPart(e.Name) || !TryBox(e, out _, out var half))
                 continue;

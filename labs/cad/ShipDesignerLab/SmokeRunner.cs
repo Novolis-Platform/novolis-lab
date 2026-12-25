@@ -222,7 +222,7 @@ internal static class SmokeRunner
             {
                 Kind = "wall",
                 Name = "W",
-                Deck = 0,
+                Level = 0,
                 A = [0, 0, 0],
                 B = [0, 0, 4],
                 Height = 2.4f,
@@ -232,7 +232,7 @@ internal static class SmokeRunner
             {
                 Kind = "space",
                 Name = "Hold",
-                Deck = 0,
+                Level = 0,
                 Height = 2.4f,
                 Points = [[-2, 0, 0], [2, 0, 0], [2, 0, 4], [-2, 0, 4]],
             };
@@ -241,7 +241,7 @@ internal static class SmokeRunner
                 Kind = "opening",
                 Name = "Door",
                 OpeningType = "door",
-                Deck = 0,
+                Level = 0,
                 HostWallId = wall.Id,
                 Height = 2.2f,
                 Footprint = [[-0.5f, 0, 1.5f], [0.5f, 0, 1.5f], [0.5f, 0, 2.5f], [-0.5f, 0, 2.5f]],

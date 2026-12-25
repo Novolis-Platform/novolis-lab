@@ -66,7 +66,7 @@ internal static class CalypsoInteriorGeometryChecks
 
             var connects = ShipCad.GetOpeningConnects(opening);
             var connectedFloors = spaces
-                .Where(s => s.Deck == opening.Deck
+                .Where(s => s.Level == opening.Level
                             && connects.Any(c => string.Equals(c, s.Name, StringComparison.OrdinalIgnoreCase)))
                 .Select(SpaceFloor)
                 .Where(float.IsFinite)
@@ -309,10 +309,10 @@ internal static class CalypsoInteriorGeometryChecks
         var failures = new List<string>();
         var stairOpenings = openings.Where(IsVerticalStairOpening).ToList();
         if (stairOpenings.Count != 2
-            || !stairOpenings.Any(o => o.Deck == 0)
-            || !stairOpenings.Any(o => o.Deck == 1))
+            || !stairOpenings.Any(o => o.Level == 0)
+            || !stairOpenings.Any(o => o.Level == 1))
         {
-            failures.Add($"openings={stairOpenings.Count} decks={string.Join(',', stairOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+            failures.Add($"openings={stairOpenings.Count} decks={string.Join(',', stairOpenings.Select(o => o.Level).OrderBy(d => d))}");
         }
 
         var stairBoxes = doc.Entities
@@ -379,19 +379,19 @@ internal static class CalypsoInteriorGeometryChecks
         var failures = new List<string>();
         var shaftOpenings = openings.Where(IsVerticalElevatorOpening).ToList();
         if (shaftOpenings.Count != 2
-            || !shaftOpenings.Any(o => o.Deck == 0)
-            || !shaftOpenings.Any(o => o.Deck == 1))
+            || !shaftOpenings.Any(o => o.Level == 0)
+            || !shaftOpenings.Any(o => o.Level == 1))
         {
-            failures.Add($"shaft openings={shaftOpenings.Count} decks={string.Join(',', shaftOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+            failures.Add($"shaft openings={shaftOpenings.Count} decks={string.Join(',', shaftOpenings.Select(o => o.Level).OrderBy(d => d))}");
         }
 
         var landingOpenings = openings.Where(IsElevatorLandingOpening).ToList();
         if (landingOpenings.Count != 3
-            || !landingOpenings.Any(o => o.Deck == -1)
-            || !landingOpenings.Any(o => o.Deck == 0)
-            || !landingOpenings.Any(o => o.Deck == 1))
+            || !landingOpenings.Any(o => o.Level == -1)
+            || !landingOpenings.Any(o => o.Level == 0)
+            || !landingOpenings.Any(o => o.Level == 1))
         {
-            failures.Add($"landing doors={landingOpenings.Count} decks={string.Join(',', landingOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+            failures.Add($"landing doors={landingOpenings.Count} decks={string.Join(',', landingOpenings.Select(o => o.Level).OrderBy(d => d))}");
         }
 
         foreach (var landing in landingOpenings)
@@ -464,19 +464,19 @@ internal static class CalypsoInteriorGeometryChecks
         var failures = new List<string>();
         var shaftOpenings = openings.Where(IsVerticalElevatorOpening).ToList();
         if (shaftOpenings.Count != 2
-            || !shaftOpenings.Any(o => o.Deck == 0)
-            || !shaftOpenings.Any(o => o.Deck == 1))
+            || !shaftOpenings.Any(o => o.Level == 0)
+            || !shaftOpenings.Any(o => o.Level == 1))
         {
-            failures.Add($"shaft openings={shaftOpenings.Count} decks={string.Join(',', shaftOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+            failures.Add($"shaft openings={shaftOpenings.Count} decks={string.Join(',', shaftOpenings.Select(o => o.Level).OrderBy(d => d))}");
         }
 
         var landingOpenings = openings.Where(IsElevatorLandingOpening).ToList();
         if (landingOpenings.Count != 3
-            || !landingOpenings.Any(o => o.Deck == -1)
-            || !landingOpenings.Any(o => o.Deck == 0)
-            || !landingOpenings.Any(o => o.Deck == 1))
+            || !landingOpenings.Any(o => o.Level == -1)
+            || !landingOpenings.Any(o => o.Level == 0)
+            || !landingOpenings.Any(o => o.Level == 1))
         {
-            failures.Add($"landing doors={landingOpenings.Count} decks={string.Join(',', landingOpenings.Select(o => o.Deck).OrderBy(d => d))}");
+            failures.Add($"landing doors={landingOpenings.Count} decks={string.Join(',', landingOpenings.Select(o => o.Level).OrderBy(d => d))}");
         }
 
         foreach (var landing in landingOpenings)
@@ -644,7 +644,7 @@ internal static class CalypsoInteriorGeometryChecks
                 if (!TryBoxBounds(solid, out var box))
                     continue;
                 if (Intersects(box, clear, 0.01f))
-                    failures.Add($"{passage.Name}@D{passage.Deck}←{solid.Name}");
+                    failures.Add($"{passage.Name}@D{passage.Level}←{solid.Name}");
             }
         }
 
@@ -661,7 +661,7 @@ internal static class CalypsoInteriorGeometryChecks
         {
             var byName = PassageNames.ToDictionary(
                 name => name,
-                name => spaces.FirstOrDefault(s => s.Deck == deck
+                name => spaces.FirstOrDefault(s => s.Level == deck
                                                    && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)));
             if (byName.Values.Any(s => s is null))
             {
@@ -708,8 +708,8 @@ internal static class CalypsoInteriorGeometryChecks
         if (airlockSpaces.Count != 4)
             failures.Add($"airlock spaces={airlockSpaces.Count}, expected 4");
         failures.AddRange(airlockSpaces
-            .Where(s => s.Deck != 0)
-            .Select(s => $"{s.Name}@D{s.Deck}, expected D0"));
+            .Where(s => s.Level != 0)
+            .Select(s => $"{s.Name}@D{s.Level}, expected D0"));
 
         var expectedLockLinks = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
@@ -730,8 +730,8 @@ internal static class CalypsoInteriorGeometryChecks
             }
 
             var opening = match[0];
-            if (opening.Deck != 0)
-                failures.Add($"{id}@D{opening.Deck}, expected D0");
+            if (opening.Level != 0)
+                failures.Add($"{id}@D{opening.Level}, expected D0");
             var connects = ShipCad.GetOpeningConnects(opening);
             if (connects.Count != 2
                 || !expected.All(name => connects.Any(actual =>
@@ -744,7 +744,7 @@ internal static class CalypsoInteriorGeometryChecks
         {
             foreach (var name in verticalCore)
             {
-                if (!spaces.Any(s => s.Deck == deck
+                if (!spaces.Any(s => s.Level == deck
                                      && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
                     failures.Add($"D{deck}:{name} missing");
             }
@@ -760,7 +760,7 @@ internal static class CalypsoInteriorGeometryChecks
         {
             foreach (var name in names)
             {
-                if (!spaces.Any(s => s.Deck == deck
+                if (!spaces.Any(s => s.Level == deck
                                      && string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)))
                     failures.Add($"D{deck}:{name} missing");
             }
@@ -793,8 +793,8 @@ internal static class CalypsoInteriorGeometryChecks
             var stageA = name.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase);
             var side = name.EndsWith("_stbd", StringComparison.OrdinalIgnoreCase) ? "S" : "P";
             var roomPrefix = $"outfit-{name}-";
-            if (space.Deck != 0)
-                failures.Add($"{name}:deck={space.Deck}");
+            if (space.Level != 0)
+                failures.Add($"{name}:deck={space.Level}");
             if (!HasBooleanProperty(space, "pressureTransition")
                 || !HasStringProperty(space, "airlockStage", stageA ? "A" : "B")
                 || !HasStringProperty(space, "airlockSide", side == "P" ? "port" : "stbd"))
@@ -905,8 +905,8 @@ internal static class CalypsoInteriorGeometryChecks
             var stageA = name.StartsWith("AIRLOCK_A_", StringComparison.OrdinalIgnoreCase);
             var side = name.EndsWith("_stbd", StringComparison.OrdinalIgnoreCase) ? "S" : "P";
             var roomPrefix = $"outfit-{name}-";
-            if (space.Deck != 0)
-                failures.Add($"{name}:deck={space.Deck}");
+            if (space.Level != 0)
+                failures.Add($"{name}:deck={space.Level}");
             if (!HasBooleanProperty(space, "pressureTransition")
                 || !HasStringProperty(space, "airlockStage", stageA ? "A" : "B")
                 || !HasStringProperty(space, "airlockSide", side == "P" ? "port" : "stbd"))
@@ -1021,7 +1021,7 @@ internal static class CalypsoInteriorGeometryChecks
             {
                 var first = bounded[i];
                 var second = bounded[j];
-                if (first.Deck != second.Deck || !TrySpaceBounds(second, out var b))
+                if (first.Level != second.Level || !TrySpaceBounds(second, out var b))
                     continue;
 
                 var zOverlap = MathF.Min(a.Z1, b.Z1) - MathF.Max(a.Z0, b.Z0);
@@ -1070,7 +1070,7 @@ internal static class CalypsoInteriorGeometryChecks
         {
             if (gap < -0.02f)
             {
-                failures.Add($"D{from.Deck}:{from.Name}/{to.Name} overlap={-gap:0.###}m");
+                failures.Add($"D{from.Level}:{from.Name}/{to.Name} overlap={-gap:0.###}m");
                 return;
             }
 
@@ -1079,12 +1079,12 @@ internal static class CalypsoInteriorGeometryChecks
 
             seams++;
             if (!HasBoundaryCoverage(
-                    walls, openings, from.Name ?? "", to.Name ?? "", from.Deck,
+                    walls, openings, from.Name ?? "", to.Name ?? "", from.Level,
                     axis, seam, span0, span1, MathF.Max(SpaceFloor(from), SpaceFloor(to)),
                     MathF.Min(MathF.Max(SpaceFloor(from), SpaceFloor(to)) + MathF.Max(0.5f, from.Height),
                               MathF.Max(SpaceFloor(from), SpaceFloor(to)) + MathF.Max(0.5f, to.Height))))
             {
-                failures.Add($"D{from.Deck}:{from.Name}/{to.Name} seam gap={gap:0.###}m");
+                failures.Add($"D{from.Level}:{from.Name}/{to.Name} seam gap={gap:0.###}m");
             }
         }
     }
@@ -1106,8 +1106,8 @@ internal static class CalypsoInteriorGeometryChecks
             }
 
             var volume = matches[0];
-            if (volume.Deck != 0)
-                failures.Add($"{name}:deck={volume.Deck}, expected deck-independent D0 anchor");
+            if (volume.Level != 0)
+                failures.Add($"{name}:deck={volume.Level}, expected deck-independent D0 anchor");
             if (!HasStringProperty(volume, "volumeScope", "vertical")
                 || !HasBooleanProperty(volume, "deckIndependent"))
                 failures.Add($"{name}:missing deck-independent volume metadata");
@@ -1183,7 +1183,7 @@ internal static class CalypsoInteriorGeometryChecks
         var gaps = new List<(float A, float B)> { (span0, span1) };
         foreach (var opening in openings)
         {
-            if (opening.Deck != deck)
+            if (opening.Level != deck)
                 continue;
             var connects = ShipCad.GetOpeningConnects(opening);
             if (connects.Count < 2
@@ -1247,7 +1247,7 @@ internal static class CalypsoInteriorGeometryChecks
 
         foreach (var (deck, start, targets) in routes)
         {
-            var graph = BuildOpenGraph(openings.Where(o => o.Deck == deck).ToList());
+            var graph = BuildOpenGraph(openings.Where(o => o.Level == deck).ToList());
             foreach (var name in targets)
             {
                 if (!Reachable(graph, start, name))
@@ -1504,12 +1504,12 @@ internal static class CalypsoInteriorGeometryChecks
                 var expectedCenterX = (float)(-InternalsLockCabinPatch.Stack
                     + (i - 0.5) * InternalsLockCabinPatch.ModuleW);
                 var actualCenterX = (bounds.X0 + bounds.X1) * 0.5f;
-                if (space.Deck != expectedDeck
+                if (space.Level != expectedDeck
                     || MathF.Abs(actualCenterX - expectedCenterX) > 0.03f
                     || MathF.Abs((bounds.X1 - bounds.X0) - (float)InternalsLockCabinPatch.ClearW) > 0.03f
                     || MathF.Abs((bounds.Z1 - bounds.Z0) - (float)InternalsLockCabinPatch.ClearD) > 0.03f)
                 {
-                    failures.Add($"{id}:drawing footprint {actualCenterX:0.##}, {bounds.X1 - bounds.X0:0.##}×{bounds.Z1 - bounds.Z0:0.##} dk{space.Deck}");
+                    failures.Add($"{id}:drawing footprint {actualCenterX:0.##}, {bounds.X1 - bounds.X0:0.##}×{bounds.Z1 - bounds.Z0:0.##} dk{space.Level}");
                 }
 
                 if (space.Properties is null
@@ -1687,9 +1687,9 @@ internal static class CalypsoInteriorGeometryChecks
                 string.Equals(s.Name, owner, StringComparison.OrdinalIgnoreCase)).ToList();
             if (ownerSpaces.Count > 0
                 && owner is not ("ENG" or "HOLD" or "STAIRS_P")
-                && ownerSpaces.All(space => space.Deck != entity.Deck))
+                && ownerSpaces.All(space => space.Level != entity.Level))
             {
-                failures.Add($"{entity.Name}:deck={entity.Deck}, expected {string.Join("/", ownerSpaces.Select(s => s.Deck).Distinct())}");
+                failures.Add($"{entity.Name}:deck={entity.Level}, expected {string.Join("/", ownerSpaces.Select(s => s.Level).Distinct())}");
                 continue;
             }
 
@@ -1698,7 +1698,7 @@ internal static class CalypsoInteriorGeometryChecks
                  HasStringProperty(entity, "elevatorComponent", "landing-sill")))
             {
                 // A recessed floor must fit the shaft and finish flush at its landing.
-                if (!ownerSpaces.Any(s => s.Deck == entity.Deck && TrySpaceBounds(s, out var shaft)
+                if (!ownerSpaces.Any(s => s.Level == entity.Level && TrySpaceBounds(s, out var shaft)
                     && Math.Abs(box.Y1 - shaft.Y0) < .001f && box.Y0 >= shaft.Y0 - .141f
                     && box.X0 >= shaft.X0 && box.X1 <= shaft.X1 && box.Z0 >= shaft.Z0 && box.Z1 <= shaft.Z1))
                     failures.Add($"{entity.Name}:misaligned lift threshold");
@@ -1710,8 +1710,8 @@ internal static class CalypsoInteriorGeometryChecks
             if (CalypsoCad.Session.CalypsoInputs.Ramp && owner == "ELEV_S" &&
                 HasStringProperty(entity, "elevatorComponent", "guide-rail"))
             {
-                var level = ownerSpaces.Single(s => s.Deck == entity.Deck);
-                var above = ownerSpaces.SingleOrDefault(s => s.Deck == entity.Deck + 1);
+                var level = ownerSpaces.Single(s => s.Level == entity.Level);
+                var above = ownerSpaces.SingleOrDefault(s => s.Level == entity.Level + 1);
                 float top = above is null ? SpaceFloor(level) + level.Height : SpaceFloor(above);
                 if (!TrySpaceBounds(level, out var shaft) ||
                     Math.Abs(box.Y0 - shaft.Y0) > .001f || Math.Abs(box.Y1 - top) > .001f ||

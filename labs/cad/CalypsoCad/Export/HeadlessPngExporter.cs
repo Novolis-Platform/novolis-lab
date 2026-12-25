@@ -178,14 +178,14 @@ internal static class HeadlessPngExporter
         Add("interior-solid-bridge", () =>
         {
             var space = session.Spaces.FirstOrDefault(s =>
-                string.Equals(s.Name, "BRIDGE", StringComparison.OrdinalIgnoreCase) && s.Deck == 0)
+                string.Equals(s.Name, "BRIDGE", StringComparison.OrdinalIgnoreCase) && s.Level == 0)
                         ?? session.Spaces.FirstOrDefault(s =>
                             string.Equals(s.Name, "BRIDGE", StringComparison.OrdinalIgnoreCase));
             if (space is null)
                 return;
             session.ViewMode = CalypsoViewMode.Interior;
             session.SelectedSpaceId = space.Id;
-            session.DeckFilter = space.Deck;
+            session.DeckFilter = space.Level;
             session.WireMeshMode = CalypsoWireMeshMode.None;
             session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
             session.StatusText = "headless:interior:bridge:solid";
@@ -195,14 +195,14 @@ internal static class HeadlessPngExporter
         Add("interior-cutaway-portCorridor", () =>
         {
             var space = session.Spaces.FirstOrDefault(s =>
-                string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Deck == 0)
+                string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Level == 0)
                         ?? session.Spaces.FirstOrDefault(s =>
                             string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase));
             if (space is null)
                 return;
             session.ViewMode = CalypsoViewMode.Interior;
             session.SelectedSpaceId = space.Id;
-            session.DeckFilter = space.Deck;
+            session.DeckFilter = space.Level;
             session.WireMeshMode = CalypsoWireMeshMode.CutawayPartial;
             session.VisualLayers = CalypsoVisualLayers.DefaultInterior;
             session.StatusText = "headless:interior:portCorridor:cutaway";
@@ -308,7 +308,7 @@ internal static class HeadlessPngExporter
                 {
                     session.ViewMode = CalypsoViewMode.Interior;
                     session.SelectedSpaceId = space.Id;
-                    session.DeckFilter = space.Deck;
+                    session.DeckFilter = space.Level;
                     session.WireMeshMode = CalypsoWireMeshMode.None;
                     renderer.SyncInteriorFromSelection();
                 }

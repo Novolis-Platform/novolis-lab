@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CalypsoCad.Model;
 using Novolis.Cad.Primitives;
+using CadAssembly = CalypsoCad.Model.CadAssembly;
 
 namespace CalypsoCad.Publication;
 

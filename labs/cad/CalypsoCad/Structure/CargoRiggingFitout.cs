@@ -37,7 +37,7 @@ internal static partial class CalypsoLockGenerator
                 role == "sled-layer" && !id.EndsWith("steel-core", StringComparison.Ordinal)
                     ? [.20f,.28f,.30f]
                     : sledPart ? [.42f,.49f,.54f] : [.52f,.48f,.36f],"arrangement-fitout","P-"+SanitizePartId(id));
-            obj.Deck=item.GetProperty("deck").GetInt32();
+            obj.Level=item.GetProperty("deck").GetInt32();
             obj.Properties!["cargoRigging"]=JsonSerializer.SerializeToElement(true);
             obj.Properties["fitoutEnvelope"]=JsonSerializer.SerializeToElement(true);
             obj.Properties["riggingRole"]=item.GetProperty("role").Clone();

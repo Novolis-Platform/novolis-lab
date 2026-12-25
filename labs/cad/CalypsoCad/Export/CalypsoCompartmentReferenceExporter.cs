@@ -166,7 +166,7 @@ internal static class CalypsoCompartmentReferenceExporter
         BoundsOf(points, out var min, out var max);
         return new ReferenceSpace(
             planDeck,
-            space.Deck,
+            space.Level,
             space.Name ?? "(unnamed)",
             IsFullHeight(space.Name),
             Math.Max(0.5f, space.Height),
@@ -177,10 +177,10 @@ internal static class CalypsoCompartmentReferenceExporter
 
     private static List<CadEntity> SpacesForDeck(IReadOnlyList<CadEntity> allSpaces, int deck)
     {
-        var spaces = allSpaces.Where(space => space.Deck == deck).ToList();
+        var spaces = allSpaces.Where(space => space.Level == deck).ToList();
         if (deck != 0)
         {
-            foreach (var volume in allSpaces.Where(space => space.Deck == 0 && IsFullHeight(space.Name)))
+            foreach (var volume in allSpaces.Where(space => space.Level == 0 && IsFullHeight(space.Name)))
             {
                 if (!spaces.Any(space => string.Equals(space.Name, volume.Name, StringComparison.OrdinalIgnoreCase)))
                     spaces.Add(volume);

@@ -144,7 +144,7 @@ internal static class CalypsoAcceptance
                 && level.ValueKind == System.Text.Json.JsonValueKind.Number
                 ? level.GetInt32()
                 : -99).OrderBy(v => v).SequenceEqual(new[] { 0, 1 }),
-            $"levels={string.Join(",", catwalkPlatforms.Select(e => e.Deck))}");
+            $"levels={string.Join(",", catwalkPlatforms.Select(e => e.Level))}");
 
         var catwalkLadders = doc.Entities
             .Where(e => HasBool(e, "catwalkLadder", true)
@@ -287,7 +287,7 @@ internal static class CalypsoAcceptance
             && oh.GetString()?.Contains("manufacturer", StringComparison.OrdinalIgnoreCase) == true);
 
         var crew = ShipCad.Spaces(doc)
-            .Where(s => s.Name is not null && s.Name.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) && s.Deck == 0)
+            .Where(s => s.Name is not null && s.Name.StartsWith("CREW_", StringComparison.OrdinalIgnoreCase) && s.Level == 0)
             .Select(s => s.Name!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
@@ -295,13 +295,13 @@ internal static class CalypsoAcceptance
         Add("five CREW_1..5 (DK-001 C1–C5)", crew.Count == 5, string.Join(",", crew));
 
         var pax = ShipCad.Spaces(doc)
-            .Where(s => s.Name is not null && s.Name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) && s.Deck == 1)
+            .Where(s => s.Name is not null && s.Name.StartsWith("PAX_", StringComparison.OrdinalIgnoreCase) && s.Level == 1)
             .Select(s => s.Name!)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         Add("five PAX_1..5 (DK-001 P1–P5)", pax.Count == 5, string.Join(",", pax));
 
-        var crew1 = ShipCad.Spaces(doc).FirstOrDefault(s => s.Name == "CREW_1" && s.Deck == 0);
+        var crew1 = ShipCad.Spaces(doc).FirstOrDefault(s => s.Name == "CREW_1" && s.Level == 0);
         if (crew1?.Points is { Count: >= 4 } cpts)
         {
             var ys = cpts.Select(p => p[0]).ToList();
@@ -316,7 +316,7 @@ internal static class CalypsoAcceptance
             Add("CREW_1 present", false);
         }
 
-        var corrP = ShipCad.Spaces(doc).FirstOrDefault(s => s.Name == "CORR_P" && s.Deck == 0);
+        var corrP = ShipCad.Spaces(doc).FirstOrDefault(s => s.Name == "CORR_P" && s.Level == 0);
         if (corrP?.Points is { Count: >= 4 } pts)
         {
             var xs = pts.Select(p => p[0]).ToList();
@@ -496,7 +496,7 @@ internal static class CalypsoAcceptance
         var hold = ShipCad.Spaces(doc).FirstOrDefault(s =>
             string.Equals(s.Name, "HOLD", StringComparison.OrdinalIgnoreCase));
         var corr = ShipCad.Spaces(doc).FirstOrDefault(s =>
-            string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Deck == 0)
+            string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase) && s.Level == 0)
             ?? ShipCad.Spaces(doc).FirstOrDefault(s =>
                 string.Equals(s.Name, "CORR_P", StringComparison.OrdinalIgnoreCase));
         if (hold is not null)

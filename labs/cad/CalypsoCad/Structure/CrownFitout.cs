@@ -93,7 +93,7 @@ internal static partial class CalypsoLockGenerator
 
         CadEntity Mesh(string name,int deck=-1)
         {
-            var obj=new CadEntity{Kind="mesh",Name=name,Deck=deck,LayerId=LayerUtil,ShapeId=ShapeUtil,
+            var obj=new CadEntity{Kind="mesh",Name=name,Level=deck,LayerId=LayerUtil,ShapeId=ShapeUtil,
                 Color=[.46f,.53f,.57f],Properties=new(){["interiorOnly"]=JsonSerializer.SerializeToElement(true)}};
             parts.Add(obj);
             return obj;
@@ -159,7 +159,7 @@ internal static partial class CalypsoLockGenerator
             if(x1<=x0 || y1<=y0 || s1<=s0)throw new InvalidDataException(name);
             var obj=MakeSolid(name,LayerUtil,ShapeUtil,LockToWorld((x0+x1)/2,(y0+y1)/2,(s0+s1)/2,loa),
                 new((x1-x0)/2,(y1-y0)/2,(s1-s0)/2),[.38f,.56f,.58f],"arrangement-fitout","P-"+SanitizePartId(name));
-            obj.Deck=deck;
+            obj.Level=deck;
             parts.Add(obj);
         }
         var rec=input.GetProperty("RECREATION").EnumerateArray().Select(n=>n.GetSingle()).ToArray();
