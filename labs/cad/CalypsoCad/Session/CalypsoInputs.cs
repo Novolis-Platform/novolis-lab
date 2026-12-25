@@ -88,6 +88,9 @@ internal static class CalypsoInputs
     private static string ResolveBooksVessel(string books)
     {
         var series = Path.Combine(books, "src/Fiction/galactic-confederation/the-calypso-cycle");
+        var cad = Path.Combine(series, "Cad/calypso");
+        if (File.Exists(Path.Combine(cad, "vessel.json")))
+            return cad;
         var assets = Path.Combine(series, "Assets/ships/calypso");
         if (File.Exists(Path.Combine(assets, "vessel.json")))
             return assets;

@@ -1322,6 +1322,7 @@ internal static class CalypsoInteriorGeometryChecks
         IReadOnlyList<CadEntity> spaces)
     {
         const string bookReference = "Assets/ships/calypso/Assets/images/calypso-deckplans_revG_details_extended.svg";
+        const string publishedBookReference = "out/the-calypso-cycle/cad/calypso/Drawings/diagrams/calypso-deckplans_revG_details_extended.svg";
         const string legacyBookReference = "References/ships/calypso/Assets/images/calypso-deckplans_revG_details_extended.svg";
         const string bookSheet = "CALYPSO-BOOK-CABIN-01";
         var failures = new List<string>();
@@ -1342,6 +1343,7 @@ internal static class CalypsoInteriorGeometryChecks
 
             if (space.Properties is null
                 || !(HasStringProperty(space, "bookLayoutReference", bookReference)
+                    || HasStringProperty(space, "bookLayoutReference", publishedBookReference)
                     || HasStringProperty(space, "bookLayoutReference", legacyBookReference))
                 || !HasStringProperty(space, "bookLayoutSheet", bookSheet))
                 failures.Add($"{id}:missing book reference");
