@@ -1922,7 +1922,7 @@ internal static class CalypsoInteriorGeometryChecks
 
     private static bool TryBoxBounds(CadEntity entity, out Bounds bounds)
     {
-        if (!CadShipGeometry.TryGetBox(entity, out var center, out var halfExtents))
+        if (!CadBoxGeometry.TryGetBox(entity, out var center, out var halfExtents))
         {
             bounds = default;
             return false;

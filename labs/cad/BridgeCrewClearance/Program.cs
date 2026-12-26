@@ -147,7 +147,7 @@ static BoxPose RequireBox(CadDocument document, string name)
     var entity = document.Entities.FirstOrDefault(item =>
         string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
         ?? throw new InvalidOperationException($"Missing {name}.");
-    if (!CadShipGeometry.TryGetBox(entity, out var center, out var half))
+    if (!CadBoxGeometry.TryGetBox(entity, out var center, out var half))
         throw new InvalidOperationException($"{name} is not a box.");
     return new BoxPose(name, center, half);
 }
@@ -157,7 +157,7 @@ static List<BoxPose> BoxesNamed(CadDocument document, string name) =>
         .Where(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
         .Select(item =>
         {
-            if (!CadShipGeometry.TryGetBox(item, out var center, out var half))
+            if (!CadBoxGeometry.TryGetBox(item, out var center, out var half))
                 throw new InvalidOperationException($"{name} is not a box.");
             return new BoxPose(name, center, half);
         })

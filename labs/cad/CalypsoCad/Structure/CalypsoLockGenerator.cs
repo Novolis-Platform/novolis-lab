@@ -6088,7 +6088,7 @@ internal static partial class CalypsoLockGenerator
 
     private static float[] WetUnitCenter(CadEntity entity)
     {
-        if (CadShipGeometry.TryGetBox(entity, out var center, out _))
+        if (CadBoxGeometry.TryGetBox(entity, out var center, out _))
             return [center.X, center.Y, center.Z];
         if (entity.MeshVertices is { Count: > 0 } verts)
             return [
@@ -6104,7 +6104,7 @@ internal static partial class CalypsoLockGenerator
     {
         if (!string.Equals(entity.Kind, "box", StringComparison.OrdinalIgnoreCase))
             return;
-        if (!CadShipGeometry.TryGetBox(entity, out var center, out var halfExtents))
+        if (!CadBoxGeometry.TryGetBox(entity, out var center, out var halfExtents))
             return;
         entity.Points = [[center.X, center.Y, center.Z], [halfExtents.X, halfExtents.Y, halfExtents.Z]];
     }
