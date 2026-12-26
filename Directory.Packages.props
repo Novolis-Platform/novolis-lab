@@ -28,6 +28,9 @@
     <PackageVersion Include="Xamarin.AndroidX.AppCompat" Version="1.8.0" />
     <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.2.0.3" />
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.100" />
+    <!-- Roslyn MSBuild workspace host: keep Framework/StringTools private so Locator does not copy them. -->
+    <PackageVersion Include="Microsoft.Build.Framework" Version="18.11.0" />
+    <PackageVersion Include="Microsoft.NET.StringTools" Version="18.11.0" />
     <PackageVersion Include="ModelContextProtocol" Version="2.2.0" />
     <PackageVersion Include="MessagePack" Version="3.1.12" />
     <PackageVersion Include="NAudio" Version="3.2.0" />

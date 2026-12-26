@@ -10,6 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Abstractions" />
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.StringTools" ExcludeAssets="runtime" PrivateAssets="all" />
     <LibraryReference Include="Novolis.IO.Git" />
     <LibraryReference Include="Novolis.IO.Workspace.Abstractions" />
     <LibraryReference Include="Novolis.Workspaces.DotNet.Abstractions" />

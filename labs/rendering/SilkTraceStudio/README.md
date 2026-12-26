@@ -44,7 +44,7 @@ Orphan MSBuild workers (`/nodemode:1 /nodeReuse:true`) from SDK 10 **and** 11 ac
 dotnet build-server shutdown
 ```
 
-`Directory.Build.rsp` + launch profile set ProjectRef, disable NuGetAudit/SourceLink GitHub queries, and disable node reuse for this host.
+`Directory.Build.rsp` disables NuGetAudit/SourceLink GitHub queries and node reuse for this host. Local forest checkouts still enable ProjectReference mode automatically. CI restores published packages.
 
 ## Controls
 
