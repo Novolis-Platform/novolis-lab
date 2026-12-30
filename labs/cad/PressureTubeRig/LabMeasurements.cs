@@ -44,4 +44,5 @@ internal sealed record LabMeasurements(
     double DogPinRadiusM,
     bool DogContact,
     SlideHardwareFrame SlideHardware,
-    IrisHardwareFrame IrisHardware);
+    IrisHardwareFrame IrisHardware,
+    IrisPressureFrame IrisPressure);

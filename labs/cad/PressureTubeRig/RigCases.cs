@@ -173,7 +173,7 @@ internal static class RigCases
             "Iris motor close and lock while outside pump-down starts",
             closed,
             closed
-                ? $"Iris motors closed and locked the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor torque {motor:0.00} N·m."
+                ? $"Iris motors closed and locked the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor torque {motor:0.00} N·m from each leaf rotor. That close is near-equal-pressure operation."
                 : $"{seatText} Iris door open {last.DoorOpen:0.00} after pump-down. Inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa. Motor torque {motor:0.00} N·m. Lock contact {hardware.LockContact}. Close is commanded at the same time as the outside pump, so differential pressure can rise before the leaves seat.",
             closed ? "measured" : "fail");
     }

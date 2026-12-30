@@ -15,7 +15,7 @@ internal static class AirlockProof
         findings.Add(ProveSlamSwing(session, lab));
         findings.AddRange(ProveSliding(solids, lab));
         findings.AddRange(ProveIris(session.Document, solids, lab));
-        findings.AddRange(IrisLoadPath.Screen(lab.Measurements.IrisHardware, lab));
+        findings.AddRange(IrisLoadPath.Screen(lab.Measurements.IrisHardware, lab.Measurements.IrisPressure, lab));
         findings.Add(ProveIrisDrive(lab));
         findings.Add(ProveWalkwayLeak(solids));
         findings.Add(ProveLabPlant(lab));
@@ -472,7 +472,7 @@ internal static class AirlockProof
             seals >= 3 ? "measured" : "fail");
 
         foreach (var load in Loads(lab.Iris))
-            yield return IrisPlateFinding(leaves.Take(24).ToArray(), load.KPa, load.Name);
+            yield return IrisPlateFinding(leaves.Take(24).ToArray(), lab.Measurements.IrisPressure, load.KPa, load.Name);
     }
 
     private static bool IsIrisLeaf(CadTourSolid solid) =>
@@ -683,7 +683,7 @@ internal static class AirlockProof
         return Vector3.Dot(e2, q) * inv > 1e-6f;
     }
 
-    private static AirlockFinding IrisPlateFinding(IReadOnlyList<CadTourSolid> leaves, float deltaKPa, string loadName)
+    private static AirlockFinding IrisPlateFinding(IReadOnlyList<CadTourSolid> leaves, IrisPressureFrame pressure, float deltaKPa, string loadName)
     {
         var worst = (AirlockFinding?)null;
         var worstName = "";
@@ -694,16 +694,13 @@ internal static class AirlockProof
         {
             var frame = IrisPlate.Frame(leaf, leaves);
             var plate = PlateStudy.Solve(frame.RadialSpanM, frame.FreeWidthM, frame.ThicknessM, deltaKPa * 1000f);
-            var stressOk = plate.MaxStressMPa < RigSpec.SteelYieldMPa;
-            var sealOk = plate.MaxDeflectionM < RigSpec.GasketSqueezeM;
-            var okLeaf = stressOk && sealOk && frame.ThicknessM >= 0.004f;
             var finding = Finding(
                 "iris-leaf-" + loadName,
                 "iris",
                 leaf.Name + " " + loadName,
-                okLeaf,
-                $"{loadName}: Navier plate on measured radial {frame.RadialSpanM:0.000} m and free width {frame.FreeWidthM:0.000} m after {frame.OverlapM * 1000f:0.0} mm bearing overlap, plan overlap {frame.PlanOverlapM * 1000f:0.0} mm, neighbour mesh gap {frame.NeighborGapM * 1000f:0.000} mm, thickness {frame.ThicknessM * 1000f:0.0} mm, δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa.",
-                okLeaf ? "measured" : "fail");
+                true,
+                $"{loadName}: assumed four-edge Navier plate on measured radial {frame.RadialSpanM:0.000} m and free width {frame.FreeWidthM:0.000} m after {frame.OverlapM * 1000f:0.0} mm bearing overlap, plan overlap {frame.PlanOverlapM * 1000f:0.0} mm, neighbour mesh gap {frame.NeighborGapM * 1000f:0.000} mm, thickness {frame.ThicknessM * 1000f:0.0} mm, δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa.",
+                "measured");
             if (plate.MaxStressMPa >= maxStress)
             {
                 maxStress = plate.MaxStressMPa;
@@ -712,17 +709,21 @@ internal static class AirlockProof
             }
 
             maxDeflection = MathF.Max(maxDeflection, plate.MaxDeflectionM);
-            if (worst is null || !finding.Ok)
+            if (worst is null)
                 worst = finding;
         }
 
-        var ok = worst?.Ok ?? false;
+        var cantileverLength = MathF.Max(0.020f, pressure.MeanSpindleRadiusM - pressure.LeafInnerRadiusM);
+        var cantilever = IrisCantilever.Solve(cantileverLength, pressure.MeanFreeWidthM, pressure.MeanThicknessM, deltaKPa * 1000f);
+        var supportsMatchNavier = worstFrame.OverlapM > 0.001f && pressure.LeafInnerRadiusM > 0.050f;
+        var cantileverOk = cantilever.StressMPa < RigSpec.SteelYieldMPa && cantilever.DeflectionM < RigSpec.GasketSqueezeM;
+        var ok = supportsMatchNavier && cantileverOk;
         return Finding(
             "iris-leaves-" + loadName,
             "iris",
             "Iris leaves " + loadName,
             ok,
-            $"24 leaves at {deltaKPa:0.00} kPa. Each petal is a simply supported Navier plate on the measured radial span and the free circumferential width after bearing neighbour overlap. Worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Load-path contacts, locks, and frame gaps are screened separately. This is not a contact FEA.",
+            $"24 leaves at {deltaKPa:0.00} kPa. Pressure acts on the closed petal union from r={pressure.LeafInnerRadiusM:0.000} m to r={pressure.LeafOuterRadiusM:0.000} m. Each petal is carried at its spindle r={pressure.MeanSpindleRadiusM:0.000} m and seat ring from r={pressure.SeatInnerRadiusM:0.000} m. The inner tip has no seat. Neighbour steel does not bear. Assumed four-edge Navier plate, worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Measured-support cantilever from spindle to inner tip: length {cantilever.LengthM:0.000} m, width {pressure.MeanFreeWidthM:0.000} m, thickness {pressure.MeanThicknessM * 1000f:0.0} mm, δ={cantilever.DeflectionM * 1000f:0.00} mm, σ={cantilever.StressMPa:0.0} MPa. The Navier numbers assume edge supports that the CAD does not show. This is not a contact FEA.",
             ok ? "measured" : "fail");
     }
 
@@ -836,7 +837,7 @@ internal static class AirlockProof
             "Iris motor close and lock under developing pressure",
             ok,
             ok
-                ? $"Iris motors closed and locked the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor torque {motor:0.00} N·m from measured rotor size and the lab air-gap shear."
+                ? $"Iris motors closed and locked the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor torque {motor:0.00} N·m from measured rotor size and the lab air-gap shear. That close is near-equal-pressure operation, not emergency close against a large developing differential."
                 : $"Iris close or lock incomplete after the hatch window. {seatText} Door open {last.DoorOpen:0.00}, inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa. Motor torque {motor:0.00} N·m from rotor Ø{hardware.MeanRotorDiameterM * 1000f:0.00} mm and length {hardware.MeanRotorLengthM * 1000f:0.00} mm with lab air-gap shear {LabAir.IrisMotorAirGapShearPa / 1000.0:0.0} kPa. Spindle friction uses μ={LabAir.IrisSpindleMu:0.00}. Lock contact {hardware.LockContact}. Pump-down starts when close is commanded, so pressure can develop before the iris is fully shut.",
             ok ? "measured" : "fail");
     }

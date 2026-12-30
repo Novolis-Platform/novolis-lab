@@ -136,7 +136,8 @@ internal static class LabMeasure
             dogPinRadius,
             dogContact,
             SlideHardware.Measure(solids),
-            IrisHardware.Measure(solids));
+            IrisHardware.Measure(solids),
+            IrisPressure.Measure(solids));
     }
 
     private static TubePlant MeasureTube(
