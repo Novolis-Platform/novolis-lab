@@ -21,7 +21,7 @@ Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`:
 | `pressure-tube-rig.cadjson` | Three tubes, walkways, caps, slam-shut, double-sliding, imported iris |
 | `iris.cadjson` | Local copy of the Books iris definition |
 | `report.json` | Mesh, seal, plate, vacuum, hold, leak, and 2 atm ramp proof |
-| `report.md` | Laboratory report of the measured run |
+| `report.md` | Laboratory report of the measured run. The published copy is `docs/report.md`. |
 | `hinged-*.csv`, `sliding-*.csv`, `iris-*.csv` | Protocol, outside-vacuum, 5 s hold, and inside-ramp traces for each tube |
 | `hinge-close.csv` | Self-closing hinge run with the magnet released |
 | `slam-breach.csv` | Slam-shut sudden outside breach through the slam opening |
