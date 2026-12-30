@@ -18,7 +18,10 @@ internal static class RigChecks
                  {
                      "shell-port", "shell-starboard", "cap-aft", "cap-forward", "walkway-grating",
                      "walkway-grating-lock", "walkway-grating-iris", "walkway-grating-forward",
-                     "bulkhead-slam", "slam-leaf", "slam-capsule", "slam-spring",
+                     "bulkhead-slam", "slam-leaf", "slam-bladder-lower", "slam-bladder-upper",
+                     "slam-lever-lower", "slam-lever-upper", "slam-accelerator", "slam-spring",
+                     "slam-collar", "slam-plunger", "slam-hinge-spring", "slam-magnet", "slam-keeper",
+                     "slam-magnet-pad",
                      "bulkhead-sliding", "slide-leaf-port", "slide-leaf-starboard",
                      "bulkhead-iris", "iris-adapter",
                  })

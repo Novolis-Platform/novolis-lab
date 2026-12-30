@@ -71,9 +71,17 @@ dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\Calypso
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\CalypsoInternalsCad.csproj -p:NovolisUseProjectReferences=true -- --view
 ```
 
+## Slam-shut accelerator
+
+Tiny CAD reference of the Calypso slam-shut spring and cylinder: pressure capsule, retaining pins, cocked spring, and plunger. The hatch leaf is omitted. A trip GIF drops ambient pressure, expands the capsule, withdraws the pins, and lets the spring drive the plunger. Outputs stay under `%LocalAppData%\Novolis\SlamShutAccelerator\`.
+
+```powershell
+dotnet run --project d:\novolis\novolis-lab\labs\cad\SlamShutAccelerator\SlamShutAccelerator.csproj -p:NovolisUseProjectReferences=true
+```
+
 ## Pressure tube rig
 
-Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. Proves closed-leaf mesh, seal contact, and plate response under vacuum and over-pressure. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
+Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. The slam-shut is held open where the open leaf meets the bulkhead wall. At that wall, bladders in cantilevered housings push levers that release a spring-wound cylinder, and that spring slams the leaf into the frame. Walkway rails are omitted so the swing stays clear. Force GIFs report ΔP times leaf area and the plate-study deflection and stress. GIFs show that sequence and the iris and sliding-door pressure loads. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\cad\PressureTubeRig\PressureTubeRig.csproj -p:NovolisUseProjectReferences=true

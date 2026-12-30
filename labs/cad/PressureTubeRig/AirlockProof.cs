@@ -67,6 +67,36 @@ internal static class AirlockProof
             "Slam dogs",
             dogs == 4,
             dogs == 4 ? "Four dogs are present on the closed leaf." : $"Only {dogs} of 4 slam dogs are present.");
+
+        var bladder = SealProbe.Find(solids, "slam-bladder-upper");
+        var lever = SealProbe.Find(solids, "slam-lever-upper");
+        var cylinder = SealProbe.Find(solids, "slam-accelerator");
+        var spring = SealProbe.Find(solids, "slam-spring");
+        var magnet = SealProbe.Find(solids, "slam-magnet");
+        var keeper = SealProbe.Find(solids, "slam-keeper");
+        var pad = SealProbe.Find(solids, "slam-magnet-pad");
+        var tripReady = bladder is not null
+                        && lever is not null
+                        && cylinder is not null
+                        && spring is not null
+                        && SealProbe.Bounds(cylinder).Max.X < RigSpec.SlamHingeX
+                        && SealProbe.Bounds(spring).Max.X < RigSpec.SlamHingeX;
+        yield return Finding(
+            "slam-capsule",
+            "slam-shut",
+            "Bladder, levers, and spring cylinder",
+            tripReady,
+            tripReady
+                ? "The bladder housings, release levers, and spring-wound cylinder sit on the wall where the open leaf is held."
+                : "The bladder, lever, cylinder, or spring is missing or not at the open-leaf wall.");
+        yield return Finding(
+            "slam-magnet",
+            "slam-shut",
+            "Magnetic hold-open",
+            magnet is not null && keeper is not null && pad is not null,
+            magnet is not null && keeper is not null && pad is not null
+                ? "The weak magnet and leaf keeper are present on the bulkhead pad for the parked-open leaf."
+                : "The magnetic hold-open catch, pad, or leaf keeper is missing.");
     }
 
     private static IEnumerable<AirlockFinding> ProveSliding(IReadOnlyList<CadTourSolid> solids)

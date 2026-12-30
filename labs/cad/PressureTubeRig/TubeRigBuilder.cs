@@ -118,33 +118,6 @@ internal static class TubeRigBuilder
             CadWeldment.Build(grating, stock);
             session.Document.Entities.Add(grating);
         }
-
-        foreach (var side in new[] { -1f, 1f })
-        {
-            var railSide = side < 0 ? "port" : "starboard";
-            for (var s = 0; s < segments.Length; s++)
-            {
-                var (_, z0, z1) = segments[s];
-                var railName = s == 0 ? "handrail-" + railSide : $"handrail-{railSide}-{s}";
-                session.Add(Body.Box(0.030f, z1 - z0, 0.030f, railName, [0.75f, 0.62f, 0.18f])
-                    .Move(side * (RigSpec.WalkwayWidth * 0.5f + 0.02f), RigSpec.WalkwayTop + 0.95f, (z0 + z1) * 0.5f), railName);
-                session.Material(railName, "steel");
-                session.Tag(railName, "walkway");
-            }
-
-            for (var i = 0; i < 8; i++)
-            {
-                var z = -4.2f + i * 1.2f;
-                if (MathF.Abs(z - RigSpec.SlamStationZ) < 0.20f
-                    || MathF.Abs(z - RigSpec.SlidingStationZ) < 0.20f
-                    || MathF.Abs(z - RigSpec.IrisStationZ) < 0.20f)
-                    continue;
-                var postName = $"stanchion-{(side < 0 ? "p" : "s")}-{i}";
-                session.Add(Body.Box(0.024f, 0.024f, 0.95f, postName, [0.70f, 0.58f, 0.16f])
-                    .Move(side * (RigSpec.WalkwayWidth * 0.5f + 0.02f), RigSpec.WalkwayTop + 0.475f, z), postName);
-                session.Tag(postName, "walkway");
-            }
-        }
     }
 
     private static void AddSaddles(CadSession session)

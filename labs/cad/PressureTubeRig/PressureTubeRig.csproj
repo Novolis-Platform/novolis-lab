@@ -10,5 +10,6 @@
     <LibraryReference Include="Novolis.Cad.Evaluation" />
     <LibraryReference Include="Novolis.Cad.Raylib" />
     <LibraryReference Include="Novolis.Math.Geometry" />
+    <PackageReference Include="SkiaSharp" />
   </ItemGroup>
 </Project>

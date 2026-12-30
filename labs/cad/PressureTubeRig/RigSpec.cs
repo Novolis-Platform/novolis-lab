@@ -42,6 +42,17 @@ internal static class RigSpec
     public const float SlamLeafT = 0.052f;
     public const float SlamCornerR = 0.10f;
     public const float SlamStationZ = -3.20f;
+    public const float SlamLeafZ = SlamStationZ + 0.055f;
+    public const float SlamHingeX = -(SlamClearW * 0.5f + 0.02f);
+    public const float SlamOpenYaw = -MathF.PI;
+    public const float SlamTripKPa = 70f;
+    public const float SlamHoldX = SlamHingeX - (SlamClearW + 0.08f) + 0.06f;
+    public const float SlamHoldY = WalkwayTop + SlamClearH * 0.5f + 0.42f;
+    public const float SlamTripZ = SlamStationZ + 0.14f;
+    public const float SlamCylinderX = SlamHoldX - 0.16f;
+    public const float SlamSpringSeatX = SlamCylinderX - 0.08f;
+    public const float SlamLeverY = SlamHoldY + 0.055f;
+    public const float SlamBladderX = SlamCylinderX;
 
     public const float IrisStationZ = 3.20f;
     public const float IrisHousingRadius = 1.6415f;

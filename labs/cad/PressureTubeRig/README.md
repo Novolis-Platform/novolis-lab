@@ -21,8 +21,10 @@ Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`:
 | `pressure-tube-rig.cadjson` | Tube, walkway, caps, slam-shut, double-sliding, imported iris |
 | `iris.cadjson` | Local copy of the Books iris definition |
 | `report.json` | Mesh, seal, plate, vacuum, and over-pressure proof |
-| `stills\` | Raylib views and `index.html` |
+| `stills\` | Raylib views, slam-shut / iris / sliding GIFs, and `index.html` |
 
-`--no-render` writes the CAD and report without Raylib stills.
+`--no-render` writes the CAD and report without Raylib stills. `--no-movies` skips the GIFs. `--movies-only` writes the GIFs from a rebuilt rig.
+
+The slam-shut is the Calypso passive mechanism: hinge spring, weak magnetic hold-open where the fully open leaf meets the bulkhead wall, and the closing trip at that same wall. The trip is a cylinder with a powerful spring around it, seated against cantilevered housings that carry bladders. When pressure falls to a dangerous level the bladders push the levers, the levers release the spring, and the spring drives the leaf off the wall and tight against the frame. Dogs then retain the seated leaf. Walkway rails are omitted so they cannot block the swing. Force GIFs use ΔP times the measured leaf area, and the Navier plate deflection and stress from those spans. Bend is drawn at true scale.
 
 The proof measures the tessellated leaves, checks closed mesh and seal contact, and solves a simply supported plate on those measured spans under 101.3 kPa and 202.6 kPa. Allowables are lab assumptions, not class scantlings and not a 3D solid FEA.

@@ -7,6 +7,8 @@ var outDir = Path.Combine(
     "PressureTubeRig");
 string? iris = null;
 var render = true;
+var movies = true;
+var moviesOnly = false;
 for (var i = 0; i < args.Length; i++)
 {
     switch (args[i])
@@ -19,9 +21,18 @@ for (var i = 0; i < args.Length; i++)
             break;
         case "--no-render":
             render = false;
+            movies = false;
+            break;
+        case "--no-movies":
+            movies = false;
+            break;
+        case "--movies-only":
+            moviesOnly = true;
+            render = false;
+            movies = true;
             break;
         default:
-            Console.Error.WriteLine("Usage: PressureTubeRig [--out DIR] [--iris IRIS.cadjson] [--no-render]");
+            Console.Error.WriteLine("Usage: PressureTubeRig [--out DIR] [--iris IRIS.cadjson] [--no-render] [--no-movies] [--movies-only]");
             return 2;
     }
 }
@@ -36,7 +47,12 @@ var cases = RigCases.Run();
 var proof = AirlockProof.Run(session);
 var failures = RigChecks.Run(session, attached.Parts).ToList();
 failures.AddRange(proof.Where(item => !item.Ok).Select(item => item.Id + ": " + item.Detail));
-var stills = render ? RigReview.Render(Path.Combine(outDir, "stills"), session) : [];
+var stillsDir = Path.Combine(outDir, "stills");
+Directory.CreateDirectory(stillsDir);
+var stills = render
+    ? RigReview.Render(stillsDir, session)
+    : Directory.GetFiles(stillsDir, "*.png").OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+var moviesWritten = movies ? RigMovie.Render(stillsDir, session) : [];
 var report = new
 {
     ok = failures.Count == 0,
@@ -46,11 +62,10 @@ var report = new
     proof,
     failures,
     stills,
+    movies = moviesWritten,
 };
 File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
-var stillsDir = Path.Combine(outDir, "stills");
-Directory.CreateDirectory(stillsDir);
-RigReview.WriteHtml(Path.Combine(stillsDir, "index.html"), cases, proof, stills, failures);
+RigReview.WriteHtml(Path.Combine(stillsDir, "index.html"), cases, proof, stills, moviesWritten, failures);
 
 Console.WriteLine(rigPath);
 Console.WriteLine($"irisParts={attached.Parts}");
@@ -62,4 +77,7 @@ foreach (var failure in failures)
     Console.Error.WriteLine("FAIL " + failure);
 foreach (var still in stills)
     Console.WriteLine(still);
+foreach (var movie in moviesWritten)
+    Console.WriteLine(movie);
+_ = moviesOnly;
 return failures.Count == 0 ? 0 : 1;
