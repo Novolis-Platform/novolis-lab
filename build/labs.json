@@ -348,6 +348,18 @@
       ]
     },
     {
+      "Key": "cad-PressureTubeRig",
+      "DisplayName": "cad Pressure Tube Rig",
+      "Projects": [
+        "labs/cad/PressureTubeRig/PressureTubeRig.csproj"
+      ],
+      "Tests": [],
+      "ChangedPathGlobs": [
+        "labs/cad/PressureTubeRig/**",
+        "labs/shared/**"
+      ]
+    },
+    {
       "Key": "cad-ShipDesignerLab",
       "DisplayName": "cad Ship Designer Lab",
       "Projects": [

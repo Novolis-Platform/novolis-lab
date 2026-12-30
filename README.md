@@ -132,6 +132,7 @@ Remove a recorded checkout with `scripts/Remove-LabLibrary.ps1`. Create a new ex
 | `FriendLab` | `labs/avalonia/FriendLab` | Find-a-Friend prototype — multi-window users, 3-of-5 interests + geo |
 | `CalypsoCad` | `labs/cad/CalypsoCad` | CAD deckplan generation |
 | `CalypsoInternalsCad` | `labs/cad/CalypsoInternalsCad` | CAL-INT drawings → CAD + OBJ 3D |
+| `PressureTubeRig` | `labs/cad/PressureTubeRig` | Pressure-tube closure, vacuum, and over-pressure fixture |
 | `AstroSmoke` | `labs/astro/AstroSmoke` | Astro catalog/routing/assessment/overlay/plotting |
 | `StarMapLab` | `labs/astro/StarMapLab` | Avalonia.StarMap + Astro route planner |
 | `EconomyBoard` | `labs/economy/EconomyBoard` | Economy kernel — Avalonia board |

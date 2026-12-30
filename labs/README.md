@@ -71,6 +71,14 @@ dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\Calypso
 dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\CalypsoInternalsCad.csproj -p:NovolisUseProjectReferences=true -- --view
 ```
 
+## Pressure tube rig
+
+Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. Screens slam-shut cycling, vacuum, over-pressure, and material response. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
+
+```powershell
+dotnet run --project d:\novolis\novolis-lab\labs\cad\PressureTubeRig\PressureTubeRig.csproj -p:NovolisUseProjectReferences=true
+```
+
 ## FreightWing
 
 X-Wing Alliance–inspired dual-role campaign (freighter → X-wing transfer). Bake content from a local Steam install via the **local-only** `novolis-experimental` `Xwa.Cli` tree (not on GitHub), then run the app (no Steam/experimental at runtime).
