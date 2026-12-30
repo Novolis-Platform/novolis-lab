@@ -28,20 +28,20 @@ internal static class RigMovie
     {
         var document = session.Document;
         var snapshots = SlamShutPose.Capture(document);
-        var camera = new CadRenderView("frame", new(0.72f, RigSpec.WalkwayTop + 1.62f, -1.28f), new(-0.55f, RigSpec.WalkwayTop + 1.18f, RigSpec.SlamStationZ + 0.05f), 44, 2);
+        var camera = new CadRenderView("frame", new(-0.78f, RigSpec.SlamHoldY + 0.10f, -1.88f), new(-0.56f, RigSpec.SlamHoldY, RigSpec.SlamTripZ), 36, 1);
         var frames = Path.Combine(folder, "slam-frames");
         Directory.CreateDirectory(frames);
         try
         {
-            var slamProgress = 0f;
-            for (var i = 0; i < Frames; i++)
+            var lab = LabRun.Last ?? throw new InvalidOperationException("The laboratory run is required before the slam-shut movie.");
+            var recorded = SampleTrace(lab.Decompression.Samples, Frames);
+            for (var i = 0; i < recorded.Count; i++)
             {
-                var t = i / (float)(Frames - 1);
-                var aftKPa = SlamAftPressure(t);
-                var delta = MathF.Max(0f, RigSpec.CabinPressureKPa - aftKPa);
-                if (aftKPa < RigSpec.SlamTripKPa)
-                    slamProgress = MathF.Min(1f, slamProgress + 0.07f);
-                var state = SlamShutPose.FromPressure(aftKPa, slamProgress);
+                var sample = recorded[i];
+                var state = sample.Slam;
+                var aftKPa = (float)(sample.AftPa / 1000.0);
+                var cabinKPa = (float)(sample.CabinPa / 1000.0);
+                var delta = MathF.Max(0f, cabinKPa - aftKPa);
                 SlamShutPose.Apply(document, snapshots, state);
 
                 if (state.Dogged && delta > 1f)
@@ -58,18 +58,18 @@ internal static class RigMovie
                     RigHud.Draw(
                         canvas, 768, 432,
                         "Slam-shut as pressure drops",
-                        SlamCaption(state),
-                        RigSpec.CabinPressureKPa,
+                        SlamCaption(state, sample.TimeS),
+                        cabinKPa,
                         aftKPa,
                         "Cabin side",
                         "Aft side",
                         state.Dogged ? force : null,
-                        delta / RigSpec.OverpressureKPa);
+                        delta / Math.Max(1f, (float)lab.PeakVacuumDeltaKPa));
                 });
             }
 
             var gif = Path.Combine(folder, "slam-shut.gif");
-            CadWalkthrough.Gif(frames, gif, 0, Frames, Fps);
+            CadWalkthrough.Gif(frames, gif, 0, recorded.Count, Fps);
             return gif;
         }
         finally
@@ -94,15 +94,17 @@ internal static class RigMovie
         Directory.CreateDirectory(frames);
         try
         {
-            for (var i = 0; i < Frames; i++)
+            var lab = LabRun.Last ?? throw new InvalidOperationException("The laboratory run is required before the iris movie.");
+            var recorded = SampleTrace(lab.Overpressure.Samples, Frames);
+            for (var i = 0; i < recorded.Count; i++)
             {
                 for (var n = 0; n < leaves.Count; n++)
                     RigPose.Restore(document, snapshots[n]);
                 foreach (var leaf in leaves)
                     RigPose.BakeMesh(document, leaf);
 
-                var t = i / (float)(Frames - 1);
-                var delta = IrisDelta(t);
+                var sample = recorded[i];
+                var delta = (float)Math.Max(0.0, (sample.CabinPa - sample.LockPa) / 1000.0);
                 foreach (var leaf in leaves)
                 {
                     RigPose.Bow(leaf, delta * 1000f, BowExaggerate, -1f);
@@ -112,22 +114,22 @@ internal static class RigMovie
                 RenderFrame(frames, i, document, camera, cutaway: true);
                 Overlay(frames, i, canvas =>
                 {
-                    RigHud.ForceArrows(canvas, 768, 432, delta / RigSpec.OverpressureKPa);
+                    RigHud.ForceArrows(canvas, 768, 432, delta / Math.Max(1f, (float)lab.PeakOverpressureDeltaKPa));
                     RigHud.Draw(
                         canvas, 768, 432,
                         "Forces on the closed iris",
-                        IrisCaption(delta),
-                        RigSpec.CabinPressureKPa + MathF.Max(0f, delta - RigSpec.CabinPressureKPa),
-                        MathF.Max(0f, RigSpec.CabinPressureKPa - delta),
-                        "High-pressure side",
-                        "Far side",
+                        IrisCaption(delta, sample.TimeS),
+                        (float)(sample.CabinPa / 1000.0),
+                        (float)(sample.LockPa / 1000.0),
+                        "Cabin side",
+                        "Lock side",
                         IrisForceLine(delta),
-                        delta / RigSpec.OverpressureKPa);
+                        delta / Math.Max(1f, (float)lab.PeakOverpressureDeltaKPa));
                 });
             }
 
             var gif = Path.Combine(folder, "iris-forces.gif");
-            CadWalkthrough.Gif(frames, gif, 0, Frames, Fps);
+            CadWalkthrough.Gif(frames, gif, 0, recorded.Count, Fps);
             return gif;
         }
         finally
@@ -151,15 +153,17 @@ internal static class RigMovie
         Directory.CreateDirectory(frames);
         try
         {
-            for (var i = 0; i < Frames; i++)
+            var lab = LabRun.Last ?? throw new InvalidOperationException("The laboratory run is required before the sliding movie.");
+            var recorded = SampleTrace(lab.Overpressure.Samples, Frames);
+            for (var i = 0; i < recorded.Count; i++)
             {
                 foreach (var snapshot in snapshots)
                     RigPose.Restore(document, snapshot);
                 foreach (var part in parts)
                     RigPose.BakeMesh(document, part);
 
-                var t = i / (float)(Frames - 1);
-                var delta = IrisDelta(t);
+                var sample = recorded[i];
+                var delta = (float)Math.Max(0.0, (sample.CabinPa - sample.LockPa) / 1000.0);
                 foreach (var part in parts)
                 {
                     RigPose.Bow(part, delta * 1000f, BowExaggerate, -1f);
@@ -172,18 +176,18 @@ internal static class RigMovie
                     RigHud.Draw(
                         canvas, 768, 432,
                         "Double-sliding doors under push",
-                        SlidingCaption(delta),
-                        RigSpec.CabinPressureKPa + MathF.Max(0f, delta - RigSpec.CabinPressureKPa),
-                        MathF.Max(0f, RigSpec.CabinPressureKPa - delta),
-                        "High-pressure side",
-                        "Far side",
+                        SlidingCaption(delta, sample.TimeS),
+                        (float)(sample.CabinPa / 1000.0),
+                        (float)(sample.LockPa / 1000.0),
+                        "Cabin side",
+                        "Lock side",
                         ForceLine(delta, 2.005f, 0.620f, RigSpec.SlidingLeafT),
-                        delta / RigSpec.OverpressureKPa);
+                        delta / Math.Max(1f, (float)lab.PeakOverpressureDeltaKPa));
                 });
             }
 
             var gif = Path.Combine(folder, "sliding-forces.gif");
-            CadWalkthrough.Gif(frames, gif, 0, Frames, Fps);
+            CadWalkthrough.Gif(frames, gif, 0, recorded.Count, Fps);
             return gif;
         }
         finally
@@ -210,59 +214,47 @@ internal static class RigMovie
     private static void Overlay(string frames, int index, Action<SkiaSharp.SKCanvas> draw) =>
         CadWalkthrough.Overlay(Path.Combine(frames, $"{index:0000}.png"), canvas => draw(canvas));
 
-    private static float SlamAftPressure(float t)
+    private static IReadOnlyList<LabSample> SampleTrace(IReadOnlyList<LabSample> samples, int count)
     {
-        if (t < 0.18f)
-            return RigSpec.CabinPressureKPa;
-        if (t < 0.72f)
-            return Lerp(RigSpec.CabinPressureKPa, 18f, (t - 0.18f) / 0.54f);
-        return Lerp(18f, RigSpec.VacuumKPa, (t - 0.72f) / 0.28f);
+        if (samples.Count <= count)
+            return samples;
+        var picked = new List<LabSample>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var index = (int)Math.Round(i * (samples.Count - 1) / (double)(count - 1));
+            picked.Add(samples[index]);
+        }
+
+        return picked;
     }
 
-    private static float IrisDelta(float t)
-    {
-        if (t < 0.12f)
-            return 0f;
-        if (t < 0.55f)
-            return Lerp(0f, RigSpec.DesignDeltaKPa, (t - 0.12f) / 0.43f);
-        return Lerp(RigSpec.DesignDeltaKPa, RigSpec.OverpressureKPa, (t - 0.55f) / 0.45f);
-    }
-
-    private static string SlamCaption(SlamShutState state)
+    private static string SlamCaption(SlamShutState state, double timeS)
     {
         if (state.Held)
             return state.AftKPa > 95f
-                ? "Both sides hold cabin air. The open leaf is held on the wall by the weak magnet."
-                : $"Air is leaving the aft side ({state.AftKPa:0} kPa). The magnet still holds the leaf on the wall.";
-        if (state.Release < 1f)
-            return "Pressure is now dangerous. The wall bladders swell and push the levers off the cocked spring.";
+                ? $"t={timeS:0.00} s. Both sides hold cabin air. The open leaf is held on the stop by the weak magnet."
+                : $"t={timeS:0.00} s. The pump is removing aft air ({state.AftKPa:0.0} kPa). The magnet still holds the leaf on the stop.";
+        if (state.Pins < 1f)
+            return $"t={timeS:0.00} s. Capsule force is moving the retaining pins.";
         if (state.Open > 0.02f)
-            return "The levers have released the spring. The cylinder spring drives the leaf off the wall into the frame.";
-        if (state.Dogged && state.AftKPa > 5f)
-            return "The leaf is seated and the dogs have locked. Cabin air is held on this side.";
-        return "Aft side is near vacuum. The closed slam-shut is carrying about 1 atm of push.";
+            return $"t={timeS:0.00} s. The pins are clear. The spring is driving the plunger into the leaf.";
+        if (state.Dogged)
+            return $"t={timeS:0.00} s. The leaf is seated and the dogs have locked.";
+        return $"t={timeS:0.00} s. Aft gauge {state.AftKPa:0.0} kPa.";
     }
 
-    private static string IrisCaption(float delta)
+    private static string IrisCaption(float delta, double timeS)
     {
         if (delta < 8f)
-            return "The iris is closed. Almost no pressure difference, so almost no push.";
-        if (delta < RigSpec.DesignDeltaKPa - 1f)
-            return "Cabin air on one side, falling pressure on the other. The air pushes on every leaf.";
-        if (delta < RigSpec.OverpressureKPa - 1f)
-            return $"{delta:0.0} kPa across the iris. Colour is plate stress. Bend is the calculated plate deflection.";
-        return $"{delta:0.0} kPa across the iris. This is the tightest closure in the rig.";
+            return $"t={timeS:0.00} s. The iris is closed. Almost no pressure difference, so almost no push.";
+        return $"t={timeS:0.00} s. {delta:0.0} kPa across the closed doors. Colour is plate stress. Bend is the calculated plate deflection.";
     }
 
-    private static string SlidingCaption(float delta)
+    private static string SlidingCaption(float delta, double timeS)
     {
         if (delta < 8f)
-            return "The double-sliding doors are closed. Almost no push yet.";
-        if (delta < RigSpec.DesignDeltaKPa - 1f)
-            return "Pressure is rising. Both leaves take the push and meet in the middle.";
-        if (delta < RigSpec.OverpressureKPa - 1f)
-            return $"{delta:0.0} kPa on the closed pair. Colour is plate stress. Bend is the calculated plate deflection.";
-        return $"{delta:0.0} kPa on the closed pair. The leaves stay shut and carry the load.";
+            return $"t={timeS:0.00} s. The double-sliding doors are closed. Almost no push yet.";
+        return $"t={timeS:0.00} s. {delta:0.0} kPa on the closed pair. Colour is plate stress. Bend is the calculated plate deflection.";
     }
 
     private static string ForceLine(float deltaKPa, float spanA, float spanB, float thickness)
@@ -279,5 +271,4 @@ internal static class RigMovie
         return $"Bore push {boreKN:0.0} kN    leaf δ {plate.MaxDeflectionM * 1000f:0.00} mm    σ {plate.MaxStressMPa:0.0} MPa";
     }
 
-    private static float Lerp(float a, float b, float t) => a + (b - a) * Math.Clamp(t, 0f, 1f);
 }

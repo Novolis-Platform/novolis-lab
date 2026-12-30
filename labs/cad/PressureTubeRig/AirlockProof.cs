@@ -6,18 +6,22 @@ namespace PressureTubeRig;
 
 internal static class AirlockProof
 {
-    public static IReadOnlyList<AirlockFinding> Run(CadSession session)
+    public static IReadOnlyList<AirlockFinding> Run(CadSession session, LabResult lab)
     {
         var solids = CadTourSolids.Remaining(session.Document);
         var findings = new List<AirlockFinding>();
-        findings.AddRange(ProveSlam(solids));
-        findings.AddRange(ProveSliding(solids));
-        findings.AddRange(ProveIris(session.Document, solids));
+        findings.AddRange(ProveSlam(solids, lab));
+        findings.Add(ProveSlamTrip(session, lab));
+        findings.Add(ProveSlamSwing(session, lab));
+        findings.AddRange(ProveSliding(solids, lab));
+        findings.AddRange(ProveIris(session.Document, solids, lab));
         findings.Add(ProveWalkwayLeak(solids));
+        findings.Add(ProveLabPlant(lab));
+        findings.Add(ProveIsolation(lab));
         return findings;
     }
 
-    private static IEnumerable<AirlockFinding> ProveSlam(IReadOnlyList<CadTourSolid> solids)
+    private static IEnumerable<AirlockFinding> ProveSlam(IReadOnlyList<CadTourSolid> solids, LabResult lab)
     {
         var leaf = SealProbe.Find(solids, "slam-leaf");
         var bulkhead = SealProbe.Find(solids, "bulkhead-slam");
@@ -56,7 +60,7 @@ internal static class AirlockProof
             land >= 0.020f,
             $"Measured land around the 1.00 × 1.90 m opening is {land * 1000f:0.0} mm.");
 
-        foreach (var load in Loads())
+        foreach (var load in Loads(lab))
             yield return PlateFinding("slam", "slam-shut", leaf, load.KPa, load.Name);
 
         var dogs = new[] { "slam-dog-tl", "slam-dog-tr", "slam-dog-bl", "slam-dog-br" }
@@ -68,38 +72,227 @@ internal static class AirlockProof
             dogs == 4,
             dogs == 4 ? "Four dogs are present on the closed leaf." : $"Only {dogs} of 4 slam dogs are present.");
 
-        var bladder = SealProbe.Find(solids, "slam-bladder-upper");
-        var lever = SealProbe.Find(solids, "slam-lever-upper");
-        var cylinder = SealProbe.Find(solids, "slam-accelerator");
-        var spring = SealProbe.Find(solids, "slam-spring");
+        var capsule = SealProbe.Find(solids, "slam-accel-capsule");
+        var cylinder = SealProbe.Find(solids, "slam-accel-cylinder");
+        var spring = SealProbe.Find(solids, "slam-accel-spring-00");
+        var pin = SealProbe.Find(solids, "slam-accel-pin-upper");
+        var plunger = SealProbe.Find(solids, "slam-accel-plunger-head");
         var magnet = SealProbe.Find(solids, "slam-magnet");
         var keeper = SealProbe.Find(solids, "slam-keeper");
         var pad = SealProbe.Find(solids, "slam-magnet-pad");
-        var tripReady = bladder is not null
-                        && lever is not null
+        var tripReady = capsule is not null
                         && cylinder is not null
                         && spring is not null
+                        && pin is not null
+                        && plunger is not null
                         && SealProbe.Bounds(cylinder).Max.X < RigSpec.SlamHingeX
-                        && SealProbe.Bounds(spring).Max.X < RigSpec.SlamHingeX;
+                        && SealProbe.Bounds(spring).Max.X < RigSpec.SlamHingeX
+                        && InsideShell(SealProbe.Bounds(cylinder).Min)
+                        && InsideShell(SealProbe.Bounds(cylinder).Max);
         yield return Finding(
             "slam-capsule",
             "slam-shut",
-            "Bladder, levers, and spring cylinder",
+            "Accelerator capsule, pins, and spring cylinder",
             tripReady,
             tripReady
-                ? "The bladder housings, release levers, and spring-wound cylinder sit on the wall where the open leaf is held."
-                : "The bladder, lever, cylinder, or spring is missing or not at the open-leaf wall.");
+                ? "The imported accelerator capsule, retaining pins, and spring cylinder sit on the hold-open stop inside the pipe."
+                : "The accelerator capsule, pins, cylinder, or spring is missing, outside the pipe, or not at the open-leaf stop.");
         yield return Finding(
             "slam-magnet",
             "slam-shut",
             "Magnetic hold-open",
             magnet is not null && keeper is not null && pad is not null,
             magnet is not null && keeper is not null && pad is not null
-                ? "The weak magnet and leaf keeper are present on the bulkhead pad for the parked-open leaf."
+                ? "The weak magnet and leaf keeper are present on the hold-open stop for the parked-open leaf."
                 : "The magnetic hold-open catch, pad, or leaf keeper is missing.");
     }
 
-    private static IEnumerable<AirlockFinding> ProveSliding(IReadOnlyList<CadTourSolid> solids)
+    private static AirlockFinding ProveSlamTrip(CadSession session, LabResult lab)
+    {
+        var closed = SlamShutPose.Capture(session.Document);
+        try
+        {
+            SlamShutPose.Apply(session.Document, closed, lab.Decompression.Samples[0].Slam);
+            var capsuleArmed = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-capsule"));
+            var pinArmed = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-pin-upper"));
+            var plungerArmed = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-plunger-head"));
+            var springArmed = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-spring-05"));
+            var leafArmed = RigPose.Bounds(RigPose.Require(session.Document, "slam-leaf"));
+            var armedGap = leafArmed.Min.X - plungerArmed.Max.X;
+
+            SlamShutPose.Apply(session.Document, closed, lab.LastDecompression.Slam);
+            var capsuleFired = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-capsule"));
+            var pinFired = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-pin-upper"));
+            var plungerFired = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-plunger-head"));
+            var springFired = RigPose.Bounds(RigPose.Require(session.Document, "slam-accel-spring-05"));
+            var leafFired = RigPose.Bounds(RigPose.Require(session.Document, "slam-leaf"));
+
+            var expand = capsuleFired.Max.X - capsuleArmed.Max.X;
+            var withdraw = pinFired.Min.Y - pinArmed.Min.Y;
+            var stroke = plungerFired.Max.X - plungerArmed.Max.X;
+            var springTravel = springFired.Min.X - springArmed.Min.X;
+            var shut = leafFired.Max.Z - leafFired.Min.Z <= RigSpec.SlamLeafT + 0.012f;
+            var ok = expand >= AccelImport.CapsuleExpand * 0.6f
+                     && withdraw >= AccelImport.PinWithdraw * 0.6f
+                     && stroke >= AccelImport.Stroke * 0.8f
+                     && springTravel >= 0.003f
+                     && armedGap >= 0.0005f
+                     && armedGap <= 0.004f
+                     && plungerFired.Max.X >= leafArmed.Min.X
+                     && shut;
+            return Finding(
+                "slam-trip",
+                "slam-shut",
+                "Accelerator trip sequence",
+                ok,
+                ok
+                    ? $"Capsule expands {expand * 1000f:0.0} mm, upper pin withdraws {withdraw * 1000f:0.0} mm, plunger travels {stroke * 1000f:0.0} mm into the parked leaf, and the leaf seats. Armed plunger gap {armedGap * 1000f:0.0} mm."
+                    : $"Trip incomplete after the pump-down: capsule {expand * 1000f:0.0} mm, pin {withdraw * 1000f:0.0} mm, plunger {stroke * 1000f:0.0} mm, spring {springTravel * 1000f:0.0} mm, armed gap {armedGap * 1000f:0.0} mm, leaf shut {shut}. Aft {lab.LastDecompression.AftPa / 1000.0:0.00} kPa.");
+        }
+        finally
+        {
+            SlamShutPose.Restore(session.Document, closed);
+        }
+    }
+
+    private static AirlockFinding ProveSlamSwing(CadSession session, LabResult lab)
+    {
+        var closed = SlamShutPose.Capture(session.Document);
+        var clashParts = AccelImport.MechanismParts.Select(AccelImport.RigName).Append("slam-hold-stop").Append("slam-hold-bracket").ToArray();
+        try
+        {
+            var worst = 0f;
+            var samples = 0;
+            var outside = 0;
+            var clashes = new List<string>();
+            var closestSpring = float.MaxValue;
+            var closestWall = float.MaxValue;
+            var springMaxX = float.MinValue;
+            var leafMinX = float.MaxValue;
+            var recorded = lab.Decompression.Samples;
+            var frames = SampleTrace(recorded, 72);
+            for (var i = 0; i < frames.Count; i++)
+            {
+                var state = frames[i].Slam;
+                SlamShutPose.Apply(session.Document, closed, state);
+
+                foreach (var name in clashParts.Prepend("slam-leaf"))
+                    RigPose.BakeMesh(session.Document, RigPose.Require(session.Document, name));
+
+                var solids = CadTourSolids.Remaining(session.Document);
+                var leafSolid = SealProbe.Find(solids, "slam-leaf");
+                if (leafSolid is null)
+                    return Fail("slam-swing", "slam-shut", "Slam leaf swing envelope", "The slam leaf has no mesh to test.");
+
+                foreach (var vertex in leafSolid.Vertices)
+                {
+                    var radius = Radius(vertex);
+                    worst = MathF.Max(worst, radius);
+                    samples++;
+                    if (radius > RigSpec.InnerRadius - RigSpec.SlamShellClearM)
+                        outside++;
+                }
+
+                foreach (var name in clashParts)
+                {
+                    var part = SealProbe.Find(solids, name);
+                    if (part is null)
+                    {
+                        clashes.Add(name + " is missing");
+                        continue;
+                    }
+
+                    foreach (var vertex in part.Vertices)
+                    {
+                        var radius = Radius(vertex);
+                        worst = MathF.Max(worst, radius);
+                        if (radius > RigSpec.InnerRadius - RigSpec.SlamShellClearM)
+                            outside++;
+                    }
+
+                    var plungerContact = name is "slam-accel-plunger" or "slam-accel-plunger-head"
+                                         && state.Open >= 0.80f;
+                    if (!plungerContact && MeshesClash(leafSolid, part))
+                        clashes.Add($"frame {i:00} leaf through {name}");
+
+                    if (name is "slam-accel-spring-00" or "slam-hold-stop")
+                    {
+                        var gap = BoundsGap(SealProbe.Bounds(leafSolid), SealProbe.Bounds(part));
+                        if (name == "slam-accel-spring-00")
+                        {
+                            closestSpring = MathF.Min(closestSpring, gap);
+                            springMaxX = MathF.Max(springMaxX, SealProbe.Bounds(part).Max.X);
+                            leafMinX = MathF.Min(leafMinX, SealProbe.Bounds(leafSolid).Min.X);
+                        }
+                        else
+                        {
+                            closestWall = MathF.Min(closestWall, gap);
+                        }
+                    }
+                }
+            }
+
+            var ok = outside == 0 && clashes.Count == 0;
+            var detail = ok
+                ? $"The leaf and hold-open gear stay inside the pipe through the GIF swing. Worst radius {worst * 1000f:0.0} mm against inner radius {RigSpec.InnerRadius * 1000f:0.0} mm. Closest leaf-to-spring {closestSpring * 1000f:0.0} mm, leaf-to-stop {closestWall * 1000f:0.0} mm. Spring max X {springMaxX * 1000f:0.0} mm, leaf min X {leafMinX * 1000f:0.0} mm."
+                : outside > 0
+                    ? $"{outside} samples pass through the pipe. Worst radius {worst * 1000f:0.0} mm against inner radius {RigSpec.InnerRadius * 1000f:0.0} mm."
+                    : string.Join("; ", clashes.Take(6));
+            return Finding("slam-swing", "slam-shut", "Slam leaf swing envelope", ok, detail);
+        }
+        finally
+        {
+            SlamShutPose.Restore(session.Document, closed);
+        }
+    }
+
+    private static bool MeshesClash(CadTourSolid a, CadTourSolid b)
+    {
+        if (!BoundsOverlap(SealProbe.Bounds(a), SealProbe.Bounds(b), 0.001f))
+            return false;
+        return SamplePoints(a).Any(point => Contains(b, point))
+            || SamplePoints(b).Any(point => Contains(a, point));
+    }
+
+    private static IEnumerable<Vector3> SamplePoints(CadTourSolid solid)
+    {
+        foreach (var vertex in solid.Vertices)
+            yield return vertex;
+        for (var i = 0; i + 2 < solid.Indices.Length; i += 3)
+        {
+            var a = solid.Vertices[solid.Indices[i]];
+            var b = solid.Vertices[solid.Indices[i + 1]];
+            var c = solid.Vertices[solid.Indices[i + 2]];
+            yield return (a + b) * 0.5f;
+            yield return (b + c) * 0.5f;
+            yield return (c + a) * 0.5f;
+            yield return (a + b + c) / 3f;
+        }
+    }
+
+    private static float BoundsGap((Vector3 Min, Vector3 Max) a, (Vector3 Min, Vector3 Max) b)
+    {
+        var dx = MathF.Max(0f, MathF.Max(a.Min.X - b.Max.X, b.Min.X - a.Max.X));
+        var dy = MathF.Max(0f, MathF.Max(a.Min.Y - b.Max.Y, b.Min.Y - a.Max.Y));
+        var dz = MathF.Max(0f, MathF.Max(a.Min.Z - b.Max.Z, b.Min.Z - a.Max.Z));
+        return MathF.Sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static bool BoundsOverlap((Vector3 Min, Vector3 Max) a, (Vector3 Min, Vector3 Max) b, float pad) =>
+        a.Min.X <= b.Max.X + pad && a.Max.X >= b.Min.X - pad
+        && a.Min.Y <= b.Max.Y + pad && a.Max.Y >= b.Min.Y - pad
+        && a.Min.Z <= b.Max.Z + pad && a.Max.Z >= b.Min.Z - pad;
+
+    private static bool InsideShell(Vector3 point) =>
+        Radius(point) <= RigSpec.InnerRadius - RigSpec.SlamShellClearM;
+
+    private static float Radius(Vector3 point)
+    {
+        var dy = point.Y - RigSpec.AxisY;
+        return MathF.Sqrt(point.X * point.X + dy * dy);
+    }
+
+    private static IEnumerable<AirlockFinding> ProveSliding(IReadOnlyList<CadTourSolid> solids, LabResult lab)
     {
         var port = SealProbe.Find(solids, "slide-leaf-port");
         var starboard = SealProbe.Find(solids, "slide-leaf-starboard");
@@ -139,14 +332,14 @@ internal static class AirlockProof
             yield return Finding("slide-seat-" + leaf.Name, "double-sliding", leaf.Name + " seat", gap.Contact, gap.Detail);
         }
 
-        foreach (var load in Loads())
+        foreach (var load in Loads(lab))
         {
             yield return PlateFinding("slide-port", "double-sliding", port, load.KPa, load.Name);
             yield return PlateFinding("slide-starboard", "double-sliding", starboard, load.KPa, load.Name);
         }
     }
 
-    private static IEnumerable<AirlockFinding> ProveIris(CadDocument document, IReadOnlyList<CadTourSolid> solids)
+    private static IEnumerable<AirlockFinding> ProveIris(CadDocument document, IReadOnlyList<CadTourSolid> solids, LabResult lab)
     {
         var leaves = solids.Where(IsIrisLeaf).ToArray();
 
@@ -197,7 +390,7 @@ internal static class AirlockProof
             seals >= 3 ? $"{seals} iris seal or seat parts are present." : $"Only {seals} iris seal parts are present.");
 
         var sample = leaves[0];
-        foreach (var load in Loads())
+        foreach (var load in Loads(lab))
             yield return PlateFinding("iris-leaf", "iris", sample, load.KPa, load.Name);
     }
 
@@ -342,10 +535,58 @@ internal static class AirlockProof
         return Vector3.Dot(e2, q) * inv > 1e-6f;
     }
 
-    private static IEnumerable<(string Name, float KPa)> Loads()
+    private static IEnumerable<(string Name, float KPa)> Loads(LabResult lab)
     {
-        yield return ("vacuum", RigSpec.DesignDeltaKPa);
-        yield return ("overpressure", RigSpec.OverpressureKPa);
+        yield return ("vacuum", (float)lab.PeakVacuumDeltaKPa);
+        yield return ("overpressure", (float)lab.PeakOverpressureDeltaKPa);
+    }
+
+    private static IReadOnlyList<LabSample> SampleTrace(IReadOnlyList<LabSample> samples, int count)
+    {
+        if (samples.Count <= count)
+            return samples;
+        var picked = new List<LabSample>(count);
+        for (var i = 0; i < count; i++)
+        {
+            var index = (int)Math.Round(i * (samples.Count - 1) / (double)(count - 1));
+            picked.Add(samples[index]);
+        }
+
+        return picked;
+    }
+
+    private static AirlockFinding ProveIsolation(LabResult lab)
+    {
+        var last = lab.LastDecompression;
+        var held = last.Slam.Open <= 0.02f && last.CabinPa > 90000.0 && last.CabinPa - last.AftPa > 50000.0;
+        return Finding(
+            "slam-isolation",
+            "slam-shut",
+            "Cabin isolation after pump-down",
+            held,
+            held
+                ? $"After pump-down the seated slam-shut held cabin {last.CabinPa / 1000.0:0.00} kPa against aft {last.AftPa / 1000.0:0.00} kPa."
+                : $"The slam-shut did not isolate the cabin. Leaf open {last.Slam.Open:0.00}, cabin {last.CabinPa / 1000.0:0.00} kPa, aft {last.AftPa / 1000.0:0.00} kPa. Capsule {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against pin resistance {LabAir.PinFriction * lab.Measurements.SpringArmedForceN:0.0} N.");
+    }
+
+    private static AirlockFinding ProveLabPlant(LabResult lab)
+    {
+        var m = lab.Measurements;
+        var ok = m.AftVolumeM3 > 1.0
+                 && m.CabinVolumeM3 > 1.0
+                 && m.PumpDisplacementM3 > 1e-4
+                 && m.ChargeBottleVolumeM3 > 0.05
+                 && m.VacuumLineAreaM2 > 1e-4
+                 && m.ChargeLineAreaM2 > 1e-5
+                 && lab.LastDecompression.AftPa < lab.Decompression.Samples[0].AftPa
+                 && lab.LastOverpressure.CabinPa > lab.Overpressure.Samples[0].CabinPa
+                 && Math.Abs(lab.Overpressure.FinalMassKg - lab.Overpressure.InitialMassKg) < 1e-6;
+        return Finding(
+            "lab-plant",
+            "rig",
+            "Measured plant volumes and pressures",
+            ok,
+            $"Aft {m.AftVolumeM3:0.000} m³, cabin {m.CabinVolumeM3:0.000} m³, pump chamber {m.PumpDisplacementM3:0.0000} m³, bottle {m.ChargeBottleVolumeM3:0.000} m³, vacuum line {m.VacuumLineAreaM2 * 1e6:0.0} mm², charge line {m.ChargeLineAreaM2 * 1e6:0.0} mm². Pump-down aft {lab.Decompression.Samples[0].AftPa / 1000.0:0.00}→{lab.LastDecompression.AftPa / 1000.0:0.00} kPa. Charge cabin {lab.Overpressure.Samples[0].CabinPa / 1000.0:0.00}→{lab.LastOverpressure.CabinPa / 1000.0:0.00} kPa.");
     }
 
     private static AirlockFinding Finding(string id, string closure, string title, bool ok, string detail) =>

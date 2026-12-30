@@ -139,13 +139,34 @@ internal static class TubeRigBuilder
         session.Add(Body.Box(0.42f, 0.55f, 0.38f, "vacuum-pump", [0.18f, 0.42f, 0.55f])
             .Move(-2.35f, 0.25f, -5.4f), "vacuum-pump");
         session.Tag("vacuum-pump", "plant");
-        session.Add(Body.Cylinder(0.08f, 1.1f, "vacuum-line", [0.20f, 0.45f, 0.58f])
+        session.Add(Body.Cylinder(0.25f, 0.20f, "vacuum-pump-chamber", [0.16f, 0.38f, 0.50f])
+            .Move(-2.35f, 0.62f, -5.4f), "vacuum-pump-chamber");
+        session.Material("vacuum-pump-chamber", "steel");
+        session.Tag("vacuum-pump-chamber", "plant");
+        session.Add(Body.Tube(0.080f, 0.064f, 1.1f, "vacuum-line", [0.20f, 0.45f, 0.58f])
             .Rotate(Vector3.UnitZ, 90f)
             .Move(-1.55f, 0.55f, -5.4f), "vacuum-line");
         session.Tag("vacuum-line", "plant");
-        session.Add(Body.Box(0.36f, 0.36f, 0.48f, "overpressure-receiver", [0.55f, 0.22f, 0.18f])
-            .Move(2.35f, 0.30f, -5.4f), "overpressure-receiver");
-        session.Tag("overpressure-receiver", "plant");
+        session.Add(Body.Cylinder(0.70f, 1.30f, "charge-bottle", [0.55f, 0.22f, 0.18f])
+            .Move(2.35f, 0.70f, -5.4f), "charge-bottle");
+        session.Material("charge-bottle", "steel");
+        session.Tag("charge-bottle", "plant");
+        session.Add(Body.Tube(0.040f, 0.028f, 0.90f, "charge-line", [0.55f, 0.28f, 0.22f])
+            .Rotate(Vector3.UnitZ, 90f)
+            .Move(1.55f, 0.70f, -5.4f), "charge-line");
+        session.Tag("charge-line", "plant");
+        session.Add(Body.Tube(0.012f, 0.008f, 1.40f, "tap-aft", [0.75f, 0.62f, 0.22f])
+            .Rotate(Vector3.UnitX, 90f)
+            .Move(-0.62f, RigSpec.SlamHoldY, -4.10f), "tap-aft");
+        session.Tag("tap-aft", "instrument");
+        session.Add(Body.Cylinder(0.50f, 1.10f, "cabin-supply", [0.22f, 0.42f, 0.38f])
+            .Move(2.35f, 0.60f, 5.4f), "cabin-supply");
+        session.Material("cabin-supply", "steel");
+        session.Tag("cabin-supply", "plant");
+        session.Add(Body.Tube(0.024f, 0.016f, 0.80f, "cabin-regulator", [0.22f, 0.48f, 0.42f])
+            .Rotate(Vector3.UnitZ, 90f)
+            .Move(1.55f, 0.60f, 5.4f), "cabin-regulator");
+        session.Tag("cabin-regulator", "plant");
         session.Add(Body.Cylinder(0.16f, 0.04f, "gauge-vacuum", [0.85f, 0.85f, 0.82f])
             .Rotate(Vector3.UnitX, 90f)
             .Move(-0.55f, RigSpec.AxisY + RigSpec.OuterRadius + 0.12f, -RigSpec.HalfLength + 0.35f), "gauge-vacuum");

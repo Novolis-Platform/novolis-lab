@@ -18,12 +18,19 @@ internal static class RigChecks
                  {
                      "shell-port", "shell-starboard", "cap-aft", "cap-forward", "walkway-grating",
                      "walkway-grating-lock", "walkway-grating-iris", "walkway-grating-forward",
-                     "bulkhead-slam", "slam-leaf", "slam-bladder-lower", "slam-bladder-upper",
-                     "slam-lever-lower", "slam-lever-upper", "slam-accelerator", "slam-spring",
-                     "slam-collar", "slam-plunger", "slam-hinge-spring", "slam-magnet", "slam-keeper",
+                     "bulkhead-slam", "slam-leaf", "slam-hold-bracket", "slam-hold-stop",
+                     "slam-accel-mount-plate", "slam-accel-cylinder", "slam-accel-capsule-housing",
+                     "slam-accel-capsule", "slam-accel-pin-upper", "slam-accel-pin-lower",
+                     "slam-accel-spring-00", "slam-accel-spring-05", "slam-accel-collar",
+                     "slam-accel-plunger", "slam-accel-plunger-head",
+                     "slam-hinge-spring", "slam-magnet", "slam-keeper",
                      "slam-magnet-pad",
                      "bulkhead-sliding", "slide-leaf-port", "slide-leaf-starboard",
                      "bulkhead-iris", "iris-adapter",
+                     "vacuum-pump", "vacuum-pump-chamber", "vacuum-line",
+                     "charge-bottle", "charge-line", "tap-aft",
+                     "cabin-supply", "cabin-regulator",
+                     "gauge-vacuum", "gauge-pressure",
                  })
             Need(name);
 
@@ -43,12 +50,6 @@ internal static class RigChecks
             failures.Add("walkway drops through the inner shell");
         if (walk.Size.X > RigSpec.SlamClearW - 0.04f)
             failures.Add("walkway is wider than the slam-shut clear opening");
-
-        foreach (var result in RigCases.Run())
-        {
-            if (!result.Ok)
-                failures.Add(result.Id + ": " + result.Detail);
-        }
 
         return failures;
     }

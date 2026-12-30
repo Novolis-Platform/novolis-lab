@@ -6,5 +6,6 @@ internal sealed record SlamShutState(
     bool Tripped,
     bool Dogged,
     float AftKPa,
-    float Release,
-    float Spring);
+    float Expand,
+    float Pins,
+    float Fire);

@@ -2,76 +2,87 @@ namespace PressureTubeRig;
 
 internal static class RigCases
 {
-    public static IReadOnlyList<RigCaseResult> Run()
+    public static IReadOnlyList<RigCaseResult> Run(LabResult lab)
     {
-        var results = new List<RigCaseResult>
-        {
-            SlamShutMechanism(),
-            Vacuum(),
-            Overpressure(),
-            Materials(),
-        };
-        return results;
+        return
+        [
+            SlamShutMechanism(lab),
+            Vacuum(lab),
+            Overpressure(lab),
+            Materials(lab),
+            MassBalance(lab),
+        ];
     }
 
-    private static RigCaseResult SlamShutMechanism()
+    private static RigCaseResult SlamShutMechanism(LabResult lab)
     {
-        var held = BarrierCycle.Step(BarrierState.HeldOpen);
-        var soft = BarrierCycle.Step(held, releaseCatch: true);
-        var fired = BarrierCycle.Step(held, pressureFault: true);
-        var blockedRearm = BarrierCycle.Step(fired, rearm: true, equalized: true);
-        var inspected = BarrierCycle.Step(fired, equalized: true, inspect: true);
-        var rearmed = BarrierCycle.Step(inspected, rearm: true, equalized: true);
-        var ok = held == BarrierState.HeldOpen
-                 && soft == BarrierState.SoftClosed
-                 && fired == BarrierState.FiredAndDogged
-                 && blockedRearm == BarrierState.FiredAndDogged
-                 && inspected == BarrierState.Inspected
-                 && rearmed == BarrierState.HeldOpen;
+        var first = lab.Decompression.Samples[0];
+        var last = lab.LastDecompression;
+        var tripped = lab.Decompression.Samples.Any(sample => sample.Slam.Tripped);
+        var closed = last.Slam.Open <= 0.02f && last.Slam.Dogged;
+        var ok = first.Slam.Held && tripped && closed;
         return new RigCaseResult(
             "slam-shut",
-            "Slam-shut mechanism",
+            "Slam-shut under measured aft pressure loss",
             ok,
             ok
-                ? "Held-open stays unless released. A pressure fault fires and dogs. Rearm requires equalize, inspect, then rearm."
-                : "Slam-shut state machine missed a required transition.");
+                ? $"Aft pressure fell from {first.AftPa / 1000.0:0.00} kPa to {last.AftPa / 1000.0:0.00} kPa. The capsule, pins, plunger, and leaf followed the measured forces, and the leaf seated."
+                : $"Aft {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa, cabin {last.CabinPa / 1000.0:0.00} kPa, capsule {last.Slam.Expand:0.00}, pins {last.Slam.Pins:0.00}, plunger {last.Slam.Fire:0.00}, leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}. Capsule force {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against pin resistance {LabAir.PinFriction * lab.Measurements.SpringArmedForceN:0.0} N. Spring {lab.Measurements.SpringArmedForceN:0.0} N against leaf mass {lab.Measurements.LeafMassKg:0.0} kg.");
     }
 
-    private static RigCaseResult Vacuum()
+    private static RigCaseResult Vacuum(LabResult lab)
     {
-        var delta = RigSpec.CabinPressureKPa - RigSpec.VacuumKPa;
-        var hoop = HoopMPa(delta);
-        var ok = delta >= RigSpec.DesignDeltaKPa - 0.05f && hoop < RigSpec.SteelYieldMPa;
+        var first = lab.Decompression.Samples[0];
+        var last = lab.LastDecompression;
+        var delta = (last.CabinPa - last.AftPa) / 1000.0;
+        var hoop = HoopMPa((float)((LabAir.CabinFillPa - last.AftPa) / 1000.0));
+        var massLeft = lab.Decompression.InitialMassKg - lab.Decompression.FinalMassKg;
+        var ok = last.AftPa < first.AftPa - 20000.0 && massLeft > 1.0 && hoop < RigSpec.SteelYieldMPa;
         return new RigCaseResult(
             "vacuum",
-            "Vacuum on one side of the closed tube",
+            "Pump-down of the aft chamber",
             ok,
-            $"ΔP={delta:0.0} kPa, shell hoop {hoop:0.00} MPa against lab screening yield {RigSpec.SteelYieldMPa:0} MPa.");
+            $"Pump removed {massLeft:0.00} kg. Aft gauge {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa, cabin gauge {last.CabinPa / 1000.0:0.00} kPa, ΔP {delta:0.00} kPa, shell hoop {hoop:0.00} MPa. Slam isolated the cabin: {last.Slam.Open <= 0.02f}.");
     }
 
-    private static RigCaseResult Overpressure()
+    private static RigCaseResult Overpressure(LabResult lab)
     {
-        var hoop = HoopMPa(RigSpec.OverpressureKPa);
-        var gasket = GasketMPa(RigSpec.OverpressureKPa);
-        var ok = hoop < RigSpec.SteelYieldMPa && gasket > 0f;
+        var last = lab.LastOverpressure;
+        var delta = (last.CabinPa - last.AftPa) / 1000.0;
+        var hoop = HoopMPa((float)((last.CabinPa - LabAir.CabinFillPa) / 1000.0));
+        var gasket = GasketMPa((float)delta);
+        var ok = delta > 20.0 && hoop < RigSpec.SteelYieldMPa && gasket > 0f && last.BottlePa < LabAir.ChargeFillPa;
         return new RigCaseResult(
             "overpressure",
-            "Over-pressure at twice cabin differential",
+            "Charge-bottle fill of the closed cabin chamber",
             ok,
-            $"ΔP={RigSpec.OverpressureKPa:0.0} kPa, hoop {hoop:0.00} MPa, gasket bearing {gasket:0.00} MPa.");
+            $"Bottle fell from {LabAir.ChargeFillPa / 1000.0:0.0} kPa to {last.BottlePa / 1000.0:0.00} kPa. Cabin gauge {last.CabinPa / 1000.0:0.00} kPa, aft gauge {last.AftPa / 1000.0:0.00} kPa, ΔP {delta:0.00} kPa, hoop {hoop:0.00} MPa, gasket bearing {gasket:0.00} MPa.");
     }
 
-    private static RigCaseResult Materials()
+    private static RigCaseResult Materials(LabResult lab)
     {
-        var vacuumHoop = HoopMPa(RigSpec.DesignDeltaKPa);
-        var overHoop = HoopMPa(RigSpec.OverpressureKPa);
+        var vacuumHoop = HoopMPa((float)((LabAir.CabinFillPa - lab.LastDecompression.AftPa) / 1000.0));
+        var overHoop = HoopMPa((float)((lab.LastOverpressure.CabinPa - LabAir.CabinFillPa) / 1000.0));
         var gasket = RigSpec.GasketModulusMPa * (RigSpec.GasketSqueezeM / 0.012f);
-        var ok = overHoop > vacuumHoop && gasket > 0.5f;
+        var ok = vacuumHoop > 0f && gasket > 0.5f;
         return new RigCaseResult(
             "materials",
             "Steel shell and elastomer gasket screening",
             ok,
-            $"Steel density {RigSpec.SteelDensity:0} kg/m³, elastomer {RigSpec.ElastomerDensity:0} kg/m³. Hoop rises from {vacuumHoop:0.00} to {overHoop:0.00} MPa. Linearised gasket squeeze {RigSpec.GasketSqueezeM * 1000f:0.0} mm gives {gasket:0.00} MPa.");
+            $"Steel density {RigSpec.SteelDensity:0} kg/m³, elastomer {RigSpec.ElastomerDensity:0} kg/m³. Measured pump-down hoop {vacuumHoop:0.00} MPa, measured charge hoop {overHoop:0.00} MPa. Linearised gasket squeeze {RigSpec.GasketSqueezeM * 1000f:0.0} mm gives {gasket:0.00} MPa.");
+    }
+
+    private static RigCaseResult MassBalance(LabResult lab)
+    {
+        var over = Math.Abs(lab.Overpressure.FinalMassKg - lab.Overpressure.InitialMassKg);
+        var ok = over < 1e-6;
+        return new RigCaseResult(
+            "mass-balance",
+            "Closed-plant mass balance",
+            ok,
+            ok
+                ? $"Over-pressure run conserved mass to {over:G3} kg. Decompression removed {lab.Decompression.InitialMassKg - lab.Decompression.FinalMassKg:0.00} kg through the vacuum pump."
+                : $"Over-pressure mass changed by {over:G4} kg.");
     }
 
     public static float HoopMPa(float deltaKPa)

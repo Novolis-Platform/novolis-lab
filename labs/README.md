@@ -81,7 +81,7 @@ dotnet run --project d:\novolis\novolis-lab\labs\cad\SlamShutAccelerator\SlamShu
 
 ## Pressure tube rig
 
-Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. The slam-shut is held open where the open leaf meets the bulkhead wall. At that wall, bladders in cantilevered housings push levers that release a spring-wound cylinder, and that spring slams the leaf into the frame. Walkway rails are omitted so the swing stays clear. Force GIFs report ΔP times leaf area and the plate-study deflection and stress. GIFs show that sequence and the iris and sliding-door pressure loads. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
+Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. The slam-shut is held open where the open leaf meets a small hold-open stop inside the pipe. The SlamShutAccelerator CAD sits on that stop: capsule, retaining pins, cocked spring, and plunger. Walkway rails are omitted so the swing stays clear. Pump-down and bottle charge are integrated from the measured plant. Force GIFs report the recorded ΔP times leaf area and the plate-study deflection and stress. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\cad\PressureTubeRig\PressureTubeRig.csproj -p:NovolisUseProjectReferences=true

@@ -6,6 +6,7 @@ var outDir = Path.Combine(
     "Novolis",
     "PressureTubeRig");
 string? iris = null;
+string? accelerator = null;
 var render = true;
 var movies = true;
 var moviesOnly = false;
@@ -18,6 +19,9 @@ for (var i = 0; i < args.Length; i++)
             break;
         case "--iris" when i + 1 < args.Length:
             iris = args[++i];
+            break;
+        case "--accelerator" when i + 1 < args.Length:
+            accelerator = args[++i];
             break;
         case "--no-render":
             render = false;
@@ -32,7 +36,7 @@ for (var i = 0; i < args.Length; i++)
             movies = true;
             break;
         default:
-            Console.Error.WriteLine("Usage: PressureTubeRig [--out DIR] [--iris IRIS.cadjson] [--no-render] [--no-movies] [--movies-only]");
+            Console.Error.WriteLine("Usage: PressureTubeRig [--out DIR] [--iris IRIS.cadjson] [--accelerator ACCEL.cadjson] [--no-render] [--no-movies] [--movies-only]");
             return 2;
     }
 }
@@ -40,11 +44,14 @@ for (var i = 0; i < args.Length; i++)
 Directory.CreateDirectory(outDir);
 var rigPath = Path.Combine(outDir, "pressure-tube-rig.cadjson");
 var session = TubeRigBuilder.Build();
+AccelImport.Attach(session, rigPath, AccelImport.ResolveSource(accelerator));
+ClosureAssemblies.AddHoldStop(session);
 var attached = IrisImport.Attach(session, rigPath, IrisImport.ResolveSource(iris), position: 0f);
 session = attached.Session;
 
-var cases = RigCases.Run();
-var proof = AirlockProof.Run(session);
+var lab = LabRun.Execute(session);
+var cases = RigCases.Run(lab);
+var proof = AirlockProof.Run(session, lab);
 var failures = RigChecks.Run(session, attached.Parts).ToList();
 failures.AddRange(proof.Where(item => !item.Ok).Select(item => item.Id + ": " + item.Detail));
 var stillsDir = Path.Combine(outDir, "stills");

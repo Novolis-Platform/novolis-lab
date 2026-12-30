@@ -26,22 +26,11 @@ internal static class ClosureAssemblies
             .Move(RigSpec.SlamHingeX + 0.06f, y + 0.72f, RigSpec.SlamLeafZ + 0.04f), "slam-spring-arm");
         session.Tag("slam-spring-arm", "slam-shut", "spring");
 
-        AddTripGear(session, z);
-
         var keeperX = RigSpec.SlamClearW * 0.5f + 0.02f;
         session.Add(Body.Box(0.04f, 0.08f, 0.06f, "slam-keeper", [0.62f, 0.64f, 0.66f])
-            .Move(keeperX, y + 0.10f, RigSpec.SlamLeafZ + 0.04f), "slam-keeper");
+            .Move(keeperX, RigSpec.SlamHoldY, RigSpec.SlamLeafZ + 0.04f), "slam-keeper");
         session.Material("slam-keeper", "steel");
         session.Tag("slam-keeper", "slam-shut", "hold-open");
-
-        var parked = ParkedKeeper(y);
-        session.Add(Body.Box(0.070f, 0.050f, 0.090f, "slam-magnet-pad", [0.46f, 0.48f, 0.50f])
-            .Move(parked.X, parked.Y, z + RigSpec.BulkheadT * 0.5f + 0.028f), "slam-magnet-pad");
-        session.Material("slam-magnet-pad", "steel");
-        session.Tag("slam-magnet-pad", "slam-shut", "hold-open");
-        session.Add(Body.Box(0.050f, 0.070f, 0.050f, "slam-magnet", [0.18f, 0.18f, 0.20f])
-            .Move(parked.X, parked.Y, parked.Z + 0.01f), "slam-magnet");
-        session.Tag("slam-magnet", "slam-shut", "hold-open");
 
         foreach (var (name, dx, dy) in new[]
                  {
@@ -55,68 +44,36 @@ internal static class ClosureAssemblies
         }
     }
 
-    private static void AddTripGear(CadSession session, float z)
+    public static void AddHoldStop(CadSession session)
     {
-        var holdY = RigSpec.SlamHoldY;
-        var tripZ = RigSpec.SlamTripZ;
-        foreach (var side in new[] { -1f, 1f })
-        {
-            var suffix = side < 0 ? "lower" : "upper";
-            var housing = "slam-bladder-housing-" + suffix;
-            session.Add(Body.Box(0.12f, 0.16f, 0.10f, housing, [0.40f, 0.42f, 0.45f])
-                .Move(RigSpec.SlamBladderX, holdY + side * 0.11f, tripZ), housing);
-            session.Material(housing, "steel");
-            session.Tag(housing, "slam-shut", "trip");
-
-            var bladder = "slam-bladder-" + suffix;
-            session.Add(Body.Sphere(0.070f, bladder, [0.78f, 0.26f, 0.18f])
-                .Move(RigSpec.SlamBladderX + 0.04f, holdY + side * 0.11f, tripZ + 0.03f), bladder);
-            session.Material(bladder, "elastomer");
-            session.Tag(bladder, "slam-shut", "trip");
-
-            var lever = "slam-lever-" + suffix;
-            session.Add(Body.Box(0.14f, 0.026f, 0.020f, lever, [0.62f, 0.58f, 0.22f])
-                .Move(RigSpec.SlamCylinderX + 0.08f, holdY + side * 0.055f, tripZ), lever);
-            session.Material(lever, "steel");
-            session.Tag(lever, "slam-shut", "trip");
-        }
-
-        session.Add(Body.Cylinder(0.048f, 0.22f, "slam-accelerator", [0.42f, 0.43f, 0.46f])
-            .Rotate(Vector3.UnitZ, 90f)
-            .Move(RigSpec.SlamCylinderX, holdY, tripZ), "slam-accelerator");
-        session.Material("slam-accelerator", "steel");
-        session.Tag("slam-accelerator", "slam-shut", "trip");
-
-        Body? spring = null;
-        for (var i = 0; i < 8; i++)
-        {
-            var ring = Body.Tube(0.090f, 0.060f, 0.012f, i == 0 ? "slam-spring" : "slam-spring-ring", [0.72f, 0.58f, 0.16f])
-                .Rotate(Vector3.UnitZ, 90f)
-                .Move(RigSpec.SlamSpringSeatX + 0.08f + i * 0.013f, holdY, tripZ);
-            spring = spring is null ? ring : spring + ring;
-        }
-
-        session.Add(spring!, "slam-spring");
-        session.Material("slam-spring", "steel");
-        session.Tag("slam-spring", "slam-shut", "trip", "spring");
-
-        session.Add(Body.Tube(0.078f, 0.052f, 0.018f, "slam-collar", [0.55f, 0.56f, 0.58f])
-            .Rotate(Vector3.UnitZ, 90f)
-            .Move(RigSpec.SlamCylinderX + 0.10f, holdY, tripZ), "slam-collar");
-        session.Material("slam-collar", "steel");
-        session.Tag("slam-collar", "slam-shut", "trip");
-
-        session.Add(Body.Cylinder(0.026f, 0.16f, "slam-plunger", [0.62f, 0.58f, 0.22f])
-            .Rotate(Vector3.UnitZ, 90f)
-            .Move(RigSpec.SlamHoldX - 0.02f, holdY, tripZ), "slam-plunger");
-        session.Material("slam-plunger", "steel");
-        session.Tag("slam-plunger", "slam-shut", "trip");
+        var parked = ParkedKeeper();
+        var stopX = AccelImport.MountBackX - RigSpec.SlamHoldStopT * 0.5f;
+        var stopZ = (RigSpec.SlamTripZ + parked.Z) * 0.5f;
+        var bracketZ0 = RigSpec.SlamStationZ + RigSpec.BulkheadT * 0.5f;
+        var bracketLen = stopZ - bracketZ0;
+        session.Add(Body.Box(0.028f, 0.040f, bracketLen, "slam-hold-bracket", [0.46f, 0.48f, 0.50f])
+            .Move(stopX, RigSpec.SlamHoldY, (bracketZ0 + stopZ) * 0.5f), "slam-hold-bracket");
+        session.Material("slam-hold-bracket", "steel");
+        session.Tag("slam-hold-bracket", "slam-shut", "hold-open");
+        session.Add(Body.Box(RigSpec.SlamHoldStopT, RigSpec.SlamHoldStopH, RigSpec.SlamHoldStopD, "slam-hold-stop", [0.46f, 0.48f, 0.50f])
+            .Move(stopX, RigSpec.SlamHoldY, stopZ), "slam-hold-stop");
+        session.Material("slam-hold-stop", "steel");
+        session.Tag("slam-hold-stop", "slam-shut", "hold-open");
+        var leafFaceX = RigSpec.SlamHingeX - RigSpec.SlamLeafT * 0.5f;
+        var padT = MathF.Max(0.020f, leafFaceX - AccelImport.MountBackX - 0.004f);
+        session.Add(Body.Box(padT, 0.050f, 0.070f, "slam-magnet-pad", [0.46f, 0.48f, 0.50f])
+            .Move(AccelImport.MountBackX + padT * 0.5f, parked.Y, parked.Z), "slam-magnet-pad");
+        session.Material("slam-magnet-pad", "steel");
+        session.Tag("slam-magnet-pad", "slam-shut", "hold-open");
+        session.Add(Body.Box(0.012f, 0.050f, 0.050f, "slam-magnet", [0.18f, 0.18f, 0.20f])
+            .Move(leafFaceX - 0.008f, parked.Y, parked.Z), "slam-magnet");
+        session.Tag("slam-magnet", "slam-shut", "hold-open");
     }
 
-    public static Vector3 ParkedKeeper(float openingY)
+    public static Vector3 ParkedKeeper()
     {
-        var hinge = new Vector3(RigSpec.SlamHingeX, openingY + 0.10f, RigSpec.SlamLeafZ);
-        var closed = new Vector3(RigSpec.SlamClearW * 0.5f + 0.02f, openingY + 0.10f, RigSpec.SlamLeafZ + 0.04f);
+        var hinge = new Vector3(RigSpec.SlamHingeX, RigSpec.SlamHoldY, RigSpec.SlamLeafZ);
+        var closed = new Vector3(RigSpec.SlamClearW * 0.5f + 0.02f, RigSpec.SlamHoldY, RigSpec.SlamLeafZ + 0.04f);
         return CadRotateY(closed, hinge, RigSpec.SlamOpenYaw);
     }
 
