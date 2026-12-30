@@ -75,9 +75,6 @@ internal static class ClosureAssemblies
             .Rotate(Vector3.UnitX, 90f)
             .Move(0f, RigSpec.AxisY, z);
         session.Replace("bulkhead-iris", session.Solid("bulkhead-iris") - bore);
-        var slot = Body.Box(RigSpec.WalkwayWidth + 0.06f, RigSpec.BulkheadT + 0.02f, RigSpec.GratingDepth + 0.04f, "bulkhead-iris-walkway")
-            .Move(0f, RigSpec.WalkwayTop - RigSpec.GratingDepth * 0.5f, z);
-        session.Replace("bulkhead-iris", session.Solid("bulkhead-iris") - slot);
         session.Material("bulkhead-iris", "steel");
         session.Tag("bulkhead-iris", "iris", "bulkhead", "pressure-boundary");
         session.Color("bulkhead-iris", 0.48f, 0.50f, 0.46f);
@@ -95,9 +92,6 @@ internal static class ClosureAssemblies
         var cutter = Body.Box(clearW, RigSpec.BulkheadT + 0.02f, clearH, name + "-opening")
             .Move(0f, openingY, z);
         session.Replace(name, session.Solid(name) - cutter);
-        var slot = Body.Box(RigSpec.WalkwayWidth + 0.06f, RigSpec.BulkheadT + 0.02f, RigSpec.GratingDepth + 0.04f, name + "-walkway")
-            .Move(0f, RigSpec.WalkwayTop - RigSpec.GratingDepth * 0.5f, z);
-        session.Replace(name, session.Solid(name) - slot);
         session.Material(name, "steel");
         session.Tag(name, "bulkhead", "pressure-boundary");
         session.Color(name, 0.50f, 0.52f, 0.48f);

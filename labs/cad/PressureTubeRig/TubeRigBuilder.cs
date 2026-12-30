@@ -86,39 +86,59 @@ internal static class TubeRigBuilder
     private static void AddWalkway(CadSession session)
     {
         var y = RigSpec.WalkwayTop - RigSpec.GratingDepth * 0.5f;
-        var stock = CadWeldment.Grating(
-            "steel",
-            [0f, y, 0f],
-            2,
-            RigSpec.WalkwayLength,
-            RigSpec.WalkwayWidth,
-            RigSpec.GratingDepth,
-            RigSpec.GratingWeb,
-            RigSpec.GratingBar,
-            0.018f,
-            RigSpec.GratingPitch);
-        var grating = new CadEntity
+        var segments = new[]
         {
-            Name = "walkway-grating",
-            Kind = "mesh",
-            Material = "steel",
-            Color = [0.35f, 0.37f, 0.34f],
-            LayerId = CadVec.EnsureDefaultLayer(session.Document),
-            Tags = ["walkway", "grating"],
+            ("walkway-grating", -5.20f, RigSpec.SlamStationZ - 0.08f),
+            ("walkway-grating-lock", RigSpec.SlamStationZ + 0.08f, RigSpec.SlidingStationZ - 0.08f),
+            ("walkway-grating-iris", RigSpec.SlidingStationZ + 0.08f, RigSpec.IrisStationZ - 0.08f),
+            ("walkway-grating-forward", RigSpec.IrisStationZ + 0.08f, 5.20f),
         };
-        CadWeldment.Build(grating, stock);
-        session.Document.Entities.Add(grating);
+        foreach (var (name, z0, z1) in segments)
+        {
+            var stock = CadWeldment.Grating(
+                "steel",
+                [0f, y, (z0 + z1) * 0.5f],
+                2,
+                z1 - z0,
+                RigSpec.WalkwayWidth,
+                RigSpec.GratingDepth,
+                RigSpec.GratingWeb,
+                RigSpec.GratingBar,
+                0.018f,
+                RigSpec.GratingPitch);
+            var grating = new CadEntity
+            {
+                Name = name,
+                Kind = "mesh",
+                Material = "steel",
+                Color = [0.35f, 0.37f, 0.34f],
+                LayerId = CadVec.EnsureDefaultLayer(session.Document),
+                Tags = ["walkway", "grating"],
+            };
+            CadWeldment.Build(grating, stock);
+            session.Document.Entities.Add(grating);
+        }
 
         foreach (var side in new[] { -1f, 1f })
         {
-            var rail = Body.Box(0.030f, RigSpec.WalkwayLength, 0.030f, "handrail-" + side, [0.75f, 0.62f, 0.18f])
-                .Move(side * (RigSpec.WalkwayWidth * 0.5f + 0.02f), RigSpec.WalkwayTop + 0.95f, 0f);
-            session.Add(rail, "handrail-" + (side < 0 ? "port" : "starboard"));
-            session.Material("handrail-" + (side < 0 ? "port" : "starboard"), "steel");
-            session.Tag("handrail-" + (side < 0 ? "port" : "starboard"), "walkway");
+            var railSide = side < 0 ? "port" : "starboard";
+            for (var s = 0; s < segments.Length; s++)
+            {
+                var (_, z0, z1) = segments[s];
+                var railName = s == 0 ? "handrail-" + railSide : $"handrail-{railSide}-{s}";
+                session.Add(Body.Box(0.030f, z1 - z0, 0.030f, railName, [0.75f, 0.62f, 0.18f])
+                    .Move(side * (RigSpec.WalkwayWidth * 0.5f + 0.02f), RigSpec.WalkwayTop + 0.95f, (z0 + z1) * 0.5f), railName);
+                session.Material(railName, "steel");
+                session.Tag(railName, "walkway");
+            }
+
             for (var i = 0; i < 8; i++)
             {
                 var z = -4.2f + i * 1.2f;
+                if (MathF.Abs(z - RigSpec.SlamStationZ) < 0.20f
+                    || MathF.Abs(z - RigSpec.SlidingStationZ) < 0.20f
+                    || MathF.Abs(z - RigSpec.IrisStationZ) < 0.20f)
+                    continue;
                 var postName = $"stanchion-{(side < 0 ? "p" : "s")}-{i}";
                 session.Add(Body.Box(0.024f, 0.024f, 0.95f, postName, [0.70f, 0.58f, 0.16f])
                     .Move(side * (RigSpec.WalkwayWidth * 0.5f + 0.02f), RigSpec.WalkwayTop + 0.475f, z), postName);

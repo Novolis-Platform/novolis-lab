@@ -37,7 +37,7 @@ internal static class RigReview
         return written;
     }
 
-    public static void WriteHtml(string path, IReadOnlyList<RigCaseResult> cases, IReadOnlyList<string> stills, IReadOnlyList<string> failures)
+    public static void WriteHtml(string path, IReadOnlyList<RigCaseResult> cases, IReadOnlyList<AirlockFinding> proof, IReadOnlyList<string> stills, IReadOnlyList<string> failures)
     {
         var html = new StringBuilder();
         html.AppendLine("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Pressure tube rig</title>");
@@ -49,6 +49,16 @@ internal static class RigReview
         foreach (var item in cases)
         {
             html.Append("<tr><td>").Append(item.Title).Append("</td><td>")
+                .Append(item.Ok ? "pass" : "fail").Append("</td><td>")
+                .Append(item.Detail).AppendLine("</td></tr>");
+        }
+
+        html.AppendLine("</table>");
+        html.AppendLine("<h2>Airlock proof</h2>");
+        html.AppendLine("<table><tr><th>Closure</th><th>Check</th><th>Result</th><th>Detail</th></tr>");
+        foreach (var item in proof)
+        {
+            html.Append("<tr><td>").Append(item.Closure).Append("</td><td>").Append(item.Title).Append("</td><td>")
                 .Append(item.Ok ? "pass" : "fail").Append("</td><td>")
                 .Append(item.Detail).AppendLine("</td></tr>");
         }

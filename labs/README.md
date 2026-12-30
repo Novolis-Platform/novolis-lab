@@ -73,7 +73,7 @@ dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\Calypso
 
 ## Pressure tube rig
 
-Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. Screens slam-shut cycling, vacuum, over-pressure, and material response. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
+Standalone CAD fixture: closed tube, grated walkway, end caps, Calypso slam-shut and double-sliding closures, and the Books iris. Proves closed-leaf mesh, seal contact, and plate response under vacuum and over-pressure. Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\cad\PressureTubeRig\PressureTubeRig.csproj -p:NovolisUseProjectReferences=true

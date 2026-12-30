@@ -33,7 +33,9 @@ var attached = IrisImport.Attach(session, rigPath, IrisImport.ResolveSource(iris
 session = attached.Session;
 
 var cases = RigCases.Run();
+var proof = AirlockProof.Run(session);
 var failures = RigChecks.Run(session, attached.Parts).ToList();
+failures.AddRange(proof.Where(item => !item.Ok).Select(item => item.Id + ": " + item.Detail));
 var stills = render ? RigReview.Render(Path.Combine(outDir, "stills"), session) : [];
 var report = new
 {
@@ -41,17 +43,20 @@ var report = new
     document = rigPath,
     irisParts = attached.Parts,
     cases,
+    proof,
     failures,
     stills,
 };
 File.WriteAllText(Path.Combine(outDir, "report.json"), JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
 var stillsDir = Path.Combine(outDir, "stills");
 Directory.CreateDirectory(stillsDir);
-RigReview.WriteHtml(Path.Combine(stillsDir, "index.html"), cases, stills, failures);
+RigReview.WriteHtml(Path.Combine(stillsDir, "index.html"), cases, proof, stills, failures);
 
 Console.WriteLine(rigPath);
 Console.WriteLine($"irisParts={attached.Parts}");
 foreach (var item in cases)
+    Console.WriteLine($"{(item.Ok ? "PASS" : "FAIL")} {item.Id}: {item.Detail}");
+foreach (var item in proof)
     Console.WriteLine($"{(item.Ok ? "PASS" : "FAIL")} {item.Id}: {item.Detail}");
 foreach (var failure in failures)
     Console.Error.WriteLine("FAIL " + failure);

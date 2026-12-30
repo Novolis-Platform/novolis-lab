@@ -17,6 +17,7 @@ internal static class RigChecks
         foreach (var name in new[]
                  {
                      "shell-port", "shell-starboard", "cap-aft", "cap-forward", "walkway-grating",
+                     "walkway-grating-lock", "walkway-grating-iris", "walkway-grating-forward",
                      "bulkhead-slam", "slam-leaf", "slam-capsule", "slam-spring",
                      "bulkhead-sliding", "slide-leaf-port", "slide-leaf-starboard",
                      "bulkhead-iris", "iris-adapter",
