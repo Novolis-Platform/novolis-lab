@@ -159,6 +159,18 @@ internal static class TubeRigBuilder
             .Rotate(Vector3.UnitX, 90f)
             .Move(-0.62f, RigSpec.SlamHoldY, -4.10f), "tap-aft");
         session.Tag("tap-aft", "instrument");
+        session.Add(Body.Tube(0.012f, 0.008f, 1.10f, "tap-cabin", [0.75f, 0.62f, 0.22f])
+            .Rotate(Vector3.UnitX, 90f)
+            .Move(0.62f, RigSpec.SlamHoldY, -1.60f), "tap-cabin");
+        session.Tag("tap-cabin", "instrument");
+        session.Add(Body.Cylinder(0.018f, 0.080f, "thermometer-aft", [0.82f, 0.78f, 0.42f])
+            .Rotate(Vector3.UnitX, 90f)
+            .Move(-0.35f, RigSpec.AxisY + RigSpec.OuterRadius + 0.10f, -RigSpec.HalfLength + 0.55f), "thermometer-aft");
+        session.Tag("thermometer-aft", "instrument");
+        session.Add(Body.Cylinder(0.018f, 0.080f, "thermometer-cabin", [0.82f, 0.78f, 0.42f])
+            .Rotate(Vector3.UnitX, 90f)
+            .Move(0.35f, RigSpec.AxisY + RigSpec.OuterRadius + 0.10f, -1.40f), "thermometer-cabin");
+        session.Tag("thermometer-cabin", "instrument");
         session.Add(Body.Cylinder(0.50f, 1.10f, "cabin-supply", [0.22f, 0.42f, 0.38f])
             .Move(2.35f, 0.60f, 5.4f), "cabin-supply");
         session.Material("cabin-supply", "steel");
@@ -175,5 +187,13 @@ internal static class TubeRigBuilder
             .Rotate(Vector3.UnitX, 90f)
             .Move(0.55f, RigSpec.AxisY + RigSpec.OuterRadius + 0.12f, -RigSpec.HalfLength + 0.35f), "gauge-pressure");
         session.Tag("gauge-pressure", "instrument");
+        session.Add(Body.Cylinder(0.16f, 0.04f, "gauge-cabin", [0.85f, 0.85f, 0.82f])
+            .Rotate(Vector3.UnitX, 90f)
+            .Move(0.55f, RigSpec.AxisY + RigSpec.OuterRadius + 0.12f, -1.40f), "gauge-cabin");
+        session.Tag("gauge-cabin", "instrument");
+        session.Add(Body.Cylinder(0.16f, 0.04f, "gauge-bottle", [0.85f, 0.85f, 0.82f])
+            .Rotate(Vector3.UnitX, 90f)
+            .Move(2.35f, 1.45f, -5.4f), "gauge-bottle");
+        session.Tag("gauge-bottle", "instrument");
     }
 }

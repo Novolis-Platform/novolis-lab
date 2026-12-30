@@ -7,4 +7,11 @@ internal sealed record LabSample(
     double LockPa,
     double ForwardPa,
     double BottlePa,
+    double AftMassKg,
+    double CabinMassKg,
+    double TemperatureK,
+    double AftGaugePa,
+    double CabinGaugePa,
+    double AftReconstructedPa,
+    double CabinReconstructedPa,
     SlamShutState Slam);

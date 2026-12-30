@@ -49,6 +49,15 @@ internal sealed class LabGas
         PumpInletPa = Math.Max(200.0, Aft.PressurePa);
     }
 
+    public void StepHold(double dt, double slamOpen)
+    {
+        Transfer(Aft, Cabin, Lab.SlamOpeningAreaM2 * Math.Clamp(slamOpen, 0.0, 1.0), dt);
+        Transfer(Cabin, Lock, 0.0, dt);
+        Transfer(Lock, Forward, 0.0, dt);
+        if (slamOpen < 0.05)
+            Transfer(Supply, Cabin, Lab.RegulatorAreaM2, dt);
+    }
+
     public void StepOverpressure(double dt)
     {
         Transfer(Bottle, Cabin, Lab.ChargeLineAreaM2, dt);

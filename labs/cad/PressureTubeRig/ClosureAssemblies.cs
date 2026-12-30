@@ -16,15 +16,7 @@ internal static class ClosureAssemblies
             RigMeshes.RoundedLeaf(new Vector3(0f, y, z + 0.055f), RigSpec.SlamClearW + 0.08f, RigSpec.SlamClearH + 0.08f,
                 RigSpec.SlamLeafT, RigSpec.SlamCornerR, 6),
             [0.42f, 0.56f, 0.61f], "steel", "slam-shut", "leaf");
-        session.Add(Body.Cylinder(0.040f, RigSpec.SlamClearH + 0.06f, "slam-hinge", [0.25f, 0.26f, 0.28f])
-            .Move(RigSpec.SlamHingeX, y, RigSpec.SlamLeafZ), "slam-hinge");
-        session.Tag("slam-hinge", "slam-shut", "hinge");
-        session.Add(Body.Cylinder(0.070f, 0.22f, "slam-hinge-spring", [0.55f, 0.55f, 0.20f])
-            .Move(RigSpec.SlamHingeX, y + 0.72f, RigSpec.SlamLeafZ), "slam-hinge-spring");
-        session.Tag("slam-hinge-spring", "slam-shut", "spring");
-        session.Add(Body.Box(0.08f, 0.04f, 0.10f, "slam-spring-arm", [0.50f, 0.50f, 0.18f])
-            .Move(RigSpec.SlamHingeX + 0.06f, y + 0.72f, RigSpec.SlamLeafZ + 0.04f), "slam-spring-arm");
-        session.Tag("slam-spring-arm", "slam-shut", "spring");
+        SlamHinge.Add(session);
 
         var keeperX = RigSpec.SlamClearW * 0.5f + 0.02f;
         session.Add(Body.Box(0.04f, 0.08f, 0.06f, "slam-keeper", [0.62f, 0.64f, 0.66f])

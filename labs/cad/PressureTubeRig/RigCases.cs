@@ -7,11 +7,39 @@ internal static class RigCases
         return
         [
             SlamShutMechanism(lab),
+            HingeClose(lab),
             Vacuum(lab),
             Overpressure(lab),
             Materials(lab),
             MassBalance(lab),
+            Witness(lab),
         ];
+    }
+
+    private static RigCaseResult HingeClose(LabResult lab)
+    {
+        var last = lab.LastHingeClose;
+        var seated = last.Slam.Open <= 0.02f && last.Slam.Dogged;
+        var torqueOk = lab.Measurements.HingeCloseTorqueNm > lab.Measurements.HingeFrictionNm * 10.0;
+        var ok = seated && torqueOk;
+        return new RigCaseResult(
+            "hinge-close",
+            "Self-closing ball-bearing hinges with the magnet released",
+            ok,
+            ok
+                ? $"Released hinges closed the leaf in {last.TimeS:0.00} s. Measured close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m against ball-bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m."
+                : $"Hinge close incomplete: leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}, time {last.TimeS:0.00} s, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m.");
+    }
+
+    private static RigCaseResult Witness(LabResult lab)
+    {
+        var witness = LabRun.LastWitness ?? throw new InvalidOperationException("The laboratory witness is required.");
+        var ok = witness.GaugesMatchReconstruction && witness.PumpCurveMatchesPlant && witness.HoldIsQuiet && witness.OverpressureMassConserved;
+        return new RigCaseResult(
+            "witness",
+            "Independent gauge, pump-curve, hold, and mass checks",
+            ok,
+            witness.Detail);
     }
 
     private static RigCaseResult SlamShutMechanism(LabResult lab)

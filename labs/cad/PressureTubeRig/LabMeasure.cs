@@ -26,6 +26,9 @@ internal static class LabMeasure
         var spring = Require(solids, "slam-accel-spring-00");
         var leaf = Require(solids, "slam-leaf");
         var magnet = Require(solids, "slam-magnet");
+        var hingePin = Require(solids, SlamHinge.Name("upper", "pin"));
+        var hingeBall = Require(solids, SlamHinge.Ball("upper", 0));
+        var hingeSpring = Require(solids, SlamHinge.SpringBead("upper", 0));
 
         var shellBox = SealProbe.Bounds(shell);
         var innerRadius = Math.Max(Math.Abs(shellBox.Max.X), Math.Abs(shellBox.Min.X)) - RigSpec.Wall;
@@ -56,6 +59,22 @@ internal static class LabMeasure
         var magnetSize = magnetBox.Max - magnetBox.Min;
         var magnetArea = Math.Max(magnetSize.X, magnetSize.Z) * magnetSize.Y;
 
+        var pinBox = SealProbe.Bounds(hingePin);
+        var pinRadius = Math.Max(pinBox.Max.X - pinBox.Min.X, pinBox.Max.Z - pinBox.Min.Z) * 0.5;
+        var ballBox = SealProbe.Bounds(hingeBall);
+        var ballDiameter = Math.Max(ballBox.Max.X - ballBox.Min.X, Math.Max(ballBox.Max.Y - ballBox.Min.Y, ballBox.Max.Z - ballBox.Min.Z));
+        var springBox = SealProbe.Bounds(hingeSpring);
+        var springWire = Math.Max(springBox.Max.X - springBox.Min.X, Math.Max(springBox.Max.Y - springBox.Min.Y, springBox.Max.Z - springBox.Min.Z));
+        var pinCenterX = (pinBox.Min.X + pinBox.Max.X) * 0.5;
+        var pinCenterZ = (pinBox.Min.Z + pinBox.Max.Z) * 0.5;
+        var springCenterX = (springBox.Min.X + springBox.Max.X) * 0.5;
+        var springCenterZ = (springBox.Min.Z + springBox.Max.Z) * 0.5;
+        var springMean = 2.0 * Math.Sqrt((springCenterX - pinCenterX) * (springCenterX - pinCenterX) + (springCenterZ - pinCenterZ) * (springCenterZ - pinCenterZ));
+        var hingeRate = LabAir.TorsionRateNmPerRad(springWire, springMean, RigSpec.SlamHingeSpringCoils);
+        var hingeCount = SlamHinge.Stations.Length;
+        var hingeClose = hingeCount * hingeRate * (Math.PI * 0.5 + LabAir.HingePreloadRad);
+        var hingeFriction = hingeCount * LabAir.BallBearingMu * LabAir.BearingPreloadN * pinRadius;
+
         return new LabMeasurements(
             innerRadius,
             aftVolume,
@@ -82,7 +101,15 @@ internal static class LabMeasure
             leafMass * leafArm * leafArm / 3.0,
             leafArm,
             magnetArea,
-            LabAir.MagnetHoldPa * magnetArea);
+            LabAir.MagnetHoldPa * magnetArea,
+            hingeCount,
+            pinRadius,
+            ballDiameter,
+            springWire,
+            springMean,
+            hingeRate,
+            hingeClose,
+            hingeFriction);
     }
 
     private static CadTourSolid Require(IReadOnlyList<CadTourSolid> solids, string name) =>

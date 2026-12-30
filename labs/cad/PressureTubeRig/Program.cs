@@ -1,5 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using PressureTubeRig;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
 var outDir = Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -50,8 +54,10 @@ var attached = IrisImport.Attach(session, rigPath, IrisImport.ResolveSource(iris
 session = attached.Session;
 
 var lab = LabRun.Execute(session);
+var witness = LabRun.LastWitness ?? throw new InvalidOperationException("The laboratory witness is required.");
 var cases = RigCases.Run(lab);
 var proof = AirlockProof.Run(session, lab);
+var exports = LabExport.Write(outDir, lab, witness, cases, proof);
 var failures = RigChecks.Run(session, attached.Parts).ToList();
 failures.AddRange(proof.Where(item => !item.Ok).Select(item => item.Id + ": " + item.Detail));
 var stillsDir = Path.Combine(outDir, "stills");
@@ -67,6 +73,8 @@ var report = new
     irisParts = attached.Parts,
     cases,
     proof,
+    witness,
+    exports,
     failures,
     stills,
     movies = moviesWritten,
@@ -76,6 +84,8 @@ RigReview.WriteHtml(Path.Combine(stillsDir, "index.html"), cases, proof, stills,
 
 Console.WriteLine(rigPath);
 Console.WriteLine($"irisParts={attached.Parts}");
+foreach (var export in exports)
+    Console.WriteLine(export);
 foreach (var item in cases)
     Console.WriteLine($"{(item.Ok ? "PASS" : "FAIL")} {item.Id}: {item.Detail}");
 foreach (var item in proof)

@@ -52,6 +52,22 @@ internal static class RigSpec
     public const float SlamHoldStopH = 0.120f;
     public const float SlamHoldStopD = 0.220f;
     public const float SlamShellClearM = 0.008f;
+    public const int SlamHingeCount = 3;
+    public const float SlamHingePinD = 0.016f;
+    public const float SlamHingeInnerRaceOd = 0.022f;
+    public const float SlamHingeOuterRaceId = 0.038f;
+    public const float SlamHingeOuterRaceOd = 0.046f;
+    public const float SlamHingeBarrelOd = 0.052f;
+    public const float SlamHingeBarrelH = 0.120f;
+    public const float SlamHingeBallD = 0.008f;
+    public const int SlamHingeBalls = 8;
+    public const float SlamHingeSpringWire = 0.006f;
+    public const float SlamHingeSpringMeanD = 0.040f;
+    public const int SlamHingeSpringCoils = 6;
+    public const int SlamHingeSpringBeadsPerCoil = 8;
+    public const float SlamHingeSpringPitch = 0.0072f;
+    public const float SlamHingePreloadRad = 0.35f;
+    public const float SlamHingeBearingPreloadN = 80f;
 
     public const float IrisStationZ = 3.20f;
     public const float IrisHousingRadius = 1.6415f;

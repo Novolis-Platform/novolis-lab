@@ -10,8 +10,12 @@ internal static class LabAir
     public const double Gamma = 1.4;
     public const double DischargeCoefficient = 0.62;
     public const double SteelShearPa = 79.3e9;
+    public const double SteelYoungPa = 200e9;
     public const double PinFriction = 0.20;
     public const double MagnetHoldPa = 0.40e6;
+    public const double BallBearingMu = 0.0015;
+    public const double BearingPreloadN = 80.0;
+    public const double HingePreloadRad = 0.35;
     public const double PumpRevPerS = 24.0;
     public const double ChargeFillPa = 15.0e6;
     public const double CabinFillPa = 101325.0;
@@ -53,5 +57,12 @@ internal static class LabAir
         if (wireM <= 0.0 || meanDiameterM <= 0.0 || coils <= 0)
             throw new ArgumentOutOfRangeException(nameof(wireM), "Spring wire, mean diameter, and coil count must be positive.");
         return SteelShearPa * Math.Pow(wireM, 4.0) / (8.0 * Math.Pow(meanDiameterM, 3.0) * coils);
+    }
+
+    public static double TorsionRateNmPerRad(double wireM, double meanDiameterM, int coils)
+    {
+        if (wireM <= 0.0 || meanDiameterM <= 0.0 || coils <= 0)
+            throw new ArgumentOutOfRangeException(nameof(wireM), "Torsion-spring wire, mean diameter, and coil count must be positive.");
+        return SteelYoungPa * Math.Pow(wireM, 4.0) / (64.0 * meanDiameterM * coils);
     }
 }

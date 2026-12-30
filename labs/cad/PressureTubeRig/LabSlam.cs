@@ -1,11 +1,12 @@
 namespace PressureTubeRig;
 
 /// <summary>
-/// Integrates the imported accelerator and slam leaf from measured forces.
+/// Integrates the imported accelerator, self-closing ball-bearing hinges, and slam leaf from measured forces.
 /// </summary>
 internal sealed class LabSlam
 {
     private readonly LabMeasurements _lab;
+    private readonly bool _magnetArmed;
     private double _capsuleM;
     private double _pinM;
     private double _pinV;
@@ -15,9 +16,10 @@ internal sealed class LabSlam
     private double _omega;
     private bool _dogs;
 
-    public LabSlam(LabMeasurements lab)
+    public LabSlam(LabMeasurements lab, bool magnetArmed = true)
     {
         _lab = lab;
+        _magnetArmed = magnetArmed;
         _angle = Math.PI * 0.5;
     }
 
@@ -27,7 +29,7 @@ internal sealed class LabSlam
         var expand = (float)Math.Clamp(_capsuleM / AccelImport.CapsuleExpand, 0.0, 1.0);
         var pins = (float)Math.Clamp(_pinM / AccelImport.PinWithdraw, 0.0, 1.0);
         var fire = (float)Math.Clamp(_plungerM / AccelImport.Stroke, 0.0, 1.0);
-        var held = open > 0.98f && pins < 0.05f;
+        var held = open > 0.98f && pins < 0.05f && _magnetArmed;
         var tripped = pins >= 0.95f;
         return new SlamShutState(open, held, tripped, _dogs, (float)(aftPa / 1000.0), expand, pins, fire);
     }
@@ -57,22 +59,40 @@ internal sealed class LabSlam
         }
 
         var plungerForce = pinsClear ? _lab.SpringArmedForceN * Math.Max(0.0, 1.0 - _plungerM / AccelImport.Stroke) : 0.0;
-        var magnetHolds = _angle > 1.40 && plungerForce < _lab.MagnetHoldN;
-        if (!magnetHolds)
+        var hingeClose = _lab.HingeCount * _lab.HingeRateNmPerRad * (_angle + LabAir.HingePreloadRad);
+        var magnetTorque = _lab.MagnetHoldN * _lab.LeafArmM;
+        var magnetHolds = _magnetArmed && _angle > 1.40 && plungerForce < _lab.MagnetHoldN && hingeClose < magnetTorque;
+        if (magnetHolds)
+        {
+            _omega = 0.0;
+        }
+        else
         {
             var plungerTorque = _plungerM > 0.0 && _angle > 0.02 ? plungerForce * _lab.LeafArmM : 0.0;
             var pressureTorque = (cabinPa - aftPa) * _lab.LeafAreaM2 * _lab.LeafArmM * Math.Sin(_angle);
-            var torque = plungerTorque + pressureTorque;
-            _omega += torque / Math.Max(_lab.LeafInertiaKgM2, 1e-3) * dt;
-            _angle = Math.Clamp(_angle + _omega * dt, 0.0, Math.PI * 0.5);
-            if (_angle <= 0.0)
+            var drive = plungerTorque + pressureTorque - hingeClose;
+            if (Math.Abs(_omega) < 1e-6 && Math.Abs(drive) <= _lab.HingeFrictionNm)
             {
-                _angle = 0.0;
                 _omega = 0.0;
+            }
+            else
+            {
+                var friction = Math.Abs(_omega) < 1e-6 ? Math.Sign(drive) * _lab.HingeFrictionNm : Math.Sign(_omega) * _lab.HingeFrictionNm;
+                var torque = drive - friction;
+                _omega += torque / Math.Max(_lab.LeafInertiaKgM2, 1e-3) * dt;
+                _angle = Math.Clamp(_angle + _omega * dt, 0.0, Math.PI * 0.5);
+                if (_angle <= 0.0)
+                {
+                    _angle = 0.0;
+                    _omega = 0.0;
+                }
+
+                if (_angle >= Math.PI * 0.5 && _omega > 0.0)
+                    _omega = 0.0;
             }
         }
 
-        if (_angle < 0.02)
+        if (_angle <= 0.02)
             _dogs = true;
     }
 }

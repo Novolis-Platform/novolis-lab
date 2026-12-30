@@ -23,14 +23,18 @@ internal static class RigChecks
                      "slam-accel-capsule", "slam-accel-pin-upper", "slam-accel-pin-lower",
                      "slam-accel-spring-00", "slam-accel-spring-05", "slam-accel-collar",
                      "slam-accel-plunger", "slam-accel-plunger-head",
-                     "slam-hinge-spring", "slam-magnet", "slam-keeper",
+                     "slam-hinge-upper-pin", "slam-hinge-upper-race-inner", "slam-hinge-upper-race-outer",
+                     "slam-hinge-upper-ball-00", "slam-hinge-upper-spring-00", "slam-hinge-upper-door",
+                     "slam-hinge-mid-pin", "slam-hinge-mid-ball-00", "slam-hinge-lower-pin",
+                     "slam-hinge-lower-spring-00", "slam-magnet", "slam-keeper",
                      "slam-magnet-pad",
                      "bulkhead-sliding", "slide-leaf-port", "slide-leaf-starboard",
                      "bulkhead-iris", "iris-adapter",
                      "vacuum-pump", "vacuum-pump-chamber", "vacuum-line",
                      "charge-bottle", "charge-line", "tap-aft",
                      "cabin-supply", "cabin-regulator",
-                     "gauge-vacuum", "gauge-pressure",
+                     "gauge-vacuum", "gauge-pressure", "gauge-cabin", "gauge-bottle",
+                     "tap-cabin", "thermometer-aft", "thermometer-cabin",
                  })
             Need(name);
 

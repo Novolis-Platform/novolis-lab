@@ -18,6 +18,8 @@ internal static class AirlockProof
         findings.Add(ProveWalkwayLeak(solids));
         findings.Add(ProveLabPlant(lab));
         findings.Add(ProveIsolation(lab));
+        findings.Add(ProveHinges(solids, lab));
+        findings.Add(ProveWitness());
         return findings;
     }
 
@@ -567,6 +569,56 @@ internal static class AirlockProof
             held
                 ? $"After pump-down the seated slam-shut held cabin {last.CabinPa / 1000.0:0.00} kPa against aft {last.AftPa / 1000.0:0.00} kPa."
                 : $"The slam-shut did not isolate the cabin. Leaf open {last.Slam.Open:0.00}, cabin {last.CabinPa / 1000.0:0.00} kPa, aft {last.AftPa / 1000.0:0.00} kPa. Capsule {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against pin resistance {LabAir.PinFriction * lab.Measurements.SpringArmedForceN:0.0} N.");
+    }
+
+    private static AirlockFinding ProveHinges(IReadOnlyList<CadTourSolid> solids, LabResult lab)
+    {
+        var missing = new List<string>();
+        foreach (var station in SlamHinge.Stations)
+        {
+            foreach (var part in new[] { "pin", "race-inner", "race-outer", "barrel", "frame", "door" })
+            {
+                if (SealProbe.Find(solids, SlamHinge.Name(station, part)) is null)
+                    missing.Add(SlamHinge.Name(station, part));
+            }
+
+            for (var i = 0; i < RigSpec.SlamHingeBalls; i++)
+            {
+                if (SealProbe.Find(solids, SlamHinge.Ball(station, i)) is null)
+                    missing.Add(SlamHinge.Ball(station, i));
+            }
+
+            if (SealProbe.Find(solids, SlamHinge.SpringBead(station, 0)) is null)
+                missing.Add(SlamHinge.SpringBead(station, 0));
+        }
+
+        var seated = lab.LastHingeClose.Slam.Open <= 0.02f && lab.LastHingeClose.Slam.Dogged;
+        var measured = lab.Measurements.HingeBallDiameterM > 0.006
+                       && lab.Measurements.HingeSpringWireM > 0.004
+                       && lab.Measurements.HingeCloseTorqueNm > lab.Measurements.HingeFrictionNm;
+        var ok = missing.Count == 0 && seated && measured;
+        return Finding(
+            "slam-hinges",
+            "slam-shut",
+            "Self-closing ball-bearing hinges",
+            ok,
+            ok
+                ? $"Three ball-bearing hinges carry {lab.Measurements.HingeCount} torsion springs. Measured ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, spring wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, mean diameter {lab.Measurements.HingeSpringMeanDiameterM * 1000.0:0.00} mm, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m. Released hinges seated the leaf in {lab.LastHingeClose.TimeS:0.00} s."
+                : missing.Count > 0
+                    ? "Missing hinge solids: " + string.Join(", ", missing.Take(8))
+                    : $"Hinge measurement or close failed. Ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m, leaf open {lab.LastHingeClose.Slam.Open:0.00}.");
+    }
+
+    private static AirlockFinding ProveWitness()
+    {
+        var witness = LabRun.LastWitness ?? throw new InvalidOperationException("The laboratory witness is required.");
+        var ok = witness.GaugesMatchReconstruction && witness.PumpCurveMatchesPlant && witness.HoldIsQuiet && witness.OverpressureMassConserved;
+        return Finding(
+            "lab-witness",
+            "rig",
+            "Independent laboratory witnesses",
+            ok,
+            witness.Detail);
     }
 
     private static AirlockFinding ProveLabPlant(LabResult lab)

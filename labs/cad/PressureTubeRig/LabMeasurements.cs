@@ -26,4 +26,12 @@ internal sealed record LabMeasurements(
     double LeafInertiaKgM2,
     double LeafArmM,
     double MagnetAreaM2,
-    double MagnetHoldN);
+    double MagnetHoldN,
+    int HingeCount,
+    double HingePinRadiusM,
+    double HingeBallDiameterM,
+    double HingeSpringWireM,
+    double HingeSpringMeanDiameterM,
+    double HingeRateNmPerRad,
+    double HingeCloseTorqueNm,
+    double HingeFrictionNm);

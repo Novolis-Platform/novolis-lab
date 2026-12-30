@@ -8,8 +8,9 @@ internal static class SlamShutPose
 {
     public static readonly string[] MovingParts =
     [
-        "slam-leaf", "slam-keeper", "slam-spring-arm",
+        "slam-leaf", "slam-keeper",
         "slam-dog-tl", "slam-dog-tr", "slam-dog-bl", "slam-dog-br",
+        .. SlamHinge.DoorLeaves,
         .. AccelImport.MovingParts.Select(AccelImport.RigName),
     ];
 
@@ -36,7 +37,7 @@ internal static class SlamShutPose
             RigPose.BakeMesh(document, RigPose.Require(document, name));
 
         var yaw = state.Open * RigSpec.SlamOpenYaw;
-        foreach (var name in new[] { "slam-leaf", "slam-keeper", "slam-spring-arm", "slam-dog-tl", "slam-dog-tr", "slam-dog-bl", "slam-dog-br" })
+        foreach (var name in new[] { "slam-leaf", "slam-keeper", "slam-dog-tl", "slam-dog-tr", "slam-dog-bl", "slam-dog-br" }.Concat(SlamHinge.DoorLeaves))
             RigPose.RotateY(RigPose.Require(document, name), Hinge, yaw);
 
         if (state.Dogged)
