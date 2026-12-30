@@ -15,6 +15,13 @@ internal static class AccelImport
     public const float CapsuleZ = 0.066f;
     public const float CapsuleExpand = 0.004f;
     public const float PinWithdraw = 0.005f;
+    public const float NutX = 0.016f;
+    public const float NutNotchArm = 0.004f;
+    public const float NutSearArm = 0.018f;
+    public const float NutFireRad = 0.70f;
+    public const float TriggerPullArm = 0.034f;
+    public const float TriggerSearArm = 0.008f;
+    public const float PinStationZ = 0.055f;
     public const int SpringCoils = 6;
     public const float SpringSeatZ = 0.060f;
     public const float SpringPitchArmed = 0.0018f;
@@ -28,6 +35,7 @@ internal static class AccelImport
         "mount-plate", "cylinder", "capsule-housing", "end-bush",
         "capsule", "capsule-stem", "pin-yoke",
         "pin-guide-upper", "pin-guide-lower", "pin-upper", "pin-lower",
+        "sear-nut", "sear-nut-pin", "sear", "trigger", "trigger-pin",
         "spring-seat", "spring-00", "spring-01", "spring-02", "spring-03", "spring-04", "spring-05",
         "collar", "plunger", "plunger-head", "cocking-lug",
     ];
@@ -36,6 +44,7 @@ internal static class AccelImport
     [
         "capsule", "capsule-stem", "pin-yoke",
         "pin-upper", "pin-lower",
+        "sear-nut", "sear", "trigger",
         "collar", "plunger", "plunger-head", "cocking-lug",
         "spring-00", "spring-01", "spring-02", "spring-03", "spring-04", "spring-05",
     ];
@@ -48,6 +57,10 @@ internal static class AccelImport
     public static string RigName(string accelName) => "slam-accel-" + accelName;
 
     public static string SpringCoil(int index) => RigName("spring-" + index.ToString("00"));
+
+    public static float NutAdvantage => NutSearArm / NutNotchArm;
+
+    public static float TriggerAdvantage => TriggerPullArm / TriggerSearArm;
 
     public static string ResolveSource(string? overridePath)
     {

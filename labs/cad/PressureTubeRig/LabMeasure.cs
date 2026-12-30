@@ -13,6 +13,9 @@ internal static class LabMeasure
         var iris = MeasureTube(solids, "iris", RigSpec.IrisOriginX, "bulkhead-iris", Math.PI * RigSpec.IrisBoreRadius * RigSpec.IrisBoreRadius, IrisLeak(solids));
         var capsule = Require(solids, "slam-accel-capsule");
         var pin = Require(solids, "slam-accel-pin-upper");
+        var nutPin = Require(solids, "slam-accel-sear-nut-pin");
+        var sear = Require(solids, "slam-accel-sear");
+        var trigger = Require(solids, "slam-accel-trigger");
         var plunger = Require(solids, "slam-accel-plunger");
         var spring = Require(solids, "slam-accel-spring-00");
         var leaf = Require(solids, "slam-leaf");
@@ -52,6 +55,18 @@ internal static class LabMeasure
         var hingeCount = SlamHinge.Stations.Length;
         var hingeClose = hingeCount * hingeRate * (Math.PI * 0.5 + LabAir.HingePreloadRad);
         var hingeFriction = hingeCount * LabAir.BallBearingMu * LabAir.BearingPreloadN * pinRadius;
+        var nutPinBox = SealProbe.Bounds(nutPin);
+        var searBox = SealProbe.Bounds(sear);
+        var triggerBox = SealProbe.Bounds(trigger);
+        var nutPinCenter = (nutPinBox.Min + nutPinBox.Max) * 0.5f;
+        var searCenter = (searBox.Min + searBox.Max) * 0.5f;
+        var searHalf = Math.Min(searBox.Max.X - searBox.Min.X, Math.Min(searBox.Max.Y - searBox.Min.Y, searBox.Max.Z - searBox.Min.Z)) * 0.5f;
+        var measuredNutSearArm = Math.Max(0.0, Vector3.Distance(nutPinCenter, searCenter) - searHalf);
+        var measuredTriggerPull = Math.Max(triggerBox.Max.X - triggerBox.Min.X, Math.Max(triggerBox.Max.Y - triggerBox.Min.Y, triggerBox.Max.Z - triggerBox.Min.Z));
+        var nutAdvantage = measuredNutSearArm / AccelImport.NutNotchArm;
+        var triggerAdvantage = measuredTriggerPull / AccelImport.TriggerSearArm;
+        var searRelease = LabAir.SearFriction * (rate * armedDeflection) / Math.Max(nutAdvantage, 1e-6) / Math.Max(triggerAdvantage, 1e-6)
+                          + LabAir.TriggerReturnN;
 
         return new LabMeasurements(
             innerRadius,
@@ -73,6 +88,9 @@ internal static class LabMeasure
             MeshHealth.Measure(plunger).VolumeM3 * RigSpec.SteelDensity,
             rate,
             rate * armedDeflection,
+            nutAdvantage,
+            triggerAdvantage,
+            searRelease,
             leafMass,
             leafSpans[0] * leafSpans[1],
             leafMass * leafArm * leafArm / 3.0,

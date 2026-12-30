@@ -83,6 +83,9 @@ internal static class AirlockProof
         var cylinder = SealProbe.Find(solids, "slam-accel-cylinder");
         var spring = SealProbe.Find(solids, "slam-accel-spring-00");
         var pin = SealProbe.Find(solids, "slam-accel-pin-upper");
+        var nut = SealProbe.Find(solids, "slam-accel-sear-nut");
+        var sear = SealProbe.Find(solids, "slam-accel-sear");
+        var trigger = SealProbe.Find(solids, "slam-accel-trigger");
         var plunger = SealProbe.Find(solids, "slam-accel-plunger-head");
         var magnet = SealProbe.Find(solids, "slam-magnet");
         var keeper = SealProbe.Find(solids, "slam-keeper");
@@ -91,6 +94,9 @@ internal static class AirlockProof
                         && cylinder is not null
                         && spring is not null
                         && pin is not null
+                        && nut is not null
+                        && sear is not null
+                        && trigger is not null
                         && plunger is not null
                         && SealProbe.Bounds(cylinder).Max.X < RigSpec.SlamHingeX
                         && SealProbe.Bounds(spring).Max.X < RigSpec.SlamHingeX
@@ -99,11 +105,11 @@ internal static class AirlockProof
         yield return Finding(
             "slam-capsule",
             "slam-shut",
-            "Accelerator capsule, pins, and spring cylinder",
+            "Accelerator capsule, nut, sear, trigger, and spring cylinder",
             tripReady,
             tripReady
-                ? "The imported accelerator capsule, retaining pins, and spring cylinder sit on the hold-open stop inside the pipe."
-                : "The accelerator capsule, pins, cylinder, or spring is missing, outside the pipe, or not at the open-leaf stop.");
+                ? "The imported accelerator capsule, nut, sear, trigger, and spring cylinder sit on the hold-open stop inside the pipe."
+                : "The accelerator capsule, nut, sear, trigger, cylinder, or spring is missing, outside the pipe, or not at the open-leaf stop.");
         yield return Finding(
             "slam-magnet",
             "slam-shut",

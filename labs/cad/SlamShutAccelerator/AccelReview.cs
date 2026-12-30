@@ -28,7 +28,7 @@ internal static class AccelReview
         html.AppendLine("<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Slam-shut accelerator</title>");
         html.AppendLine("<style>body{font-family:Segoe UI,sans-serif;max-width:980px;margin:2rem auto;line-height:1.45} img{width:100%;border:1px solid #ccc;margin:0.4rem 0 1.2rem} .ok{color:#0a6} .fail{color:#b00}</style></head><body>");
         html.AppendLine("<h1>Slam-shut accelerator</h1>");
-        html.AppendLine("<p>Fire-door-magnet sized CAD reference of the Books pressure-triggered spring accelerator driving a thick steel door shut.</p>");
+        html.AppendLine("<p>Fire-door-magnet sized CAD reference of the Books pressure-triggered spring accelerator. A crossbow-style nut and sear hold the cocked spring; the capsule only pulls the hair trigger.</p>");
         html.AppendLine(failures.Count == 0 ? "<p class=\"ok\">Checks passed.</p>" : "<p class=\"fail\">Checks failed.</p>");
         foreach (var failure in failures)
             html.Append("<p class=\"fail\">").Append(failure).AppendLine("</p>");

@@ -65,8 +65,8 @@ internal static class RigCases
             "Slam-shut under measured fault-chamber pressure loss",
             ok,
             ok
-                ? $"Fault pressure fell from {first.AftPa / 1000.0:0.00} kPa to {last.AftPa / 1000.0:0.00} kPa. The capsule, pins, plunger, and leaf followed the measured forces, and the leaf seated."
-                : $"Fault {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa, protected {last.CabinPa / 1000.0:0.00} kPa, capsule {last.Slam.Expand:0.00}, pins {last.Slam.Pins:0.00}, plunger {last.Slam.Fire:0.00}, leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}. Capsule force {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against pin resistance {LabAir.PinFriction * lab.Measurements.SpringArmedForceN:0.0} N. Spring {lab.Measurements.SpringArmedForceN:0.0} N against leaf mass {lab.Measurements.LeafMassKg:0.0} kg.");
+                ? $"Fault pressure fell from {first.AftPa / 1000.0:0.00} kPa to {last.AftPa / 1000.0:0.00} kPa. The capsule, sear, plunger, and leaf followed the measured forces, and the leaf seated."
+                : $"Fault {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa, protected {last.CabinPa / 1000.0:0.00} kPa, capsule {last.Slam.Expand:0.00}, pins {last.Slam.Pins:0.00}, plunger {last.Slam.Fire:0.00}, leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}. Capsule force {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against sear release {lab.Measurements.SearReleaseN:0.00} N. Nut {lab.Measurements.NutAdvantage:0.00}:1, trigger {lab.Measurements.TriggerAdvantage:0.00}:1. Spring {lab.Measurements.SpringArmedForceN:0.0} N against leaf mass {lab.Measurements.LeafMassKg:0.0} kg.");
     }
 
     private static RigCaseResult Vacuum(TubeRun tube)

@@ -11,8 +11,9 @@ internal static class LabAir
     public const double DischargeCoefficient = 0.62;
     public const double SteelShearPa = 79.3e9;
     public const double SteelYoungPa = 200e9;
-    public const double PinFriction = 0.20;
-    public const double MagnetHoldPa = 0.40e6;
+    public const double SearFriction = 0.10;
+    public const double TriggerReturnN = 0.35;
+    public const double MagnetHoldPa = 0.082e6;
     public const double BallBearingMu = 0.0015;
     public const double BearingPreloadN = 80.0;
     public const double HingePreloadRad = 0.35;

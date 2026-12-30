@@ -34,6 +34,7 @@ internal static class RigChecks
                      "bulkhead-slam", "slam-leaf", "slam-hold-bracket", "slam-hold-stop",
                      "slam-accel-mount-plate", "slam-accel-cylinder", "slam-accel-capsule-housing",
                      "slam-accel-capsule", "slam-accel-pin-upper", "slam-accel-pin-lower",
+                     "slam-accel-sear-nut", "slam-accel-sear", "slam-accel-trigger",
                      "slam-accel-spring-00", "slam-accel-spring-05", "slam-accel-collar",
                      "slam-accel-plunger", "slam-accel-plunger-head",
                      "slam-hinge-upper-pin", "slam-hinge-upper-race-inner", "slam-hinge-upper-race-outer",

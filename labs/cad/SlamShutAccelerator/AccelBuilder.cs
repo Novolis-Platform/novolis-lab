@@ -14,6 +14,7 @@ internal static class AccelBuilder
         AddHousing(session);
         AddCapsule(session);
         AddPins(session);
+        AddSear(session);
         AddSpring(session);
         AddPlunger(session);
         return session;
@@ -113,6 +114,33 @@ internal static class AccelBuilder
                     .Move(AccelSpec.AxisX, AccelSpec.AxisY + side * AccelSpec.PinEngageY, AccelSpec.PinStationZ),
                 "steel", "trip", "pin");
         }
+    }
+
+    private static void AddSear(CadSession session)
+    {
+        var nutX = AccelSpec.AxisX + AccelSpec.NutX;
+        var searX = nutX + AccelSpec.NutSearArm + AccelSpec.SearW * 0.5f;
+        var nut = Body.Cylinder(AccelSpec.NutD, AccelSpec.NutT, "sear-nut", [0.50f, 0.42f, 0.22f])
+            .Move(nutX, AccelSpec.AxisY, AccelSpec.PinStationZ);
+        var tail = Body.Box(AccelSpec.NutSearArm, AccelSpec.NutT, 0.0032f, "sear-nut-tail", [0.50f, 0.42f, 0.22f])
+            .Move(nutX + AccelSpec.NutSearArm * 0.5f, AccelSpec.AxisY, AccelSpec.PinStationZ);
+        Add(session, "sear-nut", nut + tail, "steel", "trip", "sear");
+        Add(session, "sear-nut-pin",
+            Body.Cylinder(0.0024f, AccelSpec.NutT + 0.004f, "sear-nut-pin", [0.28f, 0.29f, 0.31f])
+                .Move(nutX, AccelSpec.AxisY, AccelSpec.PinStationZ),
+            "steel", "trip", "sear");
+        Add(session, "sear",
+            Body.Box(AccelSpec.SearW, AccelSpec.SearH, AccelSpec.SearL, "sear", [0.62f, 0.50f, 0.22f])
+                .Move(searX, AccelSpec.AxisY, AccelSpec.PinStationZ),
+            "steel", "trip", "sear");
+        Add(session, "trigger",
+            Body.Box(AccelSpec.TriggerPullArm, AccelSpec.TriggerT, AccelSpec.TriggerT, "trigger", [0.70f, 0.58f, 0.22f])
+                .Move(AccelSpec.AxisX + AccelSpec.TriggerPullArm * 0.5f, AccelSpec.AxisY + AccelSpec.SearH * 0.5f + AccelSpec.TriggerT * 0.5f, AccelSpec.PinStationZ),
+            "steel", "trip", "trigger");
+        Add(session, "trigger-pin",
+            Body.Cylinder(0.0022f, 0.008f, "trigger-pin", [0.28f, 0.29f, 0.31f])
+                .Move(searX, AccelSpec.AxisY + AccelSpec.SearH * 0.5f + AccelSpec.TriggerT * 0.5f, AccelSpec.PinStationZ),
+            "steel", "trip", "trigger");
     }
 
     private static void AddSpring(CadSession session)

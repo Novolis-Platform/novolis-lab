@@ -3,8 +3,8 @@ namespace SlamShutAccelerator;
 /// <summary>
 /// Named driving dimensions for the slam-shut reference.
 /// The body follows a typical wall fire-door magnet: about 86 × 86 × 52 mm.
-/// A short pressure capsule, retaining pins, cocked spring, and plunger sit
-/// in that housing and drive a thick steel door shut.
+/// A short pressure capsule, roller nut, sear, trigger, cocked spring, and
+/// plunger sit in that housing and drive a thick steel door shut.
 /// </summary>
 internal static class AccelSpec
 {
@@ -55,6 +55,21 @@ internal static class AccelSpec
     public const float PinLen = 0.011f;
     public const float PinEngageY = 0.007f;
     public const float PinWithdraw = 0.005f;
+
+    public const float NutD = 0.016f;
+    public const float NutT = 0.005f;
+    public const float NutX = 0.016f;
+    public const float NutNotchArm = 0.004f;
+    public const float NutSearArm = 0.018f;
+    public const float NutFireRad = 0.70f;
+    public const float SearW = 0.004f;
+    public const float SearH = 0.003f;
+    public const float SearL = 0.014f;
+    public const float TriggerPullArm = 0.034f;
+    public const float TriggerSearArm = 0.008f;
+    public const float TriggerT = 0.0025f;
+    public const float SearMu = 0.10f;
+    public const float TriggerReturnN = 0.35f;
     public const float GuideOd = 0.006f;
     public const float GuideId = 0.0041f;
     public const float GuideLen = 0.007f;
@@ -97,6 +112,10 @@ internal static class AccelSpec
     public static float HingeX => -DoorW * 0.5f;
 
     public static float EnvelopeLimit => 0.120f;
+
+    public static float NutAdvantage => NutSearArm / NutNotchArm;
+
+    public static float TriggerAdvantage => TriggerPullArm / TriggerSearArm;
 
     public static string SpringCoil(int index) => "spring-" + index.ToString("00");
 }

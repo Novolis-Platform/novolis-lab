@@ -11,6 +11,7 @@ internal static class AccelPose
         "steel-door",
         "capsule", "capsule-stem", "pin-yoke",
         "pin-upper", "pin-lower",
+        "sear-nut", "sear", "trigger",
         "collar", "plunger", "plunger-head", "cocking-lug",
         .. Enumerable.Range(0, AccelSpec.SpringCoils).Select(AccelSpec.SpringCoil),
     ];
@@ -61,6 +62,7 @@ internal static class AccelPose
             var shift = -AccelSpec.CapsuleExpand * state.Expand;
             AccelMesh.Translate(AccelMesh.Require(document, "capsule-stem"), new Vector3(0f, 0f, shift));
             AccelMesh.Translate(AccelMesh.Require(document, "pin-yoke"), new Vector3(0f, 0f, shift));
+            AccelMesh.Translate(AccelMesh.Require(document, "trigger"), new Vector3(0f, 0f, shift));
         }
 
         if (state.Pins > 0f)
@@ -68,6 +70,11 @@ internal static class AccelPose
             var lift = AccelSpec.PinWithdraw * state.Pins;
             AccelMesh.Translate(AccelMesh.Require(document, "pin-upper"), new Vector3(0f, lift, 0f));
             AccelMesh.Translate(AccelMesh.Require(document, "pin-lower"), new Vector3(0f, -lift, 0f));
+            AccelMesh.Translate(AccelMesh.Require(document, "sear"), new Vector3(0f, lift, 0f));
+            AccelMesh.RotateY(
+                AccelMesh.Require(document, "sear-nut"),
+                new Vector3(AccelSpec.AxisX + AccelSpec.NutX, AccelSpec.AxisY, AccelSpec.PinStationZ),
+                AccelSpec.NutFireRad * state.Pins);
         }
 
         if (state.Fire <= 0f)

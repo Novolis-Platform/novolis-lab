@@ -91,7 +91,7 @@ internal static class LabExport
         var md = new StringBuilder();
         md.AppendLine("# Pressure tube laboratory report");
         md.AppendLine();
-        md.AppendLine("This run is a physical laboratory of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the measured forces leave it. The outside chamber is pumped to vacuum while the inside is held at 1 atm from the plant-air header. The inside is then held at 1 atm for 5 s. After that the inside pressure is raised slowly and steadily to 2 atm while the outside stays at vacuum. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. Leak flow uses the measured gasket gap. The pump, regulator, charge bottle, capsule, pins, plunger, ball-bearing hinges, and leaf move only when the integrated forces and the measured line areas move them.");
+        md.AppendLine("This run is a physical laboratory of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the measured forces leave it. The outside chamber is pumped to vacuum while the inside is held at 1 atm from the plant-air header. The inside is then held at 1 atm for 5 s. After that the inside pressure is raised slowly and steadily to 2 atm while the outside stays at vacuum. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. Leak flow uses the measured gasket gap. The pump, regulator, charge bottle, capsule, sear, plunger, ball-bearing hinges, and leaf move only when the integrated forces and the measured line areas move them.");
         md.AppendLine();
         md.AppendLine("## Instruments");
         md.AppendLine();
@@ -115,7 +115,7 @@ internal static class LabExport
                 .Append($"{tube.Plant.LeakGapM * 1000.0:0.000}").Append(" | ")
                 .Append($"{tube.Plant.LeakAreaM2 * 1e6:0.00}").AppendLine(" |");
         md.AppendLine();
-        md.AppendLine($"Capsule area {m.CapsuleAreaM2 * 1e6:0.0} mm², accelerator spring {m.SpringArmedForceN:0.0} N, leaf mass {m.LeafMassKg:0.0} kg, magnet hold {m.MagnetHoldN:0.0} N.");
+        md.AppendLine($"Capsule area {m.CapsuleAreaM2 * 1e6:0.0} mm², accelerator spring {m.SpringArmedForceN:0.0} N, nut {m.NutAdvantage:0.00}:1, trigger {m.TriggerAdvantage:0.00}:1, sear release {m.SearReleaseN:0.00} N, leaf mass {m.LeafMassKg:0.0} kg, magnet hold {m.MagnetHoldN:0.0} N.");
         md.AppendLine();
         md.AppendLine("## Self-closing ball-bearing hinges");
         md.AppendLine();
@@ -187,7 +187,7 @@ internal static class LabExport
         md.AppendLine();
         md.AppendLine(slam.Ok
             ? "The slam-shut isolated the inside chamber under the measured outside vacuum."
-            : "The slam-shut did not isolate the inside chamber under the measured outside vacuum. The capsule, pins, plunger, and leaf stayed where the measured forces left them.");
+            : "The slam-shut did not isolate the inside chamber under the measured outside vacuum. The capsule, sear, plunger, and leaf stayed where the measured forces left them.");
         md.AppendLine();
         md.AppendLine($"After the hold, the double-sliding tube had inside {lab.Sliding.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastHold.AftPa / 1000.0:0.00} kPa. After the ramp it had inside {lab.Sliding.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastOverpressure.AftPa / 1000.0:0.00} kPa. The iris tube had inside {lab.Iris.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastHold.AftPa / 1000.0:0.00} kPa after the hold, and inside {lab.Iris.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastOverpressure.AftPa / 1000.0:0.00} kPa after the ramp.");
         md.AppendLine();

@@ -56,6 +56,7 @@ internal static class SlamShutPose
             var shift = new Vector3(AccelImport.CapsuleExpand * state.Expand, 0f, 0f);
             RigPose.Translate(RigPose.Require(document, AccelImport.RigName("capsule-stem")), shift);
             RigPose.Translate(RigPose.Require(document, AccelImport.RigName("pin-yoke")), shift);
+            RigPose.Translate(RigPose.Require(document, AccelImport.RigName("trigger")), shift);
         }
 
         if (state.Pins > 0f)
@@ -63,6 +64,10 @@ internal static class SlamShutPose
             var lift = AccelImport.PinWithdraw * state.Pins;
             RigPose.Translate(RigPose.Require(document, AccelImport.RigName("pin-upper")), new Vector3(0f, lift, 0f));
             RigPose.Translate(RigPose.Require(document, AccelImport.RigName("pin-lower")), new Vector3(0f, -lift, 0f));
+            RigPose.Translate(RigPose.Require(document, AccelImport.RigName("sear")), new Vector3(0f, lift, 0f));
+            var nut = RigPose.Bounds(RigPose.Require(document, AccelImport.RigName("sear-nut")));
+            var nutPivot = new Vector3((nut.Min.X + nut.Max.X) * 0.5f, (nut.Min.Y + nut.Max.Y) * 0.5f, (nut.Min.Z + nut.Max.Z) * 0.5f);
+            RigPose.Rotate(RigPose.Require(document, AccelImport.RigName("sear-nut")), nutPivot, Vector3.UnitY, AccelImport.NutFireRad * state.Pins);
         }
 
         if (state.Fire <= 0f)

@@ -19,6 +19,7 @@ internal static class AccelChecks
                      "mount-plate", "cylinder", "capsule-housing", "end-bush",
                      "capsule", "capsule-stem", "pin-yoke",
                      "pin-guide-upper", "pin-guide-lower", "pin-upper", "pin-lower",
+                     "sear-nut", "sear-nut-pin", "sear", "trigger", "trigger-pin",
                      "spring-seat", "spring-00", "spring-05", "collar", "plunger", "plunger-head", "cocking-lug",
                  })
             Need(name);
@@ -31,7 +32,7 @@ internal static class AccelChecks
         if (bounds.Size.X > AccelSpec.EnvelopeLimit || bounds.Size.Y > AccelSpec.EnvelopeLimit || bounds.Size.Z > AccelSpec.EnvelopeLimit)
             failures.Add($"envelope {bounds.Size.X:0.000} × {bounds.Size.Y:0.000} × {bounds.Size.Z:0.000} m is larger than the tiny reference");
 
-        foreach (var name in new[] { "steel-door", "cylinder", "capsule", "spring-00", "plunger", "pin-upper", "collar" })
+        foreach (var name in new[] { "steel-door", "cylinder", "capsule", "spring-00", "plunger", "pin-upper", "collar", "sear-nut", "sear", "trigger" })
         {
             var solid = CadTourSolids.Remaining(session.Document, AccelMesh.Require(session.Document, name).Id).Single();
             var health = MeshHealth.Measure(solid);
@@ -64,7 +65,9 @@ internal static class AccelChecks
         if (capsuleArmed.Min.Z - capsuleFired.Min.Z < AccelSpec.CapsuleExpand * 0.6f)
             failures.Add("capsule did not expand when the accelerator fired");
         if (pinFired.Min.Y - pinArmed.Min.Y < AccelSpec.PinWithdraw * 0.6f)
-            failures.Add("retaining pins did not withdraw");
+            failures.Add("sear pins did not withdraw");
+        if (AccelSpec.NutAdvantage < 3.0f || AccelSpec.TriggerAdvantage < 2.0f)
+            failures.Add("sear mechanical advantage is too small for a hair-trigger release");
         if (springArmed.Min.Z - springFired.Min.Z < 0.003f)
             failures.Add("accelerator spring did not extend");
 

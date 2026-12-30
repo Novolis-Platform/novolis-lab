@@ -30,13 +30,13 @@ internal static class AccelHud
     public static string Caption(AccelState state)
     {
         if (state.Armed)
-            return "The thick steel door is held open. Cabin pressure keeps the capsule compressed and the pins on the cocked spring.";
+            return "The thick steel door is held open. Cabin pressure keeps the capsule compressed, the nut on the cocked spring, and the sear on the nut.";
         if (state.Expand < 1f)
-            return "Ambient pressure has fallen. The sealed capsule is expanding.";
+            return "Ambient pressure has fallen. The sealed capsule is expanding and pulling the hair trigger.";
         if (state.Pins < 1f)
-            return "The expanding capsule is withdrawing the retaining pins.";
+            return "The trigger is lifting the sear. The nut is starting to turn.";
         if (state.Fire < 1f)
-            return "The pins are clear. The spring is driving the plunger into the steel door.";
+            return "The nut is free. The spring is driving the plunger into the steel door.";
         return "The plunger has pushed the thick steel door shut. Recock after pressure is restored.";
     }
 

@@ -7,6 +7,7 @@ internal sealed class LabSlam
 {
     private readonly LabMeasurements _lab;
     private readonly bool _magnetArmed;
+    private bool _magnetReleased;
     private double _capsuleM;
     private double _pinM;
     private double _pinV;
@@ -38,7 +39,7 @@ internal sealed class LabSlam
     {
         var sensePa = aftPa;
         var capsuleForce = (_lab.CapsuleAreaM2 * (LabAir.CabinFillPa - sensePa));
-        var pinResist = LabAir.PinFriction * _lab.SpringArmedForceN;
+        var pinResist = _lab.SearReleaseN;
         if (_pinM < AccelImport.PinWithdraw)
         {
             var pinAcc = (capsuleForce - pinResist) / Math.Max(_lab.PinMassKg + _lab.CapsuleMassKg, 1e-4);
@@ -58,17 +59,19 @@ internal sealed class LabSlam
             _plungerM = Math.Clamp(_plungerM + _plungerV * dt, 0.0, AccelImport.Stroke);
         }
 
-        var plungerForce = pinsClear ? _lab.SpringArmedForceN * Math.Max(0.0, 1.0 - _plungerM / AccelImport.Stroke) : 0.0;
+        var strikeN = pinsClear ? _lab.SpringArmedForceN : 0.0;
+        if (_magnetArmed && strikeN >= _lab.MagnetHoldN)
+            _magnetReleased = true;
         var hingeClose = _lab.HingeCount * _lab.HingeRateNmPerRad * (_angle + LabAir.HingePreloadRad);
         var magnetTorque = _lab.MagnetHoldN * _lab.LeafArmM;
-        var magnetHolds = _magnetArmed && _angle > 1.40 && plungerForce < _lab.MagnetHoldN && hingeClose < magnetTorque;
+        var magnetHolds = _magnetArmed && !_magnetReleased && _angle > 1.40 && hingeClose < magnetTorque;
         if (magnetHolds)
         {
             _omega = 0.0;
         }
         else
         {
-            var plungerTorque = _plungerM > 0.0 && _angle > 0.02 ? plungerForce * _lab.LeafArmM : 0.0;
+            var plungerTorque = _plungerM > 0.0 && _plungerM < AccelImport.Stroke && _angle > 0.02 ? strikeN * _lab.LeafArmM : 0.0;
             var pressureTorque = (cabinPa - aftPa) * _lab.LeafAreaM2 * _lab.LeafArmM * Math.Sin(_angle);
             var drive = plungerTorque + pressureTorque - hingeClose;
             if (Math.Abs(_omega) < 1e-6 && Math.Abs(drive) <= _lab.HingeFrictionNm)
