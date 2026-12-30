@@ -38,7 +38,7 @@ internal static class IrisImport
                 Guid.NewGuid(),
                 definition.Id,
                 "iris",
-                [RigSpec.IrisOriginX, RigSpec.AxisY + RigSpec.IrisSpindleDrop, RigSpec.IrisStationZ],
+                [RigSpec.IrisOriginX, RigSpec.AxisY + RigSpec.IrisSpindleDrop, RigSpec.IrisModuleZ],
                 members)
             {
                 Position = position,

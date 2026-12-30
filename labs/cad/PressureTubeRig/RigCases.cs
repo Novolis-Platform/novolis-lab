@@ -39,8 +39,8 @@ internal static class RigCases
             "Self-closing ball-bearing hinges with the magnet released",
             ok,
             ok
-                ? $"Released hinges closed the leaf in {last.TimeS:0.00} s. Measured close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m against ball-bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m and gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m."
-                : $"Hinge close incomplete: leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}, time {last.TimeS:0.00} s, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m.");
+                ? $"Released hinges closed the leaf in {last.TimeS:0.00} s. Measured close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m against ball-bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m. Seated gasket crush is {lab.Measurements.GasketCrushNm:0.00} N·m and opposes the last squeeze."
+                : $"Hinge close incomplete: leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}, time {last.TimeS:0.00} s, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m, seated gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m.");
     }
 
     private static RigCaseResult Witness()
@@ -93,7 +93,7 @@ internal static class RigCases
         var hoop = HoopMPa((float)((last.CabinPa - last.AftPa) / 1000.0));
         var massLeft = tube.Decompression.InitialMassKg - tube.Decompression.FinalMassKg;
         var closed = last.DoorOpen <= 0.02;
-        var insideHeld = !closed || Math.Abs(last.CabinPa - LabAir.CabinFillPa) < 3000.0;
+        var insideHeld = closed && Math.Abs(last.CabinPa - LabAir.CabinFillPa) < 3000.0;
         var ok = last.AftPa < first.AftPa - 20000.0 && massLeft > 1.0 && hoop < RigSpec.SteelYieldMPa && insideHeld;
         return new RigCaseResult(
             tube.Id + "-vacuum",

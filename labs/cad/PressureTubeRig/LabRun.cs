@@ -172,7 +172,10 @@ internal static class LabRun
             }
 
             if (t > OpenHatchS + 0.2 && slam.State(gas.Fault.PressurePa).Dogged)
+            {
+                samples.Add(Capture(t, gas, slam, hinged: true, slam.State(gas.Fault.PressurePa).Open));
                 break;
+            }
         }
 
         if (samples.Count == 0)

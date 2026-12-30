@@ -11,7 +11,7 @@ internal static class ClosureAssemblies
         var z = RigSpec.SlamStationZ;
         var y = RigSpec.WalkwayTop + RigSpec.SlamClearH * 0.5f;
         AddBulkhead(session, "bulkhead-slam", z, RigSpec.SlamClearW, RigSpec.SlamClearH, y);
-        AddRectGasket(session, "slam-gasket", RigSpec.SlamClearW, RigSpec.SlamClearH, y, z + 0.028f, "slam-shut");
+        AddRectGasket(session, "slam-gasket", RigSpec.SlamClearW, RigSpec.SlamClearH, y, z + 0.028f, "slam-shut", 0f);
         RigMeshes.Add(session, "slam-leaf",
             RigMeshes.RoundedLeaf(new Vector3(0f, y, z + 0.055f), RigSpec.SlamClearW + 0.08f, RigSpec.SlamClearH + 0.08f,
                 RigSpec.SlamLeafT, RigSpec.SlamCornerR, 6),
@@ -84,26 +84,99 @@ internal static class ClosureAssemblies
         var y = RigSpec.WalkwayTop + RigSpec.SlidingClearH * 0.5f;
         AddBulkhead(session, "bulkhead-sliding", z, RigSpec.SlidingClearW, RigSpec.SlidingClearH, y, x);
         session.Add(Body.Box(RigSpec.SlidingClearW * 2f + 0.10f, 0.10f, 0.07f, "slide-guide", [0.32f, 0.34f, 0.36f])
-            .Move(x, y + RigSpec.SlidingClearH * 0.5f + 0.08f, z + 0.22f), "slide-guide");
+            .Move(x, y + RigSpec.SlidingClearH * 0.5f + 0.08f, RigSpec.SlidingLeafZ), "slide-guide");
         session.Tag("slide-guide", "double-sliding");
+        AddRectGasket(session, "slide-gasket", RigSpec.SlidingClearW, RigSpec.SlidingClearH, y, RigSpec.SlidingGasketZ, "double-sliding", x);
+        session.Add(Body.Box(0.024f, 0.012f, RigSpec.SlidingClearH + 0.04f, "slide-gasket-meeting", [0.18f, 0.18f, 0.16f])
+            .Move(x, y, RigSpec.SlidingGasketZ), "slide-gasket-meeting");
+        session.Material("slide-gasket-meeting", "elastomer");
+        session.Tag("slide-gasket-meeting", "double-sliding", "gasket");
         foreach (var side in new[] { -1, 1 })
         {
             var leaf = side < 0 ? "slide-leaf-port" : "slide-leaf-starboard";
             RigMeshes.Add(session, leaf,
-                RigMeshes.SteppedLeaf(new Vector3(x + side * RigSpec.SlidingClearW * 0.25f, y, z + 0.22f),
+                RigMeshes.SteppedLeaf(new Vector3(x + side * RigSpec.SlidingClearW * 0.25f, y, RigSpec.SlidingLeafZ),
                     RigSpec.SlidingClearW * 0.5f + 0.02f, RigSpec.SlidingClearH + 0.02f, RigSpec.SlidingLeafT, side),
                 [0.40f, 0.54f, 0.60f], "steel", "double-sliding", "leaf");
             var seat = side < 0 ? "slide-seat-port" : "slide-seat-starboard";
             session.Add(Body.Box(0.05f, 0.06f, RigSpec.SlidingClearH, seat, [0.20f, 0.20f, 0.18f])
-                .Move(x + side * (RigSpec.SlidingClearW * 0.5f + 0.025f), y, z + 0.16f), seat);
+                .Move(x + side * (RigSpec.SlidingClearW * 0.5f + 0.025f), y, RigSpec.SlidingLeafZ - 0.06f), seat);
             session.Material(seat, "elastomer");
             session.Tag(seat, "double-sliding", "gasket");
             var dog = side < 0 ? "slide-dog-port" : "slide-dog-starboard";
             session.Add(Body.Box(0.10f, 0.10f, 0.04f, dog, [0.30f, 0.32f, 0.34f])
-                .Move(x + side * (RigSpec.SlidingClearW * 0.5f + 0.05f), y + RigSpec.SlidingClearH * 0.5f + 0.035f, z + 0.26f), dog);
+                .Move(x + side * (RigSpec.SlidingClearW * 0.5f + 0.05f), y + RigSpec.SlidingClearH * 0.5f + 0.035f, RigSpec.SlidingLeafZ + 0.04f), dog);
             session.Tag(dog, "double-sliding", "dog");
         }
     }
+
+    public static void AddIrisSeals(CadSession session)
+    {
+        var solids = CadTourSolids.Remaining(session.Document);
+        var leaves = IrisPlate.SortedLeaves(solids);
+        if (leaves.Count < 2)
+            return;
+
+        var center = new Vector3(RigSpec.IrisOriginX, RigSpec.AxisY, RigSpec.IrisModuleZ);
+        var leafOuter = 0f;
+        var z0 = float.PositiveInfinity;
+        var z1 = float.NegativeInfinity;
+        foreach (var leaf in leaves)
+        {
+            var box = SealProbe.Bounds(leaf);
+            z0 = MathF.Min(z0, box.Min.Z);
+            z1 = MathF.Max(z1, box.Max.Z);
+            foreach (var vertex in leaf.Vertices)
+            {
+                var radius = MathF.Sqrt((vertex.X - center.X) * (vertex.X - center.X) + (vertex.Y - center.Y) * (vertex.Y - center.Y));
+                leafOuter = MathF.Max(leafOuter, radius);
+            }
+        }
+
+        var adapter = solids.FirstOrDefault(solid => solid.Name == "iris-adapter");
+        var adapterInner = RigSpec.IrisHousingRadius - 0.018f;
+        if (adapter is not null)
+        {
+            var minR = float.PositiveInfinity;
+            foreach (var vertex in adapter.Vertices)
+            {
+                var radius = MathF.Sqrt((vertex.X - center.X) * (vertex.X - center.X) + (vertex.Y - center.Y) * (vertex.Y - center.Y));
+                minR = MathF.Min(minR, radius);
+            }
+
+            adapterInner = minR;
+        }
+
+        var gasketZ0 = z0 - 0.002f;
+        var gasketZ1 = z1 + 0.002f;
+        RigMeshes.Add(session, "iris-housing-gasket",
+            RigMeshes.Ring(adapterInner + 0.004f, MathF.Max(0.20f, leafOuter - 0.020f), gasketZ1 - gasketZ0,
+                new Vector3(center.X, center.Y, 0.5f * (gasketZ0 + gasketZ1)), RigSpec.ShellSlices),
+            [0.12f, 0.12f, 0.11f], "elastomer", "iris", "gasket");
+
+        for (var i = 0; i < leaves.Count; i++)
+        {
+            var a = leaves[i];
+            var b = leaves[(i + 1) % leaves.Count];
+            var gap = SealProbe.MeshGap(a, b);
+            if (gap <= RigSpec.GasketSqueezeM)
+                continue;
+
+            var aa = MathF.Atan2(Centroid(a).Y - center.Y, Centroid(a).X - center.X);
+            var ba = MathF.Atan2(Centroid(b).Y - center.Y, Centroid(b).X - center.X);
+            var mid = MathF.Atan2(MathF.Sin(aa) + MathF.Sin(ba), MathF.Cos(aa) + MathF.Cos(ba));
+            var aBox = SealProbe.Bounds(a);
+            var bBox = SealProbe.Bounds(b);
+            var name = "iris-petal-gasket-" + i.ToString("00");
+            RigMeshes.Add(session, name,
+                RigMeshes.RadialGasket(center, mid, 0.020f, leafOuter + 0.008f, 0.024f,
+                    MathF.Min(aBox.Min.Z, bBox.Min.Z) - 0.001f, MathF.Max(aBox.Max.Z, bBox.Max.Z) + 0.001f),
+                [0.12f, 0.12f, 0.11f], "elastomer", "iris", "gasket");
+        }
+    }
+
+    private static Vector3 Centroid(CadTourSolid solid) =>
+        solid.Vertices.Aggregate(Vector3.Zero, (sum, vertex) => sum + vertex) / solid.Vertices.Length;
 
     public static void AddIrisBulkhead(CadSession session)
     {
@@ -138,13 +211,13 @@ internal static class ClosureAssemblies
         session.Color(name, 0.50f, 0.52f, 0.48f);
     }
 
-    private static void AddRectGasket(CadSession session, string prefix, float clearW, float clearH, float y, float z, string tag)
+    private static void AddRectGasket(CadSession session, string prefix, float clearW, float clearH, float y, float z, string tag, float originX)
     {
         const float band = 0.040f;
         const float thick = 0.012f;
         void Bar(string name, float w, float h, float x, float yy)
         {
-            session.Add(Body.Box(w, thick, h, name, [0.18f, 0.18f, 0.16f]).Move(x, yy, z), name);
+            session.Add(Body.Box(w, thick, h, name, [0.18f, 0.18f, 0.16f]).Move(originX + x, yy, z), name);
             session.Material(name, "elastomer");
             session.Tag(name, tag, "gasket");
         }

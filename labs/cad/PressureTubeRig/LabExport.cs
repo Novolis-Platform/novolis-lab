@@ -94,7 +94,7 @@ internal static class LabExport
         var md = new StringBuilder();
         md.AppendLine("# Pressure tube laboratory report");
         md.AppendLine();
-        md.AppendLine("This run is a laboratory model of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the integrated forces leave it. The outside chamber is pumped toward vacuum while the inside is held at 1 atm by the plant-air regulator. That regulated hold lasts 5 s. The regulator is then isolated for 5 s so makeup cannot hide a leak. After that the inside pressure is raised slowly toward 2 atm from the charged bottle while the outside stays under vacuum. A separate slam-shut run opens the fault chamber to a 200 Pa sink through the slam opening. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. The gauge reconstruction uses that same state, so it is an internal consistency check. Geometric leak area is the integral of the open mesh gap along the sampled CAD seal path, after the 1.50 mm squeeze allowance. Slam and sliding leaf stress use a simply supported Navier plate on the mesh bounds. Iris petals use the measured radial span and the free circumferential width after neighbour overlap. These are screening numbers, not a contact finite-element analysis.");
+        md.AppendLine("This run is a laboratory model of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the integrated forces leave it. The outside chamber is pumped toward vacuum while the inside is held at 1 atm by the plant-air regulator. That regulated hold lasts 5 s. The regulator is then isolated for 5 s so makeup cannot hide a leak. After that the inside pressure is raised slowly toward 2 atm from the charged bottle while the outside stays under vacuum. A separate slam-shut run opens the fault chamber to a 200 Pa sink through the slam opening. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. The gauge reconstruction uses that same state, so it is an internal consistency check. Geometric leak area is the integral of the open mesh gap along the sampled CAD seal path, after the 1.50 mm squeeze allowance. Slam and sliding leaf stress use a simply supported Navier plate on the mesh bounds. Iris petals use the measured radial span and the free circumferential width after bearing neighbour overlap. Plan overlap is reported separately from Z mesh gap. These are screening numbers, not a contact finite-element analysis.");
         md.AppendLine();
         md.AppendLine("## Instruments");
         md.AppendLine();
@@ -140,7 +140,7 @@ internal static class LabExport
         md.AppendLine($"| Released close time | {lab.LastHingeClose.TimeS:0.00} s |");
         md.AppendLine($"| Released leaf open | {lab.LastHingeClose.Slam.Open:0.00} |");
         md.AppendLine();
-        md.AppendLine("The close time is the rigid-body result of the measured torsion springs against the reported bearing friction and the gasket crush torque in the last squeeze. It does not include stop impact.");
+        md.AppendLine("Gasket crush torque is the seated elastomer force times the leaf arm. It opposes the last squeeze. Dogs latch only after the leaf reaches the squeeze angle. The close time is the rigid-body result of the measured torsion springs, bearing friction, and that crush ramp. It does not include stop impact.");
         md.AppendLine();
         md.AppendLine("## Slam-shut sudden breach");
         md.AppendLine();
@@ -198,15 +198,17 @@ internal static class LabExport
         var hinges = cases.First(item => item.Id == "hinge-close");
         md.AppendLine(hinges.Ok
             ? "The self-closing ball-bearing hinges close the leaf when the magnet is released. That ordinary close is a measured hinge-spring result."
-            : "The self-closing ball-bearing hinges did not seat the leaf after the magnet was released.");
+            : $"The self-closing ball-bearing hinges did not seat the leaf after the magnet was released. Close torque is {lab.Measurements.HingeCloseTorqueNm:0.00} N·m. Seated gasket crush is {lab.Measurements.GasketCrushNm:0.00} N·m and opposes the last squeeze.");
         md.AppendLine();
         md.AppendLine(slam.Ok
             ? "The slam-shut seated during a slow pump-down. Both chambers fall together until the leaf closes. That does not establish a sudden-breach closure."
             : "The slam-shut did not seat during the slow pump-down. The capsule, sear, plunger, and leaf stayed where the measured forces left them.");
         md.AppendLine();
+        md.AppendLine($"The sudden-breach run ended with inside {lab.LastBreach.CabinPa / 1000.0:0.00} kPa. A slow pump-down result is not emergency-closure evidence.");
+        md.AppendLine();
         md.AppendLine("A stable regulated hold is not an airtight-door result. The isolated-hold traces, geometric leak areas, and regulator makeup are the leak record. No acceptance leak rate is applied, so leak cases stay measured.");
         md.AppendLine();
-        md.AppendLine("Iris leaf screening now covers all 24 leaves. The worst simply supported plate on a leaf mesh bound is reported separately from leaf 01. That plate model does not include overlapping petal support.");
+        md.AppendLine("The earlier 219 mm iris path mixed the Books frame seals, which sit 114.6 mm from the leaves, with neighbour fallback stations. The current path follows the petal gaskets, the housing gasket, and the adapter. Neighbour petals overlap in plan and remain 4.167 mm or 37.500 mm apart in Z, so that plan overlap is not a compressed steel bearing. Iris leaf screening uses the measured radial span and the free circumferential width after bearing overlap, at the measured chamber difference and at prescribed 100 kPa and 200 kPa. Centre boss, locks, and frame contact stay outside that plate model.");
         md.AppendLine();
         md.AppendLine($"After the regulated hold, the double-sliding tube had inside {lab.Sliding.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastHold.AftPa / 1000.0:0.00} kPa. After the ramp it had inside {lab.Sliding.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastOverpressure.AftPa / 1000.0:0.00} kPa. The iris tube had inside {lab.Iris.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastHold.AftPa / 1000.0:0.00} kPa after the regulated hold, and inside {lab.Iris.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastOverpressure.AftPa / 1000.0:0.00} kPa after the ramp.");
         md.AppendLine();

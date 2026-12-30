@@ -345,6 +345,36 @@ internal static class AirlockProof
             yield return Finding("slide-seat-" + leaf.Name, "double-sliding", leaf.Name + " seat", gap.Contact, gap.Detail);
         }
 
+        var gaskets = SealProbe.Named(solids, "slide-gasket");
+        if (gaskets.Count < 5)
+            yield return Fail("slide-gasket", "double-sliding", "Sliding frame gasket", "The sliding frame gasket or meeting seal is missing.");
+        else
+        {
+            var contacts = new List<string>();
+            var gasketOk = true;
+            foreach (var gasket in gaskets)
+            {
+                var leaf = gasket.Name.Contains("starboard", StringComparison.OrdinalIgnoreCase) ? starboard : port;
+                if (gasket.Name.Contains("meeting", StringComparison.OrdinalIgnoreCase)
+                    || gasket.Name.Contains("top", StringComparison.OrdinalIgnoreCase)
+                    || gasket.Name.Contains("bottom", StringComparison.OrdinalIgnoreCase))
+                {
+                    var portGap = SealProbe.Measure(port, gasket);
+                    var starGap = SealProbe.Measure(starboard, gasket);
+                    gasketOk &= portGap.Contact && starGap.Contact;
+                    contacts.Add(portGap.Detail);
+                    contacts.Add(starGap.Detail);
+                    continue;
+                }
+
+                var gap = SealProbe.Measure(leaf, gasket);
+                gasketOk &= gap.Contact;
+                contacts.Add(gap.Detail);
+            }
+
+            yield return Finding("slide-gasket", "double-sliding", "Sliding frame gasket", gasketOk, string.Join(" ", contacts));
+        }
+
         foreach (var load in Loads(lab.Sliding))
         {
             yield return PlateFinding("slide-port", "double-sliding", port, load.KPa, load.Name);
@@ -394,8 +424,14 @@ internal static class AirlockProof
             covered.Detail + " Sample coverage is not a continuous compressed seal.",
             covered.Ok ? "measured" : "fail");
 
+        var overlap = IrisOverlapFinding(leaves);
+        yield return overlap;
+
         var seals = document.Entities.Count(entity =>
-            entity.Name is not null && entity.Name.Contains("seal", StringComparison.OrdinalIgnoreCase));
+            entity.Name is not null
+            && (entity.Name.Contains("seal", StringComparison.OrdinalIgnoreCase)
+                || entity.Name.Contains("iris-housing-gasket", StringComparison.OrdinalIgnoreCase)
+                || entity.Name.Contains("iris-petal-gasket", StringComparison.OrdinalIgnoreCase)));
         yield return Finding(
             "iris-seals",
             "iris",
@@ -481,6 +517,70 @@ internal static class AirlockProof
         return Finding(id + "-" + loadName, closure, leaf.Name + " " + loadName, ok, detail, ok ? "measured" : "fail");
     }
 
+    private static AirlockFinding IrisOverlapFinding(IReadOnlyList<CadTourSolid> leaves)
+    {
+        var worstPlan = float.PositiveInfinity;
+        var worstGap = 0f;
+        var worstBearing = float.PositiveInfinity;
+        var worstName = "";
+        foreach (var leaf in leaves)
+        {
+            var frame = IrisPlate.Frame(leaf, leaves);
+            if (frame.PlanOverlapM < worstPlan)
+            {
+                worstPlan = frame.PlanOverlapM;
+                worstName = leaf.Name;
+            }
+
+            worstGap = MathF.Max(worstGap, frame.NeighborGapM);
+            worstBearing = MathF.Min(worstBearing, frame.OverlapM);
+        }
+
+        var bearing = worstBearing > 0.001f;
+        return Finding(
+            "iris-overlap",
+            "iris",
+            "Iris neighbour overlap",
+            bearing,
+            $"Worst plan overlap {worstPlan * 1000f:0.0} mm on {worstName}. Neighbour mesh gap {worstGap * 1000f:0.000} mm. Bearing overlap {worstBearing * 1000f:0.0} mm. Plan overlap without Z contact is not a compressed steel bearing.",
+            bearing ? "measured" : "fail");
+    }
+
+    private static bool InPlan(CadTourSolid leaf, Vector3 point)
+    {
+        for (var i = 0; i + 2 < leaf.Indices.Length; i += 3)
+        {
+            var a = leaf.Vertices[leaf.Indices[i]];
+            var b = leaf.Vertices[leaf.Indices[i + 1]];
+            var c = leaf.Vertices[leaf.Indices[i + 2]];
+            if (ContainsXy(point, a, b, c))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool ContainsXy(Vector3 point, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var v0x = c.X - a.X;
+        var v0y = c.Y - a.Y;
+        var v1x = b.X - a.X;
+        var v1y = b.Y - a.Y;
+        var v2x = point.X - a.X;
+        var v2y = point.Y - a.Y;
+        var dot00 = v0x * v0x + v0y * v0y;
+        var dot01 = v0x * v1x + v0y * v1y;
+        var dot02 = v0x * v2x + v0y * v2y;
+        var dot11 = v1x * v1x + v1y * v1y;
+        var dot12 = v1x * v2x + v1y * v2y;
+        var denom = dot00 * dot11 - dot01 * dot01;
+        if (MathF.Abs(denom) < 1e-12f)
+            return false;
+        var u = (dot11 * dot02 - dot01 * dot12) / denom;
+        var v = (dot00 * dot12 - dot01 * dot02) / denom;
+        return u >= -1e-5f && v >= -1e-5f && u + v <= 1.00001f;
+    }
+
     private static (bool Ok, string Detail) BoreCovered(IReadOnlyList<CadTourSolid> leaves, float stationZ)
     {
         var samples = 0;
@@ -490,11 +590,11 @@ internal static class AirlockProof
         {
             var localX = ix * 0.18f;
             var y = RigSpec.AxisY + iy * 0.18f;
-            if (localX * localX + (y - RigSpec.AxisY) * (y - RigSpec.AxisY) > 0.85f * 0.85f)
+            if (localX * localX + (y - RigSpec.AxisY) * (y - RigSpec.AxisY) > RigSpec.IrisBoreRadius * RigSpec.IrisBoreRadius)
                 continue;
             samples++;
             var point = new Vector3(RigSpec.IrisOriginX + localX, y, stationZ);
-            if (leaves.Any(leaf => ContainsAabb(leaf, point, 0.04f)))
+            if (leaves.Any(leaf => InPlan(leaf, point)))
                 covered++;
         }
 
@@ -556,7 +656,7 @@ internal static class AirlockProof
         var worstName = "";
         var maxStress = 0f;
         var maxDeflection = 0f;
-        var worstFrame = new IrisPlateFrame(0f, 0f, 0f, 0f, 0);
+        var worstFrame = new IrisPlateFrame(0f, 0f, 0f, 0f, 0, 0f, 0f);
         foreach (var leaf in leaves)
         {
             var frame = IrisPlate.Frame(leaf, leaves);
@@ -569,7 +669,7 @@ internal static class AirlockProof
                 "iris",
                 leaf.Name + " " + loadName,
                 okLeaf,
-                $"{loadName}: Navier plate on measured radial {frame.RadialSpanM:0.000} m and free width {frame.FreeWidthM:0.000} m after {frame.OverlapM * 1000f:0.0} mm neighbour overlap, thickness {frame.ThicknessM * 1000f:0.0} mm, δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa.",
+                $"{loadName}: Navier plate on measured radial {frame.RadialSpanM:0.000} m and free width {frame.FreeWidthM:0.000} m after {frame.OverlapM * 1000f:0.0} mm bearing overlap, plan overlap {frame.PlanOverlapM * 1000f:0.0} mm, neighbour mesh gap {frame.NeighborGapM * 1000f:0.000} mm, thickness {frame.ThicknessM * 1000f:0.0} mm, δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa.",
                 okLeaf ? "measured" : "fail");
             if (plate.MaxStressMPa >= maxStress)
             {
@@ -589,12 +689,14 @@ internal static class AirlockProof
             "iris",
             "Iris leaves " + loadName,
             ok,
-            $"24 leaves at {deltaKPa:0.00} kPa. Each petal is a simply supported Navier plate on the measured radial span and the free circumferential width after neighbour overlap. Worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, overlap {worstFrame.OverlapM * 1000f:0.0} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Centre boss, locks, and frame contact are still outside this plate model. This is not a contact FEA.",
+            $"24 leaves at {deltaKPa:0.00} kPa. Each petal is a simply supported Navier plate on the measured radial span and the free circumferential width after bearing neighbour overlap. Worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Centre boss, locks, and frame contact are still outside this plate model. This is not a contact FEA.",
             ok ? "measured" : "fail");
     }
 
     private static IEnumerable<(string Name, float KPa)> Loads(TubeRun tube)
     {
+        yield return ("design-100", 100f);
+        yield return ("design-200", 200f);
         yield return ("vacuum", (float)tube.PeakVacuumDeltaKPa);
         yield return ("overpressure", (float)tube.PeakOverpressureDeltaKPa);
     }
@@ -677,10 +779,10 @@ internal static class AirlockProof
             "Self-closing ball-bearing hinges",
             ok,
             ok
-                ? $"Three ball-bearing hinges carry {lab.Measurements.HingeCount} torsion springs. Measured ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, spring wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, mean diameter {lab.Measurements.HingeSpringMeanDiameterM * 1000.0:0.00} mm, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m, gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m. Released hinges seated the leaf in {lab.LastHingeClose.TimeS:0.00} s."
+                ? $"Three ball-bearing hinges carry {lab.Measurements.HingeCount} torsion springs. Measured ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, spring wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, mean diameter {lab.Measurements.HingeSpringMeanDiameterM * 1000.0:0.00} mm, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m, seated gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m opposing the last squeeze. Released hinges seated the leaf in {lab.LastHingeClose.TimeS:0.00} s."
                 : missing.Count > 0
                     ? "Missing hinge solids: " + string.Join(", ", missing.Take(8))
-                    : $"Hinge measurement or close failed. Ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m, leaf open {lab.LastHingeClose.Slam.Open:0.00}.");
+                    : $"Hinge measurement or close failed. Ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m, seated gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m, leaf open {lab.LastHingeClose.Slam.Open:0.00}.");
     }
 
     private static AirlockFinding ProveWitness()

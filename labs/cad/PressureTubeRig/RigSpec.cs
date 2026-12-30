@@ -40,6 +40,8 @@ internal static class RigSpec
     public const float SlidingClearH = 1.985f;
     public const float SlidingLeafT = 0.060f;
     public const float SlidingStationZ = 0.00f;
+    public const float SlidingLeafZ = SlidingStationZ + 0.055f;
+    public const float SlidingGasketZ = SlidingStationZ + 0.028f;
 
     public const float SlamClearW = 1.00f;
     public const float SlamClearH = 1.90f;
@@ -74,6 +76,7 @@ internal static class RigSpec
     public const float SlamHingeBearingPreloadN = 80f;
 
     public const float IrisStationZ = 0.00f;
+    public const float IrisModuleZ = 0.032f;
     public const float IrisHousingRadius = 1.6415f;
     public const float IrisBoreRadius = 1.00f;
     public const float IrisDepth = 0.171f;

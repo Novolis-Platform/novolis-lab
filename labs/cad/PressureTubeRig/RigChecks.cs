@@ -43,7 +43,9 @@ internal static class RigChecks
                      "slam-hinge-lower-spring-00", "slam-magnet", "slam-keeper",
                      "slam-magnet-pad",
                      "bulkhead-sliding", "slide-leaf-port", "slide-leaf-starboard",
-                     "bulkhead-iris", "iris-adapter",
+                     "slide-gasket-top", "slide-gasket-bottom", "slide-gasket-port", "slide-gasket-starboard",
+                     "slide-gasket-meeting",
+                     "bulkhead-iris", "iris-adapter", "iris-housing-gasket",
                  })
             Need(name);
 

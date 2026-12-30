@@ -65,7 +65,14 @@ internal sealed class LabSlam
         var hingeClose = _lab.HingeCount * _lab.HingeRateNmPerRad * (_angle + LabAir.HingePreloadRad);
         var magnetTorque = _lab.MagnetHoldN * _lab.LeafArmM;
         var magnetHolds = _magnetArmed && !_magnetReleased && _angle > 1.40 && hingeClose < magnetTorque;
-        if (magnetHolds)
+        var contactRad = 0.012 / Math.Max(_lab.LeafArmM, 1e-3);
+        var seatRad = RigSpec.GasketSqueezeM / Math.Max(_lab.LeafArmM, 1e-3);
+        if (_dogs)
+        {
+            _angle = 0.0;
+            _omega = 0.0;
+        }
+        else if (magnetHolds)
         {
             _omega = 0.0;
         }
@@ -73,9 +80,8 @@ internal sealed class LabSlam
         {
             var plungerTorque = _plungerM > 0.0 && _plungerM < AccelImport.Stroke && _angle > 0.02 ? strikeN * _lab.LeafArmM : 0.0;
             var pressureTorque = (cabinPa - aftPa) * _lab.LeafAreaM2 * _lab.LeafArmM * Math.Sin(_angle);
-            var contactRad = 0.012 / Math.Max(_lab.LeafArmM, 1e-3);
             var crushTorque = _angle < contactRad ? _lab.GasketCrushNm * (1.0 - _angle / contactRad) : 0.0;
-            var drive = plungerTorque + pressureTorque - hingeClose - crushTorque;
+            var drive = -plungerTorque - pressureTorque - hingeClose + crushTorque;
             if (Math.Abs(_omega) < 1e-6 && Math.Abs(drive) <= _lab.HingeFrictionNm)
             {
                 _omega = 0.0;
@@ -97,7 +103,7 @@ internal sealed class LabSlam
             }
         }
 
-        if (_angle <= 0.005)
+        if (_angle <= seatRad)
             _dogs = true;
     }
 }

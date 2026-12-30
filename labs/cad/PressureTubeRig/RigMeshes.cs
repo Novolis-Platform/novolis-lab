@@ -180,6 +180,37 @@ internal static class RigMeshes
         return mesh;
     }
 
+    public static EditableMesh RadialGasket(Vector3 center, float angle, float inner, float outer, float halfWidth, float z0, float z1)
+    {
+        var mesh = new EditableMesh();
+        var radial = new Vector3(MathF.Cos(angle), MathF.Sin(angle), 0f);
+        var tangent = new Vector3(-radial.Y, radial.X, 0f);
+        Vector3 Point(float radius, float side, float z) =>
+            new(center.X + radial.X * radius + tangent.X * side, center.Y + radial.Y * radius + tangent.Y * side, z);
+
+        var corners = new[]
+        {
+            Point(inner, -halfWidth, z0), Point(outer, -halfWidth, z0), Point(outer, halfWidth, z0), Point(inner, halfWidth, z0),
+            Point(inner, -halfWidth, z1), Point(outer, -halfWidth, z1), Point(outer, halfWidth, z1), Point(inner, halfWidth, z1),
+        };
+        foreach (var corner in corners)
+            mesh.AddVertex(corner);
+
+        void Face(int a, int b, int c, int d)
+        {
+            mesh.AddTriangle(a, b, c);
+            mesh.AddTriangle(a, c, d);
+        }
+
+        Face(0, 1, 2, 3);
+        Face(4, 7, 6, 5);
+        Face(0, 4, 5, 1);
+        Face(1, 5, 6, 2);
+        Face(2, 6, 7, 3);
+        Face(3, 7, 4, 0);
+        return mesh;
+    }
+
     public static void Add(Novolis.Cad.Query.CadSession session, string name, EditableMesh mesh, float[] color, string material, params string[] tags)
     {
         session.AddMesh(name, mesh.Vertices, mesh.Indices, color);
