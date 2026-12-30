@@ -55,6 +55,9 @@ internal static class LabMeasure
         var hingeCount = SlamHinge.Stations.Length;
         var hingeClose = hingeCount * hingeRate * (Math.PI * 0.5 + LabAir.HingePreloadRad);
         var hingeFriction = hingeCount * LabAir.BallBearingMu * LabAir.BearingPreloadN * pinRadius;
+        var gasketLand = 2.0 * (RigSpec.SlamClearW + RigSpec.SlamClearH) * 0.040;
+        var gasketStrain = RigSpec.GasketSqueezeM / 0.012;
+        var gasketCrush = RigSpec.GasketModulusMPa * 1_000_000.0 * gasketStrain * gasketLand * leafArm;
         var nutPinBox = SealProbe.Bounds(nutPin);
         var searBox = SealProbe.Bounds(sear);
         var triggerBox = SealProbe.Bounds(trigger);
@@ -104,7 +107,8 @@ internal static class LabMeasure
             springMean,
             hingeRate,
             hingeClose,
-            hingeFriction);
+            hingeFriction,
+            gasketCrush);
     }
 
     private static TubePlant MeasureTube(
@@ -150,10 +154,18 @@ internal static class LabMeasure
     private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) SlamLeak(IReadOnlyList<CadTourSolid> solids)
     {
         var leaf = Require(solids, "slam-leaf");
-        var gaps = SealProbe.Named(solids, "slam-gasket").Select(seat => SealProbe.Measure(leaf, seat)).ToArray();
-        var gap = gaps.Length == 0 ? 0.012 : gaps.Max(item => item.GapM);
-        var perimeter = 2.0 * (RigSpec.SlamClearW + RigSpec.SlamClearH);
-        return LeakFromGap(gap, perimeter);
+        var paths = new List<SealPath>();
+        foreach (var seat in SealProbe.Named(solids, "slam-gasket"))
+        {
+            var box = SealProbe.Bounds(seat);
+            var mid = (box.Min + box.Max) * 0.5f;
+            var stations = box.Max.X - box.Min.X >= box.Max.Y - box.Min.Y
+                ? SealProbe.LineStations(new Vector3(box.Min.X, mid.Y, mid.Z), new Vector3(box.Max.X, mid.Y, mid.Z), 24)
+                : SealProbe.LineStations(new Vector3(mid.X, box.Min.Y, mid.Z), new Vector3(mid.X, box.Max.Y, mid.Z), 24);
+            paths.Add(SealProbe.Trace(stations, leaf, seat));
+        }
+
+        return FromPath(SealProbe.Combine(paths));
     }
 
     private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) SlidingLeak(IReadOnlyList<CadTourSolid> solids)
@@ -162,42 +174,82 @@ internal static class LabMeasure
         var starboard = Require(solids, "slide-leaf-starboard");
         var seatPort = Require(solids, "slide-seat-port");
         var seatStarboard = Require(solids, "slide-seat-starboard");
-        var gap = new[]
+        var portBox = SealProbe.Bounds(port);
+        var starBox = SealProbe.Bounds(starboard);
+        var meetX = 0.5f * (portBox.Max.X + starBox.Min.X);
+        var meetZ = 0.5f * (portBox.Min.Z + portBox.Max.Z);
+        var y0 = MathF.Max(portBox.Min.Y, starBox.Min.Y);
+        var y1 = MathF.Min(portBox.Max.Y, starBox.Max.Y);
+        var paths = new[]
         {
-            SealProbe.Measure(port, seatPort).GapM,
-            SealProbe.Measure(starboard, seatStarboard).GapM,
-            SealProbe.Measure(port, starboard).GapM,
-        }.Max();
-        var perimeter = 2.0 * (RigSpec.SlidingClearW + RigSpec.SlidingClearH) + RigSpec.SlidingClearH;
-        return LeakFromGap(gap, perimeter);
+            TraceSeat(port, seatPort),
+            TraceSeat(starboard, seatStarboard),
+            SealProbe.Trace(SealProbe.LineStations(new Vector3(meetX, y0, meetZ), new Vector3(meetX, y1, meetZ), 32), port, starboard),
+        };
+        return FromPath(SealProbe.Combine(paths));
     }
 
     private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) IrisLeak(IReadOnlyList<CadTourSolid> solids)
     {
-        var leaves = solids.Where(solid =>
-            solid.Name.Contains("leaves/leaf", StringComparison.OrdinalIgnoreCase)
-            || solid.Name.Contains("/leaf-", StringComparison.OrdinalIgnoreCase)).ToArray();
-        var gap = 0.0;
-        if (leaves.Length >= 2)
+        var leaves = IrisPlate.SortedLeaves(solids);
+        var paths = new List<SealPath>();
+        var center = new Vector3(RigSpec.IrisOriginX, RigSpec.AxisY, RigSpec.IrisStationZ);
+        if (leaves.Count >= 2)
         {
-            for (var i = 0; i < Math.Min(leaves.Length, 24); i++)
+            for (var i = 0; i < leaves.Count; i++)
             {
-                var a = SealProbe.Bounds(leaves[i]);
-                var b = SealProbe.Bounds(leaves[(i + 1) % Math.Min(leaves.Length, 24)]);
-                var dx = Math.Max(0.0, Math.Max(a.Min.X - b.Max.X, b.Min.X - a.Max.X));
-                var dy = Math.Max(0.0, Math.Max(a.Min.Y - b.Max.Y, b.Min.Y - a.Max.Y));
-                gap = Math.Max(gap, Math.Sqrt(dx * dx + dy * dy));
+                var a = leaves[i];
+                var b = leaves[(i + 1) % leaves.Count];
+                var aa = Angle(Centroid(a), center);
+                var ba = Angle(Centroid(b), center);
+                var mid = MathF.Atan2(MathF.Sin(aa) + MathF.Sin(ba), MathF.Cos(aa) + MathF.Cos(ba));
+                var inner = center + new Vector3(MathF.Cos(mid) * 0.04f, MathF.Sin(mid) * 0.04f, 0f);
+                var outer = center + new Vector3(MathF.Cos(mid) * RigSpec.IrisHousingRadius, MathF.Sin(mid) * RigSpec.IrisHousingRadius, 0f);
+                inner.Z = 0.5f * (SealProbe.Bounds(a).Min.Z + SealProbe.Bounds(a).Max.Z);
+                outer.Z = inner.Z;
+                paths.Add(SealProbe.Trace(SealProbe.LineStations(inner, outer, 20), a, b));
             }
         }
 
-        return LeakFromGap(gap, 2.0 * Math.PI * RigSpec.IrisBoreRadius);
+        var adapter = solids.FirstOrDefault(solid => solid.Name.Contains("adapter", StringComparison.OrdinalIgnoreCase)
+                                                     && solid.Name.Contains("iris", StringComparison.OrdinalIgnoreCase));
+        if (adapter is not null)
+        {
+            foreach (var leaf in leaves)
+            {
+                var z = 0.5f * (SealProbe.Bounds(leaf).Min.Z + SealProbe.Bounds(leaf).Max.Z);
+                var outer = leaf.Vertices
+                    .Select(vertex => (Vertex: vertex, Radius: MathF.Sqrt((vertex.X - center.X) * (vertex.X - center.X) + (vertex.Y - center.Y) * (vertex.Y - center.Y))))
+                    .Where(item => item.Radius > RigSpec.IrisHousingRadius - 0.12f)
+                    .OrderBy(item => Angle(item.Vertex, center))
+                    .Select(item => new Vector3(item.Vertex.X, item.Vertex.Y, z))
+                    .ToArray();
+                if (outer.Length >= 2)
+                    paths.Add(SealProbe.Trace(outer, leaf, adapter));
+            }
+        }
+
+        return FromPath(SealProbe.Combine(paths));
     }
 
-    private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) LeakFromGap(double gapM, double perimeterM)
+    private static SealPath TraceSeat(CadTourSolid leaf, CadTourSolid seat)
     {
-        var open = Math.Max(0.0, gapM - RigSpec.GasketSqueezeM);
-        return (gapM, open, perimeterM, perimeterM * open);
+        var box = SealProbe.Bounds(seat);
+        var mid = (box.Min + box.Max) * 0.5f;
+        return SealProbe.Trace(
+            SealProbe.LineStations(new Vector3(mid.X, box.Min.Y, mid.Z), new Vector3(mid.X, box.Max.Y, mid.Z), 32),
+            leaf,
+            seat);
     }
+
+    private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) FromPath(SealPath path) =>
+        (path.MaxGapM, path.OpenGapM, path.PerimeterM, path.AreaM2);
+
+    private static Vector3 Centroid(CadTourSolid solid) =>
+        solid.Vertices.Aggregate(Vector3.Zero, (sum, vertex) => sum + vertex) / solid.Vertices.Length;
+
+    private static float Angle(Vector3 point, Vector3 center) =>
+        MathF.Atan2(point.Y - center.Y, point.X - center.X);
 
     private static CadTourSolid Require(IReadOnlyList<CadTourSolid> solids, string name) =>
         SealProbe.Find(solids, name) ?? throw new InvalidOperationException("Laboratory measurement is missing " + name + ".");

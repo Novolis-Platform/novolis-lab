@@ -24,6 +24,7 @@ internal static class LabExport
         }
 
         written.Add(WriteCsv(Path.Combine(outDir, "hinge-close.csv"), lab.HingeClose));
+        written.Add(WriteCsv(Path.Combine(outDir, "slam-breach.csv"), lab.Breach));
         var report = Path.Combine(outDir, "report.md");
         File.WriteAllText(report, Markdown(lab, witness, cases, proof, written));
         written.Add(report);
@@ -93,7 +94,7 @@ internal static class LabExport
         var md = new StringBuilder();
         md.AppendLine("# Pressure tube laboratory report");
         md.AppendLine();
-        md.AppendLine("This run is a laboratory model of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the integrated forces leave it. The outside chamber is pumped toward vacuum while the inside is held at 1 atm by the plant-air regulator. That regulated hold lasts 5 s. The regulator is then isolated for 5 s so makeup cannot hide a leak. After that the inside pressure is raised slowly toward 2 atm from the charged bottle while the outside stays under vacuum. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. The gauge reconstruction uses that same state, so it is an internal consistency check. Geometric leak area is the measured contact gap, after the 1.50 mm squeeze allowance, times a nominal perimeter. It is not a traced continuous seal path. Leaf stress and deflection are a simply supported Navier plate on each leaf's mesh bounds. They are screening numbers, not a contact finite-element analysis.");
+        md.AppendLine("This run is a laboratory model of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the integrated forces leave it. The outside chamber is pumped toward vacuum while the inside is held at 1 atm by the plant-air regulator. That regulated hold lasts 5 s. The regulator is then isolated for 5 s so makeup cannot hide a leak. After that the inside pressure is raised slowly toward 2 atm from the charged bottle while the outside stays under vacuum. A separate slam-shut run opens the fault chamber to a 200 Pa sink through the slam opening. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. The gauge reconstruction uses that same state, so it is an internal consistency check. Geometric leak area is the integral of the open mesh gap along the sampled CAD seal path, after the 1.50 mm squeeze allowance. Slam and sliding leaf stress use a simply supported Navier plate on the mesh bounds. Iris petals use the measured radial span and the free circumferential width after neighbour overlap. These are screening numbers, not a contact finite-element analysis.");
         md.AppendLine();
         md.AppendLine("## Instruments");
         md.AppendLine();
@@ -103,10 +104,11 @@ internal static class LabExport
         md.AppendLine("- Gauge reconstruction from the same mass, volume, and temperature used by the model");
         md.AppendLine("- 5 s regulated hold at 1 atm inside, then 5 s isolated hold with the regulator off");
         md.AppendLine("- Slow inside ramp from 1 atm to 2 atm with vacuum outside");
+        md.AppendLine("- Slam-shut sudden breach: fault chamber opened to a 200 Pa sink through the slam opening");
         md.AppendLine();
         md.AppendLine("## Measured plant");
         md.AppendLine();
-        md.AppendLine("| Tube | Fault m³ | Protected m³ | Pump m³ | Bottle m³ | Contact gap µm | Open gap µm | Perimeter m | Geometric area mm² |");
+        md.AppendLine("| Tube | Fault m³ | Protected m³ | Pump m³ | Bottle m³ | Max path gap µm | Open gap µm | Path m | Geometric area mm² |");
         md.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
         foreach (var tube in lab.Tubes)
             md.Append("| ").Append(tube.Id).Append(" | ")
@@ -134,10 +136,15 @@ internal static class LabExport
         md.AppendLine($"| Rate per hinge | {m.HingeRateNmPerRad:0.00} N·m/rad |");
         md.AppendLine($"| Close torque at 90° | {m.HingeCloseTorqueNm:0.00} N·m |");
         md.AppendLine($"| Ball-bearing friction | {m.HingeFrictionNm:0.000} N·m |");
+        md.AppendLine($"| Gasket crush torque | {m.GasketCrushNm:0.00} N·m |");
         md.AppendLine($"| Released close time | {lab.LastHingeClose.TimeS:0.00} s |");
         md.AppendLine($"| Released leaf open | {lab.LastHingeClose.Slam.Open:0.00} |");
         md.AppendLine();
-        md.AppendLine("The close time is the rigid-body result of the measured torsion springs against the reported bearing friction. It does not include stop impact, seal crush, or a sudden pressure load.");
+        md.AppendLine("The close time is the rigid-body result of the measured torsion springs against the reported bearing friction and the gasket crush torque in the last squeeze. It does not include stop impact.");
+        md.AppendLine();
+        md.AppendLine("## Slam-shut sudden breach");
+        md.AppendLine();
+        md.AppendLine($"Open hatch, then the fault chamber is opened to a 200 Pa sink through the slam opening of {lab.Measurements.SlamOpeningAreaM2:0.000} m². End time {lab.LastBreach.TimeS:0.00} s, outside {lab.LastBreach.AftPa / 1000.0:0.00} kPa, inside {lab.LastBreach.CabinPa / 1000.0:0.00} kPa, door open {lab.LastBreach.DoorOpen:0.00}, dogs {lab.LastBreach.Slam.Dogged}. The cabin regulator stayed on.");
         md.AppendLine();
         foreach (var tube in lab.Tubes)
         {

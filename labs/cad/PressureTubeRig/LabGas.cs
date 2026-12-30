@@ -37,15 +37,20 @@ internal sealed class LabGas
 
     public double LastMakeupKgS { get; private set; }
 
+    public double LastBreachKgS { get; private set; }
+
     public double TotalMassKg => Fault.MassKg + Protected.MassKg + Bottle.MassKg + Supply.MassKg + Compressor.MassKg;
 
     public void ChargeBottle(double dt) =>
         Transfer(Compressor, Bottle, Plant.ChargeLineAreaM2, dt);
 
-    public void Step(double dt, double doorOpen, bool pumpOutside, double? insideSetpointPa, bool feedFromBottle, bool chargeBottle = false)
+    public void Step(double dt, double doorOpen, bool pumpOutside, double? insideSetpointPa, bool feedFromBottle, bool chargeBottle = false, double breachAreaM2 = 0.0)
     {
         Exchange(dt, doorOpen);
         LastMakeupKgS = 0.0;
+        LastBreachKgS = 0.0;
+        if (breachAreaM2 > 0.0)
+            Breach(dt, breachAreaM2);
         if (chargeBottle)
             ChargeBottle(dt);
         if (insideSetpointPa is double setpoint && doorOpen < 0.05)
@@ -61,6 +66,14 @@ internal sealed class LabGas
             PumpOutside(dt);
 
         Supply.AddMass(LabAir.Mass(LabAir.CabinFillPa, Supply.VolumeM3) - Supply.MassKg);
+    }
+
+    private void Breach(double dt, double areaM2)
+    {
+        var flow = LabAir.OrificeMassFlow(Fault.PressurePa, 200.0, areaM2);
+        var drawn = Math.Min(flow * dt, Fault.MassKg * 0.2);
+        Fault.AddMass(-drawn);
+        LastBreachKgS = drawn / Math.Max(dt, 1e-12);
     }
 
     private void PumpOutside(double dt)

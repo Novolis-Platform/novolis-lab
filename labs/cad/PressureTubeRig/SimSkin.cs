@@ -201,6 +201,18 @@ internal sealed class SimSkin : IDisposable
         var entity = RigPose.Require(_session.Document, source);
         RigPose.BakeMesh(_session.Document, entity);
         var plate = PlateFrame(entity);
+        if (tube == "iris")
+        {
+            var solids = CadTourSolids.Remaining(_session.Document);
+            var leaves = IrisPlate.SortedLeaves(solids);
+            var leaf = leaves.FirstOrDefault(item => string.Equals(item.Name, source, StringComparison.OrdinalIgnoreCase));
+            if (leaf is not null)
+            {
+                var iris = IrisPlate.Frame(leaf, leaves);
+                plate = (plate.Origin, plate.AxisA, plate.AxisB, plate.AxisT, iris.RadialSpanM, iris.FreeWidthM, iris.ThicknessM);
+            }
+        }
+
         if (plate.SpanA < 0.05f || plate.SpanB < 0.05f || plate.Thickness < 0.004f
             || entity.MeshVertices is not { Count: > 0 } || entity.MeshIndices is not { Count: > 2 })
         {

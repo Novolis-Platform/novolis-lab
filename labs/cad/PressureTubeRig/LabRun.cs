@@ -9,6 +9,7 @@ internal static class LabRun
     public const double IsolatedHoldS = 5.0;
     public const double ChargeS = 20.0;
     public const double RampS = 60.0;
+    public const double BreachS = 8.0;
     public const double DesignInsidePa = 202650.0;
 
     public static LabResult? Last { get; private set; }
@@ -22,7 +23,8 @@ internal static class LabRun
         var sliding = RunProtocol(measurements, measurements.Sliding, hinged: false);
         var iris = RunProtocol(measurements, measurements.Iris, hinged: false);
         var hingeClose = CloseHinges(measurements);
-        Last = new LabResult(measurements, hinged, sliding, iris, hingeClose);
+        var breach = RunBreach(measurements);
+        Last = new LabResult(measurements, hinged, sliding, iris, hingeClose, breach);
         LastWitness = LabCheck.Inspect(Last);
         return Last;
     }
@@ -142,6 +144,40 @@ internal static class LabRun
         if (t < OpenHatchS)
             return 1.0;
         return hinged ? slam!.State(gas.Fault.PressurePa).Open : 0.0;
+    }
+
+    private static LabTrace RunBreach(LabMeasurements lab)
+    {
+        var gas = new LabGas(lab.Hinged);
+        var slam = new LabSlam(lab);
+        var samples = new List<LabSample>();
+        var initial = gas.TotalMassKg;
+        const double dt = 0.001;
+        const double sampleDt = 0.02;
+        var t = 0.0;
+        var nextSample = 0.0;
+        var peak = 0.0;
+        while (t < OpenHatchS + BreachS)
+        {
+            var open = t < OpenHatchS ? 1.0 : slam.State(gas.Fault.PressurePa).Open;
+            var breach = t < OpenHatchS ? 0.0 : lab.Hinged.OpeningAreaM2;
+            gas.Step(dt, open, pumpOutside: false, insideSetpointPa: LabAir.CabinFillPa, feedFromBottle: false, breachAreaM2: breach);
+            slam.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
+            t += dt;
+            peak = Math.Max(peak, gas.Protected.PressurePa - gas.Fault.PressurePa);
+            if (t + 1e-12 >= nextSample)
+            {
+                samples.Add(Capture(t, gas, slam, hinged: true, t < OpenHatchS ? 1.0 : slam.State(gas.Fault.PressurePa).Open));
+                nextSample += sampleDt;
+            }
+
+            if (t > OpenHatchS + 0.2 && slam.State(gas.Fault.PressurePa).Dogged)
+                break;
+        }
+
+        if (samples.Count == 0)
+            samples.Add(Capture(t, gas, slam, hinged: true, slam.State(gas.Fault.PressurePa).Open));
+        return new LabTrace("slam-breach", lab, samples, initial, gas.TotalMassKg, peak, 0.0);
     }
 
     private static LabTrace CloseHinges(LabMeasurements lab)

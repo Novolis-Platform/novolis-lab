@@ -73,7 +73,9 @@ internal sealed class LabSlam
         {
             var plungerTorque = _plungerM > 0.0 && _plungerM < AccelImport.Stroke && _angle > 0.02 ? strikeN * _lab.LeafArmM : 0.0;
             var pressureTorque = (cabinPa - aftPa) * _lab.LeafAreaM2 * _lab.LeafArmM * Math.Sin(_angle);
-            var drive = plungerTorque + pressureTorque - hingeClose;
+            var contactRad = 0.012 / Math.Max(_lab.LeafArmM, 1e-3);
+            var crushTorque = _angle < contactRad ? _lab.GasketCrushNm * (1.0 - _angle / contactRad) : 0.0;
+            var drive = plungerTorque + pressureTorque - hingeClose - crushTorque;
             if (Math.Abs(_omega) < 1e-6 && Math.Abs(drive) <= _lab.HingeFrictionNm)
             {
                 _omega = 0.0;
@@ -95,7 +97,7 @@ internal sealed class LabSlam
             }
         }
 
-        if (_angle <= 0.02)
+        if (_angle <= 0.005)
             _dogs = true;
     }
 }

@@ -5,7 +5,8 @@ internal sealed record LabResult(
     TubeRun Hinged,
     TubeRun Sliding,
     TubeRun Iris,
-    LabTrace HingeClose)
+    LabTrace HingeClose,
+    LabTrace Breach)
 {
     public LabTrace Decompression => Hinged.Decompression;
 
@@ -24,6 +25,8 @@ internal sealed record LabResult(
     public LabSample LastOverpressure => Hinged.LastOverpressure;
 
     public LabSample LastHingeClose => HingeClose.Samples[^1];
+
+    public LabSample LastBreach => Breach.Samples[^1];
 
     public IEnumerable<TubeRun> Tubes => [Hinged, Sliding, Iris];
 }

@@ -354,7 +354,7 @@ internal static class AirlockProof
 
     private static IEnumerable<AirlockFinding> ProveIris(CadDocument document, IReadOnlyList<CadTourSolid> solids, LabResult lab)
     {
-        var leaves = solids.Where(IsIrisLeaf).ToArray();
+        var leaves = IrisPlate.SortedLeaves(solids).ToArray();
 
         if (leaves.Length < 24)
         {
@@ -472,7 +472,7 @@ internal static class AirlockProof
         var sealOk = plate.MaxDeflectionM < RigSpec.GasketSqueezeM;
         var ok = stressOk && sealOk && sealScale;
         var detail =
-            $"{loadName}: simply supported Navier plate on the mesh AABB, {spanA:0.000}×{spanB:0.000}×{thickness * 1000f:0.0} mm, " +
+            $"{loadName}: simply supported Navier plate on the mesh bounds, {spanA:0.000}×{spanB:0.000}×{thickness * 1000f:0.0} mm, " +
             $"δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa, " +
             $"min mesh edge {health.MinEdgeM * 1000f:0.00} mm. " +
             (ok
@@ -556,14 +556,26 @@ internal static class AirlockProof
         var worstName = "";
         var maxStress = 0f;
         var maxDeflection = 0f;
+        var worstFrame = new IrisPlateFrame(0f, 0f, 0f, 0f, 0);
         foreach (var leaf in leaves)
         {
-            var finding = PlateFinding("iris-leaf", "iris", leaf, deltaKPa, loadName);
-            var plate = PlateOf(leaf, deltaKPa);
+            var frame = IrisPlate.Frame(leaf, leaves);
+            var plate = PlateStudy.Solve(frame.RadialSpanM, frame.FreeWidthM, frame.ThicknessM, deltaKPa * 1000f);
+            var stressOk = plate.MaxStressMPa < RigSpec.SteelYieldMPa;
+            var sealOk = plate.MaxDeflectionM < RigSpec.GasketSqueezeM;
+            var okLeaf = stressOk && sealOk && frame.ThicknessM >= 0.004f;
+            var finding = Finding(
+                "iris-leaf-" + loadName,
+                "iris",
+                leaf.Name + " " + loadName,
+                okLeaf,
+                $"{loadName}: Navier plate on measured radial {frame.RadialSpanM:0.000} m and free width {frame.FreeWidthM:0.000} m after {frame.OverlapM * 1000f:0.0} mm neighbour overlap, thickness {frame.ThicknessM * 1000f:0.0} mm, δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa.",
+                okLeaf ? "measured" : "fail");
             if (plate.MaxStressMPa >= maxStress)
             {
                 maxStress = plate.MaxStressMPa;
                 worstName = leaf.Name;
+                worstFrame = frame;
             }
 
             maxDeflection = MathF.Max(maxDeflection, plate.MaxDeflectionM);
@@ -577,17 +589,8 @@ internal static class AirlockProof
             "iris",
             "Iris leaves " + loadName,
             ok,
-            $"24 leaves, simply supported Navier plate on each mesh AABB at {deltaKPa:0.00} kPa. Worst leaf {worstName}: δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Overlapping petal support, centre, locks, and frame are not in this plate model. This is not a contact FEA.",
+            $"24 leaves at {deltaKPa:0.00} kPa. Each petal is a simply supported Navier plate on the measured radial span and the free circumferential width after neighbour overlap. Worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, overlap {worstFrame.OverlapM * 1000f:0.0} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Centre boss, locks, and frame contact are still outside this plate model. This is not a contact FEA.",
             ok ? "measured" : "fail");
-    }
-
-    private static PlateResult PlateOf(CadTourSolid leaf, float deltaKPa)
-    {
-        var box = SealProbe.Bounds(leaf);
-        var size = box.Max - box.Min;
-        var thickness = new[] { size.X, size.Y, size.Z }.Min();
-        var spans = new[] { size.X, size.Y, size.Z }.OrderByDescending(value => value).Take(2).ToArray();
-        return PlateStudy.Solve(spans[0], spans[1], thickness, deltaKPa * 1000f);
     }
 
     private static IEnumerable<(string Name, float KPa)> Loads(TubeRun tube)
@@ -637,7 +640,7 @@ internal static class AirlockProof
             "Geometric leak and isolated hold",
             closed,
             closed
-                ? $"Contact gap {plant.LeakGapM * 1e6:0.000} µm, open gap {plant.OpenGapM * 1e6:0.000} µm, perimeter {plant.LeakPerimeterM:0.000} m, geometric area {plant.LeakAreaM2 * 1e6:0.000} mm². Isolated leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s, decay {decay:0.000} Pa/s. Acceptance is not determined."
+                ? $"Traced mesh seal path: max gap {plant.LeakGapM * 1e6:0.000} µm, open gap {plant.OpenGapM * 1e6:0.000} µm, path {plant.LeakPerimeterM:0.000} m, geometric area {plant.LeakAreaM2 * 1e6:0.000} mm². Isolated leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s, decay {decay:0.000} Pa/s. Acceptance is not determined."
                 : $"The {tube.Id} door stayed open, so the isolated hold is not a closed-door leak test. Door open {tube.LastIsolatedHold.DoorOpen:0.00}, inside {tube.LastIsolatedHold.CabinPa / 1000.0:0.00} kPa.",
             closed ? "measured" : "fail");
     }
@@ -674,7 +677,7 @@ internal static class AirlockProof
             "Self-closing ball-bearing hinges",
             ok,
             ok
-                ? $"Three ball-bearing hinges carry {lab.Measurements.HingeCount} torsion springs. Measured ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, spring wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, mean diameter {lab.Measurements.HingeSpringMeanDiameterM * 1000.0:0.00} mm, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m. Released hinges seated the leaf in {lab.LastHingeClose.TimeS:0.00} s."
+                ? $"Three ball-bearing hinges carry {lab.Measurements.HingeCount} torsion springs. Measured ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, spring wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, mean diameter {lab.Measurements.HingeSpringMeanDiameterM * 1000.0:0.00} mm, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m, gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m. Released hinges seated the leaf in {lab.LastHingeClose.TimeS:0.00} s."
                 : missing.Count > 0
                     ? "Missing hinge solids: " + string.Join(", ", missing.Take(8))
                     : $"Hinge measurement or close failed. Ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m, leaf open {lab.LastHingeClose.Slam.Open:0.00}.");

@@ -36,4 +36,5 @@ internal sealed record LabMeasurements(
     double HingeSpringMeanDiameterM,
     double HingeRateNmPerRad,
     double HingeCloseTorqueNm,
-    double HingeFrictionNm);
+    double HingeFrictionNm,
+    double GasketCrushNm);

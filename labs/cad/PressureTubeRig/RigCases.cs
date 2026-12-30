@@ -8,6 +8,7 @@ internal static class RigCases
         [
             SlamShutMechanism(lab),
             HingeClose(lab),
+            SlamBreach(lab),
             Vacuum(lab.Hinged),
             Vacuum(lab.Sliding),
             Vacuum(lab.Iris),
@@ -38,7 +39,7 @@ internal static class RigCases
             "Self-closing ball-bearing hinges with the magnet released",
             ok,
             ok
-                ? $"Released hinges closed the leaf in {last.TimeS:0.00} s. Measured close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m against ball-bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m."
+                ? $"Released hinges closed the leaf in {last.TimeS:0.00} s. Measured close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m against ball-bearing friction {lab.Measurements.HingeFrictionNm:0.000} N·m and gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m."
                 : $"Hinge close incomplete: leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}, time {last.TimeS:0.00} s, close torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m.");
     }
 
@@ -68,6 +69,20 @@ internal static class RigCases
             ok
                 ? $"Slow pump-down. Trip at {trip!.TimeS:0.00} s with outside {trip.AftPa / 1000.0:0.00} kPa and inside {trip.CabinPa / 1000.0:0.00} kPa. Dogs at {dog?.TimeS:0.00} s. Both chambers fall together until the leaf seats. This is not a sudden-breach closure. Fault {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa."
                 : $"Fault {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa, protected {last.CabinPa / 1000.0:0.00} kPa, capsule {last.Slam.Expand:0.00}, pins {last.Slam.Pins:0.00}, plunger {last.Slam.Fire:0.00}, leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}. Capsule force {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against sear release {lab.Measurements.SearReleaseN:0.00} N. Nut {lab.Measurements.NutAdvantage:0.00}:1, trigger {lab.Measurements.TriggerAdvantage:0.00}:1. Spring {lab.Measurements.SpringArmedForceN:0.0} N against leaf mass {lab.Measurements.LeafMassKg:0.0} kg.");
+    }
+
+    private static RigCaseResult SlamBreach(LabResult lab)
+    {
+        var last = lab.LastBreach;
+        var trip = lab.Breach.Samples.FirstOrDefault(sample => sample.Slam.Tripped);
+        var dogs = lab.Breach.Samples.FirstOrDefault(sample => sample.Slam.Dogged);
+        var ok = last.Slam.Dogged && last.DoorOpen <= 0.02 && last.CabinPa > 80_000.0;
+        return new RigCaseResult(
+            "slam-breach",
+            "Slam-shut sudden outside breach",
+            ok,
+            $"After the open hatch, the fault chamber was opened to a 200 Pa sink through the slam opening. Trip {(trip is null ? "none" : trip.TimeS.ToString("0.00") + " s")}, dogs {(dogs is null ? "none" : dogs.TimeS.ToString("0.00") + " s")}. End outside {last.AftPa / 1000.0:0.00} kPa, inside {last.CabinPa / 1000.0:0.00} kPa, door open {last.DoorOpen:0.00}. Cabin regulator stayed on. This is the sudden-breach case, not the slow pump-down.",
+            ok ? "pass" : "fail");
     }
 
     private static RigCaseResult Vacuum(TubeRun tube)
@@ -132,7 +147,7 @@ internal static class RigCases
             tube.Id + " geometric leak and isolated hold",
             closed,
             closed
-                ? $"AABB/contact gap {plant.LeakGapM * 1e6:0.000} µm, open gap after {RigSpec.GasketSqueezeM * 1000.0:0.00} mm squeeze {plant.OpenGapM * 1e6:0.000} µm, perimeter {plant.LeakPerimeterM:0.000} m, geometric area {plant.LeakAreaM2 * 1e6:0.000} mm². Area is perimeter times the open gap. It is not a traced continuous seal path. Regulated makeup {tube.LastHold.MakeupKgS:0.000000} kg/s. Isolated leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s. Isolated decay {decay:0.000} Pa/s. Acceptance is not determined."
+                ? $"Traced mesh path max gap {plant.LeakGapM * 1e6:0.000} µm, open gap after {RigSpec.GasketSqueezeM * 1000.0:0.00} mm squeeze {plant.OpenGapM * 1e6:0.000} µm, path {plant.LeakPerimeterM:0.000} m, geometric area {plant.LeakAreaM2 * 1e6:0.000} mm². Area is the integral of open gap along the sampled CAD seal path. Regulated makeup {tube.LastHold.MakeupKgS:0.000000} kg/s. Isolated leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s. Isolated decay {decay:0.000} Pa/s. Acceptance is not determined."
                 : $"The {tube.Id} door stayed open, so the isolated hold is not a closed-door leak test. Door open {tube.LastIsolatedHold.DoorOpen:0.00}.",
             closed ? "measured" : "fail");
     }
