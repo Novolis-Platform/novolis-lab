@@ -6,6 +6,7 @@ internal static class LabRun
 {
     public const double OpenHatchS = 2.0;
     public const double HoldS = 5.0;
+    public const double IsolatedHoldS = 5.0;
     public const double ChargeS = 20.0;
     public const double RampS = 60.0;
     public const double DesignInsidePa = 202650.0;
@@ -33,6 +34,7 @@ internal static class LabRun
         var protocol = new List<LabSample>();
         var decompression = new List<LabSample>();
         var hold = new List<LabSample>();
+        var isolated = new List<LabSample>();
         var overpressure = new List<LabSample>();
         var initial = gas.TotalMassKg;
         const double dt = 0.001;
@@ -84,6 +86,15 @@ internal static class LabRun
         }
 
         var holdMass = gas.TotalMassKg;
+        var isolatedMass0 = gas.TotalMassKg;
+        var isolatedEnd = t + IsolatedHoldS;
+        while (t < isolatedEnd)
+        {
+            Advance(isolated, pump: true, setpoint: null, bottle: false);
+            peakVacuum = Math.Max(peakVacuum, gas.Protected.PressurePa - gas.Fault.PressurePa);
+        }
+
+        var isolatedMass1 = gas.TotalMassKg;
 
         var chargeLimit = t + ChargeS;
         while (t < chargeLimit && gas.Bottle.PressurePa < LabAir.ChargeFillPa - 5000.0)
@@ -111,8 +122,10 @@ internal static class LabRun
             decompression.Add(protocol[^1]);
         if (hold.Count == 0)
             hold.Add(decompression[^1]);
+        if (isolated.Count == 0)
+            isolated.Add(hold[^1]);
         if (overpressure.Count == 0)
-            overpressure.Add(hold[^1]);
+            overpressure.Add(isolated[^1]);
 
         return new TubeRun(
             plant.Id,
@@ -120,6 +133,7 @@ internal static class LabRun
             new LabTrace(plant.Id + "-protocol", lab, protocol, initial, gas.TotalMassKg, peakVacuum, peakOver),
             new LabTrace(plant.Id + "-decompression", lab, decompression, vacuumMass0, vacuumMass1, peakVacuum, 0.0),
             new LabTrace(plant.Id + "-hold", lab, hold, vacuumMass1, holdMass, peakVacuum, 0.0),
+            new LabTrace(plant.Id + "-isolated-hold", lab, isolated, isolatedMass0, isolatedMass1, peakVacuum, 0.0),
             new LabTrace(plant.Id + "-overpressure", lab, overpressure, rampMass0, gas.TotalMassKg, 0.0, peakOver));
     }
 
@@ -180,6 +194,7 @@ internal static class LabRun
             state,
             doorOpen,
             gas.LastLeakKgS,
-            gas.LastOpeningKgS);
+            gas.LastOpeningKgS,
+            gas.LastMakeupKgS);
     }
 }

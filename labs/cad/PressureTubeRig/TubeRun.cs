@@ -6,6 +6,7 @@ internal sealed record TubeRun(
     LabTrace Protocol,
     LabTrace Decompression,
     LabTrace Hold,
+    LabTrace IsolatedHold,
     LabTrace Overpressure)
 {
     public LabSample LastProtocol => Protocol.Samples[^1];
@@ -13,6 +14,8 @@ internal sealed record TubeRun(
     public LabSample LastDecompression => Decompression.Samples[^1];
 
     public LabSample LastHold => Hold.Samples[^1];
+
+    public LabSample LastIsolatedHold => IsolatedHold.Samples[^1];
 
     public LabSample LastOverpressure => Overpressure.Samples[^1];
 

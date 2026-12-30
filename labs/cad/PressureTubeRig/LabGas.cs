@@ -35,6 +35,8 @@ internal sealed class LabGas
 
     public double LastOpeningKgS { get; private set; }
 
+    public double LastMakeupKgS { get; private set; }
+
     public double TotalMassKg => Fault.MassKg + Protected.MassKg + Bottle.MassKg + Supply.MassKg + Compressor.MassKg;
 
     public void ChargeBottle(double dt) =>
@@ -43,13 +45,16 @@ internal sealed class LabGas
     public void Step(double dt, double doorOpen, bool pumpOutside, double? insideSetpointPa, bool feedFromBottle, bool chargeBottle = false)
     {
         Exchange(dt, doorOpen);
+        LastMakeupKgS = 0.0;
         if (chargeBottle)
             ChargeBottle(dt);
         if (insideSetpointPa is double setpoint && doorOpen < 0.05)
         {
             var source = feedFromBottle ? Bottle : Supply;
             var area = feedFromBottle ? Plant.ChargeLineAreaM2 : Plant.RegulatorAreaM2;
+            var before = Protected.MassKg;
             Regulate(Protected, source, setpoint, area, dt);
+            LastMakeupKgS = (Protected.MassKg - before) / Math.Max(dt, 1e-12);
         }
 
         if (pumpOutside)

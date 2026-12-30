@@ -62,7 +62,8 @@ var cases = RigCases.Run(lab);
 var proof = AirlockProof.Run(session, lab);
 var exports = LabExport.Write(outDir, lab, witness, cases, proof);
 var failures = RigChecks.Run(session, attached.Parts).ToList();
-failures.AddRange(proof.Where(item => !item.Ok).Select(item => item.Id + ": " + item.Detail));
+failures.AddRange(cases.Where(item => item.Label == "fail").Select(item => item.Id + ": " + item.Detail));
+failures.AddRange(proof.Where(item => item.Label == "fail").Select(item => item.Id + ": " + item.Detail));
 var stillsDir = Path.Combine(outDir, "stills");
 Directory.CreateDirectory(stillsDir);
 var stills = render
@@ -90,9 +91,9 @@ Console.WriteLine($"irisParts={attached.Parts}");
 foreach (var export in exports)
     Console.WriteLine(export);
 foreach (var item in cases)
-    Console.WriteLine($"{(item.Ok ? "PASS" : "FAIL")} {item.Id}: {item.Detail}");
+    Console.WriteLine($"{item.Label.ToUpperInvariant()} {item.Id}: {item.Detail}");
 foreach (var item in proof)
-    Console.WriteLine($"{(item.Ok ? "PASS" : "FAIL")} {item.Id}: {item.Detail}");
+    Console.WriteLine($"{item.Label.ToUpperInvariant()} {item.Id}: {item.Detail}");
 foreach (var failure in failures)
     Console.Error.WriteLine("FAIL " + failure);
 foreach (var still in stills)

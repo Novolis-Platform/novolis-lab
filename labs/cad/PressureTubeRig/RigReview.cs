@@ -119,17 +119,17 @@ internal static class RigReview
         foreach (var item in cases)
         {
             html.Append("<tr><td>").Append(item.Title).Append("</td><td>")
-                .Append(item.Ok ? "pass" : "fail").Append("</td><td>")
+                .Append(item.Label).Append("</td><td>")
                 .Append(item.Detail).AppendLine("</td></tr>");
         }
 
         html.AppendLine("</table>");
-        html.AppendLine("<h2>Airlock proof</h2>");
+        html.AppendLine("<h2>Screening checks</h2>");
         html.AppendLine("<table><tr><th>Closure</th><th>Check</th><th>Result</th><th>Detail</th></tr>");
         foreach (var item in proof)
         {
             html.Append("<tr><td>").Append(item.Closure).Append("</td><td>").Append(item.Title).Append("</td><td>")
-                .Append(item.Ok ? "pass" : "fail").Append("</td><td>")
+                .Append(item.Label).Append("</td><td>")
                 .Append(item.Detail).AppendLine("</td></tr>");
         }
 

@@ -391,7 +391,8 @@ internal static class AirlockProof
             "iris",
             "Closed iris bore",
             covered.Ok,
-            covered.Detail);
+            covered.Detail + " Sample coverage is not a continuous compressed seal.",
+            covered.Ok ? "measured" : "fail");
 
         var seals = document.Entities.Count(entity =>
             entity.Name is not null && entity.Name.Contains("seal", StringComparison.OrdinalIgnoreCase));
@@ -400,11 +401,11 @@ internal static class AirlockProof
             "iris",
             "Iris seals",
             seals >= 3,
-            seals >= 3 ? $"{seals} iris seal or seat parts are present." : $"Only {seals} iris seal parts are present.");
+            seals >= 3 ? $"{seals} iris seal or seat parts are present. Presence is not a compressed continuous seal." : $"Only {seals} iris seal parts are present.",
+            seals >= 3 ? "measured" : "fail");
 
-        var sample = leaves[0];
         foreach (var load in Loads(lab.Iris))
-            yield return PlateFinding("iris-leaf", "iris", sample, load.KPa, load.Name);
+            yield return IrisPlateFinding(leaves.Take(24).ToArray(), load.KPa, load.Name);
     }
 
     private static bool IsIrisLeaf(CadTourSolid solid) =>
@@ -471,13 +472,13 @@ internal static class AirlockProof
         var sealOk = plate.MaxDeflectionM < RigSpec.GasketSqueezeM;
         var ok = stressOk && sealOk && sealScale;
         var detail =
-            $"{loadName}: measured {spanA:0.000}×{spanB:0.000}×{thickness * 1000f:0.0} mm, " +
+            $"{loadName}: simply supported Navier plate on the mesh AABB, {spanA:0.000}×{spanB:0.000}×{thickness * 1000f:0.0} mm, " +
             $"δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa, " +
             $"min mesh edge {health.MinEdgeM * 1000f:0.00} mm. " +
             (ok
-                ? "Leaf stays below yield and gasket squeeze."
-                : "Leaf deflection, stress, or seal-scale mesh fails the airlock gate.");
-        return Finding(id + "-" + loadName, closure, leaf.Name + " " + loadName, ok, detail);
+                ? "Screening stays below the lab yield and gasket-squeeze numbers. This is not a contact FEA or a qualification."
+                : "Screening deflection, stress, or mesh edge exceeds the lab gate.");
+        return Finding(id + "-" + loadName, closure, leaf.Name + " " + loadName, ok, detail, ok ? "measured" : "fail");
     }
 
     private static (bool Ok, string Detail) BoreCovered(IReadOnlyList<CadTourSolid> leaves, float stationZ)
@@ -549,6 +550,46 @@ internal static class AirlockProof
         return Vector3.Dot(e2, q) * inv > 1e-6f;
     }
 
+    private static AirlockFinding IrisPlateFinding(IReadOnlyList<CadTourSolid> leaves, float deltaKPa, string loadName)
+    {
+        var worst = (AirlockFinding?)null;
+        var worstName = "";
+        var maxStress = 0f;
+        var maxDeflection = 0f;
+        foreach (var leaf in leaves)
+        {
+            var finding = PlateFinding("iris-leaf", "iris", leaf, deltaKPa, loadName);
+            var plate = PlateOf(leaf, deltaKPa);
+            if (plate.MaxStressMPa >= maxStress)
+            {
+                maxStress = plate.MaxStressMPa;
+                worstName = leaf.Name;
+            }
+
+            maxDeflection = MathF.Max(maxDeflection, plate.MaxDeflectionM);
+            if (worst is null || !finding.Ok)
+                worst = finding;
+        }
+
+        var ok = worst?.Ok ?? false;
+        return Finding(
+            "iris-leaves-" + loadName,
+            "iris",
+            "Iris leaves " + loadName,
+            ok,
+            $"24 leaves, simply supported Navier plate on each mesh AABB at {deltaKPa:0.00} kPa. Worst leaf {worstName}: δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Overlapping petal support, centre, locks, and frame are not in this plate model. This is not a contact FEA.",
+            ok ? "measured" : "fail");
+    }
+
+    private static PlateResult PlateOf(CadTourSolid leaf, float deltaKPa)
+    {
+        var box = SealProbe.Bounds(leaf);
+        var size = box.Max - box.Min;
+        var thickness = new[] { size.X, size.Y, size.Z }.Min();
+        var spans = new[] { size.X, size.Y, size.Z }.OrderByDescending(value => value).Take(2).ToArray();
+        return PlateStudy.Solve(spans[0], spans[1], thickness, deltaKPa * 1000f);
+    }
+
     private static IEnumerable<(string Name, float KPa)> Loads(TubeRun tube)
     {
         yield return ("vacuum", (float)tube.PeakVacuumDeltaKPa);
@@ -579,24 +620,26 @@ internal static class AirlockProof
             title,
             held,
             held
-                ? $"After the 5 s hold the closed {tube.Id} door held inside {last.CabinPa / 1000.0:0.00} kPa against outside {last.AftPa / 1000.0:0.00} kPa."
-                : $"The {tube.Id} door did not isolate the inside chamber. Door open {last.DoorOpen:0.00}, inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa.");
+                ? $"Regulated 5 s hold. Inside {last.CabinPa / 1000.0:0.00} kPa against outside {last.AftPa / 1000.0:0.00} kPa. Makeup {last.MakeupKgS:0.000000} kg/s. This is pressure control, not an airtight-door result."
+                : $"The {tube.Id} door did not isolate the inside chamber. Door open {last.DoorOpen:0.00}, inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa.",
+            held ? "measured" : "fail");
     }
 
     private static AirlockFinding ProveLeak(TubeRun tube, string id, string closure)
     {
-        var holdSeconds = Math.Max(1e-6, tube.LastHold.TimeS - tube.Hold.Samples[0].TimeS);
-        var leak = (tube.Hold.Samples[0].CabinPa - tube.LastHold.CabinPa) / holdSeconds;
-        var closed = tube.LastHold.DoorOpen <= 0.02;
-        var ok = closed && tube.Plant.LeakAreaM2 > 0.0 && Math.Abs(leak) < 50.0 && tube.LastHold.CabinPa > 90000.0;
+        var seconds = Math.Max(1e-6, tube.LastIsolatedHold.TimeS - tube.IsolatedHold.Samples[0].TimeS);
+        var decay = (tube.IsolatedHold.Samples[0].CabinPa - tube.LastIsolatedHold.CabinPa) / seconds;
+        var closed = tube.LastIsolatedHold.DoorOpen <= 0.02;
+        var plant = tube.Plant;
         return Finding(
             id,
             closure,
-            "Measured gasket leak and hold",
-            ok,
+            "Geometric leak and isolated hold",
+            closed,
             closed
-                ? $"Measured leak gap {tube.Plant.LeakGapM * 1000.0:0.000} mm, leak area {tube.Plant.LeakAreaM2 * 1e6:0.00} mm². Hold leak flow {tube.LastHold.LeakKgS:0.000000} kg/s. Inside {tube.Hold.Samples[0].CabinPa / 1000.0:0.00}→{tube.LastHold.CabinPa / 1000.0:0.00} kPa, drift {leak:0.00} Pa/s."
-                : $"The {tube.Id} door stayed open, so the hold is not a closed-door leak test. Door open {tube.LastHold.DoorOpen:0.00}, inside {tube.LastHold.CabinPa / 1000.0:0.00} kPa.");
+                ? $"Contact gap {plant.LeakGapM * 1e6:0.000} µm, open gap {plant.OpenGapM * 1e6:0.000} µm, perimeter {plant.LeakPerimeterM:0.000} m, geometric area {plant.LeakAreaM2 * 1e6:0.000} mm². Isolated leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s, decay {decay:0.000} Pa/s. Acceptance is not determined."
+                : $"The {tube.Id} door stayed open, so the isolated hold is not a closed-door leak test. Door open {tube.LastIsolatedHold.DoorOpen:0.00}, inside {tube.LastIsolatedHold.CabinPa / 1000.0:0.00} kPa.",
+            closed ? "measured" : "fail");
     }
 
     private static AirlockFinding ProveHinges(IReadOnlyList<CadTourSolid> solids, LabResult lab)
@@ -644,7 +687,7 @@ internal static class AirlockProof
         return Finding(
             "lab-witness",
             "rig",
-            "Independent laboratory witnesses",
+            "Gauge reconstruction and plant consistency",
             ok,
             witness.Detail);
     }
@@ -670,9 +713,9 @@ internal static class AirlockProof
             detail);
     }
 
-    private static AirlockFinding Finding(string id, string closure, string title, bool ok, string detail) =>
-        new(id, closure, title, ok, detail);
+    private static AirlockFinding Finding(string id, string closure, string title, bool ok, string detail, string verdict = "") =>
+        new(id, closure, title, ok, detail, verdict);
 
     private static AirlockFinding Fail(string id, string closure, string title, string detail) =>
-        new(id, closure, title, false, detail);
+        new(id, closure, title, false, detail, "fail");
 }

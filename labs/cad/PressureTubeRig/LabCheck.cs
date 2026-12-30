@@ -36,20 +36,21 @@ internal static class LabCheck
                          ?? tube.LastDecompression;
         var measuredTau = halfSample.TimeS - first.TimeS;
         var holdSeconds = Math.Max(1e-6, tube.LastHold.TimeS - tube.Hold.Samples[0].TimeS);
+        var isolatedSeconds = Math.Max(1e-6, tube.LastIsolatedHold.TimeS - tube.IsolatedHold.Samples[0].TimeS);
         var holdLeak = closed
-            ? (tube.Hold.Samples[0].CabinPa - tube.LastHold.CabinPa) / holdSeconds
+            ? (tube.IsolatedHold.Samples[0].CabinPa - tube.LastIsolatedHold.CabinPa) / isolatedSeconds
             : (tube.LastHold.CabinPa - tube.LastHold.AftPa) / holdSeconds;
         var massError = Math.Abs(tube.LastOverpressure.CabinPa - (closed ? LabAir.DesignFillPa : tube.LastOverpressure.AftPa));
         var gaugesOk = gaugeError < 1.0;
         var curveOk = measuredTau > 0.4 * predictedTau && measuredTau < 2.5 * predictedTau;
         var holdOk = closed
-            ? Math.Abs(holdLeak) < 50.0 && Math.Abs(tube.LastHold.CabinPa - LabAir.CabinFillPa) < 3000.0
+            ? Math.Abs(tube.LastHold.CabinPa - LabAir.CabinFillPa) < 3000.0
             : Math.Abs(tube.LastHold.CabinPa - tube.LastHold.AftPa) < 2000.0;
         var massOk = closed
             ? tube.LastOverpressure.CabinPa > LabAir.DesignFillPa - 4000.0 && tube.LastHold.CabinPa > 98000.0
             : Math.Abs(tube.LastOverpressure.CabinPa - tube.LastOverpressure.AftPa) < 2000.0;
         var detail =
-            $"{tube.Id}: outside {tube.Plant.FaultVolumeM3:0.000} m³, inside {tube.Plant.ProtectedVolumeM3:0.000} m³, leak gap {tube.Plant.LeakGapM * 1000.0:0.000} mm, leak area {tube.Plant.LeakAreaM2 * 1e6:0.00} mm². Gauge error {gaugeError:0.000} Pa. Outside vacuum to P/e {measuredTau:0.0} s against τ {predictedTau:0.0} s. Hold leak {holdLeak:0.00} Pa/s. Ramp target error {massError:G3} Pa.";
+            $"{tube.Id}: outside {tube.Plant.FaultVolumeM3:0.000} m³, inside {tube.Plant.ProtectedVolumeM3:0.000} m³, measured gap {tube.Plant.LeakGapM * 1e6:0.000} µm, open gap {tube.Plant.OpenGapM * 1e6:0.000} µm, perimeter {tube.Plant.LeakPerimeterM:0.000} m, geometric leak area {tube.Plant.LeakAreaM2 * 1e6:0.000} mm². Gauge reconstruction error {gaugeError:0.000} Pa. Outside vacuum to P/e {measuredTau:0.0} s against τ {predictedTau:0.0} s. Isolated-hold decay {holdLeak:0.000} Pa/s. Ramp target error {massError:G3} Pa.";
         return new LabWitness(gaugesOk, curveOk, holdOk, massOk, gaugeError, measuredTau, predictedTau, holdLeak, detail);
     }
 }

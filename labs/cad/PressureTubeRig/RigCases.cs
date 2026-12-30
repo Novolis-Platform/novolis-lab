@@ -48,7 +48,7 @@ internal static class RigCases
         var ok = witness.GaugesMatchReconstruction && witness.PumpCurveMatchesPlant && witness.HoldIsQuiet && witness.OverpressureMassConserved;
         return new RigCaseResult(
             "witness",
-            "Independent gauge, pump-curve, hold, and mass checks",
+            "Gauge reconstruction, pump-curve, regulated hold, and ramp checks",
             ok,
             witness.Detail);
     }
@@ -57,15 +57,16 @@ internal static class RigCases
     {
         var first = lab.Hinged.Decompression.Samples[0];
         var last = lab.Hinged.LastDecompression;
-        var tripped = lab.Hinged.Decompression.Samples.Any(sample => sample.Slam.Tripped);
+        var trip = lab.Hinged.Decompression.Samples.FirstOrDefault(sample => sample.Slam.Tripped);
+        var dog = lab.Hinged.Decompression.Samples.FirstOrDefault(sample => sample.Slam.Dogged);
         var closed = last.Slam.Open <= 0.02f && last.Slam.Dogged;
-        var ok = first.Slam.Held && tripped && closed;
+        var ok = first.Slam.Held && trip is not null && closed;
         return new RigCaseResult(
             "slam-shut",
-            "Slam-shut under measured fault-chamber pressure loss",
+            "Slam-shut under slow fault-chamber pump-down",
             ok,
             ok
-                ? $"Fault pressure fell from {first.AftPa / 1000.0:0.00} kPa to {last.AftPa / 1000.0:0.00} kPa. The capsule, sear, plunger, and leaf followed the measured forces, and the leaf seated."
+                ? $"Slow pump-down. Trip at {trip!.TimeS:0.00} s with outside {trip.AftPa / 1000.0:0.00} kPa and inside {trip.CabinPa / 1000.0:0.00} kPa. Dogs at {dog?.TimeS:0.00} s. Both chambers fall together until the leaf seats. This is not a sudden-breach closure. Fault {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa."
                 : $"Fault {first.AftPa / 1000.0:0.00}→{last.AftPa / 1000.0:0.00} kPa, protected {last.CabinPa / 1000.0:0.00} kPa, capsule {last.Slam.Expand:0.00}, pins {last.Slam.Pins:0.00}, plunger {last.Slam.Fire:0.00}, leaf open {last.Slam.Open:0.00}, dogs {last.Slam.Dogged}. Capsule force {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against sear release {lab.Measurements.SearReleaseN:0.00} N. Nut {lab.Measurements.NutAdvantage:0.00}:1, trigger {lab.Measurements.TriggerAdvantage:0.00}:1. Spring {lab.Measurements.SpringArmedForceN:0.0} N against leaf mass {lab.Measurements.LeafMassKg:0.0} kg.");
     }
 
@@ -95,8 +96,9 @@ internal static class RigCases
             tube.Id + " closed-door isolation",
             ok,
             ok
-                ? $"Closed {tube.Id} door held inside {last.CabinPa / 1000.0:0.00} kPa against outside {last.AftPa / 1000.0:0.00} kPa."
-                : $"{tube.Id} inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa, door open {last.DoorOpen:0.00}.");
+                ? $"Regulated hold. Inside {last.CabinPa / 1000.0:0.00} kPa against outside {last.AftPa / 1000.0:0.00} kPa. Regulator makeup {last.MakeupKgS:0.000000} kg/s. Stable pressure includes makeup."
+                : $"{tube.Id} inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa, door open {last.DoorOpen:0.00}.",
+            ok ? "measured" : "fail");
     }
 
     private static RigCaseResult Overpressure(TubeRun tube)
@@ -116,22 +118,23 @@ internal static class RigCases
             tube.Id + "-overpressure",
             tube.Id + " slow inside ramp to 2 atm with vacuum outside",
             ok,
-            $"Inside rose from {tube.Overpressure.Samples[0].CabinPa / 1000.0:0.00} kPa to {last.CabinPa / 1000.0:0.00} kPa. Outside {last.AftPa / 1000.0:0.00} kPa, ΔP {delta:0.00} kPa, hoop {hoop:0.00} MPa, gasket bearing {gasket:0.00} MPa. Bottle {LabAir.ChargeFillPa / 1000.0:0.0}→{last.BottlePa / 1000.0:0.00} kPa. Door open {last.DoorOpen:0.00}.");
+            $"Inside rose from {tube.Overpressure.Samples[0].CabinPa / 1000.0:0.00} kPa to {last.CabinPa / 1000.0:0.00} kPa. Outside {last.AftPa / 1000.0:0.00} kPa, measured ΔP {delta:0.00} kPa. Shell hoop {hoop:0.00} MPa. Gasket bearing {gasket:0.00} MPa uses an assumed land of 8% of the opening area. Bottle {LabAir.ChargeFillPa / 1000.0:0.0}→{last.BottlePa / 1000.0:0.00} kPa. Door open {last.DoorOpen:0.00}.");
     }
 
     private static RigCaseResult Leak(TubeRun tube)
     {
-        var holdSeconds = Math.Max(1e-6, tube.LastHold.TimeS - tube.Hold.Samples[0].TimeS);
-        var leak = (tube.Hold.Samples[0].CabinPa - tube.LastHold.CabinPa) / holdSeconds;
-        var closed = tube.LastHold.DoorOpen <= 0.02;
-        var ok = closed && tube.Plant.LeakAreaM2 > 0.0 && Math.Abs(leak) < 50.0 && tube.LastHold.CabinPa > 90000.0;
+        var seconds = Math.Max(1e-6, tube.LastIsolatedHold.TimeS - tube.IsolatedHold.Samples[0].TimeS);
+        var decay = (tube.IsolatedHold.Samples[0].CabinPa - tube.LastIsolatedHold.CabinPa) / seconds;
+        var closed = tube.LastIsolatedHold.DoorOpen <= 0.02;
+        var plant = tube.Plant;
         return new RigCaseResult(
             tube.Id + "-leak",
-            tube.Id + " measured leak protection",
-            ok,
+            tube.Id + " geometric leak and isolated hold",
+            closed,
             closed
-                ? $"Leak gap {tube.Plant.LeakGapM * 1000.0:0.000} mm, leak area {tube.Plant.LeakAreaM2 * 1e6:0.00} mm². Hold leak flow {tube.LastHold.LeakKgS:0.000000} kg/s. Inside hold {tube.LastHold.CabinPa / 1000.0:0.00} kPa, drift {leak:0.00} Pa/s."
-                : $"The {tube.Id} door stayed open, so the hold is not a closed-door leak test. Door open {tube.LastHold.DoorOpen:0.00}.");
+                ? $"AABB/contact gap {plant.LeakGapM * 1e6:0.000} µm, open gap after {RigSpec.GasketSqueezeM * 1000.0:0.00} mm squeeze {plant.OpenGapM * 1e6:0.000} µm, perimeter {plant.LeakPerimeterM:0.000} m, geometric area {plant.LeakAreaM2 * 1e6:0.000} mm². Area is perimeter times the open gap. It is not a traced continuous seal path. Regulated makeup {tube.LastHold.MakeupKgS:0.000000} kg/s. Isolated leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s. Isolated decay {decay:0.000} Pa/s. Acceptance is not determined."
+                : $"The {tube.Id} door stayed open, so the isolated hold is not a closed-door leak test. Door open {tube.LastIsolatedHold.DoorOpen:0.00}.",
+            closed ? "measured" : "fail");
     }
 
     private static RigCaseResult Strength(TubeRun tube)
@@ -141,9 +144,9 @@ internal static class RigCases
         var ok = vacuumHoop < RigSpec.SteelYieldMPa && overHoop < RigSpec.SteelYieldMPa;
         return new RigCaseResult(
             tube.Id + "-strength",
-            tube.Id + " shell strength at measured pressures",
+            tube.Id + " tube-shell hoop at measured pressures",
             ok,
-            $"Pump-down hoop {vacuumHoop:0.00} MPa, charge hoop {overHoop:0.00} MPa, yield {RigSpec.SteelYieldMPa:0} MPa.");
+            $"Tube-shell hoop only. Pump-down {vacuumHoop:0.00} MPa, charge {overHoop:0.00} MPa, yield {RigSpec.SteelYieldMPa:0} MPa. This is not the hatch retention path.");
     }
 
     private static RigCaseResult MassBalance(LabResult lab)

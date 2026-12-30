@@ -113,7 +113,7 @@ internal static class LabMeasure
         float originX,
         string bulkheadName,
         double openingArea,
-        (double GapM, double AreaM2) leak)
+        (double GapM, double OpenGapM, double PerimeterM, double AreaM2) leak)
     {
         var shell = Require(solids, id + "-shell-port");
         var aftCap = Require(solids, id + "-cap-aft");
@@ -142,10 +142,12 @@ internal static class LabMeasure
             LineArea(regulator),
             openingArea,
             leak.GapM,
+            leak.OpenGapM,
+            leak.PerimeterM,
             leak.AreaM2);
     }
 
-    private static (double GapM, double AreaM2) SlamLeak(IReadOnlyList<CadTourSolid> solids)
+    private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) SlamLeak(IReadOnlyList<CadTourSolid> solids)
     {
         var leaf = Require(solids, "slam-leaf");
         var gaps = SealProbe.Named(solids, "slam-gasket").Select(seat => SealProbe.Measure(leaf, seat)).ToArray();
@@ -154,7 +156,7 @@ internal static class LabMeasure
         return LeakFromGap(gap, perimeter);
     }
 
-    private static (double GapM, double AreaM2) SlidingLeak(IReadOnlyList<CadTourSolid> solids)
+    private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) SlidingLeak(IReadOnlyList<CadTourSolid> solids)
     {
         var port = Require(solids, "slide-leaf-port");
         var starboard = Require(solids, "slide-leaf-starboard");
@@ -170,7 +172,7 @@ internal static class LabMeasure
         return LeakFromGap(gap, perimeter);
     }
 
-    private static (double GapM, double AreaM2) IrisLeak(IReadOnlyList<CadTourSolid> solids)
+    private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) IrisLeak(IReadOnlyList<CadTourSolid> solids)
     {
         var leaves = solids.Where(solid =>
             solid.Name.Contains("leaves/leaf", StringComparison.OrdinalIgnoreCase)
@@ -191,12 +193,10 @@ internal static class LabMeasure
         return LeakFromGap(gap, 2.0 * Math.PI * RigSpec.IrisBoreRadius);
     }
 
-    private static (double GapM, double AreaM2) LeakFromGap(double gapM, double perimeterM)
+    private static (double GapM, double OpenGapM, double PerimeterM, double AreaM2) LeakFromGap(double gapM, double perimeterM)
     {
         var open = Math.Max(0.0, gapM - RigSpec.GasketSqueezeM);
-        var residual = 2.0e-6;
-        var leakGap = Math.Max(open, residual);
-        return (gapM, perimeterM * leakGap);
+        return (gapM, open, perimeterM, perimeterM * open);
     }
 
     private static CadTourSolid Require(IReadOnlyList<CadTourSolid> solids, string name) =>

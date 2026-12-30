@@ -19,6 +19,7 @@ internal static class LabExport
             written.Add(WriteCsv(Path.Combine(outDir, tube.Id + "-protocol.csv"), tube.Protocol));
             written.Add(WriteCsv(Path.Combine(outDir, tube.Id + "-decompression.csv"), tube.Decompression));
             written.Add(WriteCsv(Path.Combine(outDir, tube.Id + "-hold.csv"), tube.Hold));
+            written.Add(WriteCsv(Path.Combine(outDir, tube.Id + "-isolated-hold.csv"), tube.IsolatedHold));
             written.Add(WriteCsv(Path.Combine(outDir, tube.Id + "-overpressure.csv"), tube.Overpressure));
         }
 
@@ -32,7 +33,7 @@ internal static class LabExport
     private static string WriteCsv(string path, LabTrace trace)
     {
         var csv = new StringBuilder();
-        csv.AppendLine("time_s,fault_pa,protected_pa,bottle_pa,fault_mass_kg,protected_mass_kg,temperature_k,fault_gauge_pa,protected_gauge_pa,fault_reconstructed_pa,protected_reconstructed_pa,door_open,leak_kg_s,opening_kg_s,slam_held,slam_tripped,slam_dogged,capsule,pins,plunger");
+        csv.AppendLine("time_s,fault_pa,protected_pa,bottle_pa,fault_mass_kg,protected_mass_kg,temperature_k,fault_gauge_pa,protected_gauge_pa,fault_reconstructed_pa,protected_reconstructed_pa,door_open,leak_kg_s,opening_kg_s,makeup_kg_s,slam_held,slam_tripped,slam_dogged,capsule,pins,plunger");
         foreach (var sample in trace.Samples)
         {
             csv.Append(F(sample.TimeS)).Append(',')
@@ -49,6 +50,7 @@ internal static class LabExport
                 .Append(F(sample.DoorOpen)).Append(',')
                 .Append(F(sample.LeakKgS)).Append(',')
                 .Append(F(sample.OpeningKgS)).Append(',')
+                .Append(F(sample.MakeupKgS)).Append(',')
                 .Append(sample.Slam.Held ? "1" : "0").Append(',')
                 .Append(sample.Slam.Tripped ? "1" : "0").Append(',')
                 .Append(sample.Slam.Dogged ? "1" : "0").Append(',')
@@ -91,29 +93,31 @@ internal static class LabExport
         var md = new StringBuilder();
         md.AppendLine("# Pressure tube laboratory report");
         md.AppendLine();
-        md.AppendLine("This run is a physical laboratory of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the measured forces leave it. The outside chamber is pumped to vacuum while the inside is held at 1 atm from the plant-air header. The inside is then held at 1 atm for 5 s. After that the inside pressure is raised slowly and steadily to 2 atm while the outside stays at vacuum. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. Leak flow uses the measured gasket gap. The pump, regulator, charge bottle, capsule, sear, plunger, ball-bearing hinges, and leaf move only when the integrated forces and the measured line areas move them.");
+        md.AppendLine("This run is a laboratory model of three independent tubes: hinged, double-sliding, and iris. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays where the integrated forces leave it. The outside chamber is pumped toward vacuum while the inside is held at 1 atm by the plant-air regulator. That regulated hold lasts 5 s. The regulator is then isolated for 5 s so makeup cannot hide a leak. After that the inside pressure is raised slowly toward 2 atm from the charged bottle while the outside stays under vacuum. Chamber pressures come from remaining dry-air mass, `P = mRT/V`. The gauge reconstruction uses that same state, so it is an internal consistency check. Geometric leak area is the measured contact gap, after the 1.50 mm squeeze allowance, times a nominal perimeter. It is not a traced continuous seal path. Leaf stress and deflection are a simply supported Navier plate on each leaf's mesh bounds. They are screening numbers, not a contact finite-element analysis.");
         md.AppendLine();
         md.AppendLine("## Instruments");
         md.AppendLine();
         md.AppendLine("- Fault and protected pressure taps with gauges on each tube");
         md.AppendLine("- Bottle gauge on each tube");
         md.AppendLine("- Fault and protected thermometers at 293.15 K");
-        md.AppendLine("- Independent reconstruction of each gauge from recorded mass and measured volume");
-        md.AppendLine("- 5 s hold at 1 atm inside with vacuum outside");
+        md.AppendLine("- Gauge reconstruction from the same mass, volume, and temperature used by the model");
+        md.AppendLine("- 5 s regulated hold at 1 atm inside, then 5 s isolated hold with the regulator off");
         md.AppendLine("- Slow inside ramp from 1 atm to 2 atm with vacuum outside");
         md.AppendLine();
         md.AppendLine("## Measured plant");
         md.AppendLine();
-        md.AppendLine("| Tube | Fault m³ | Protected m³ | Pump m³ | Bottle m³ | Leak gap mm | Leak area mm² |");
-        md.AppendLine("| --- | --- | --- | --- | --- | --- | --- |");
+        md.AppendLine("| Tube | Fault m³ | Protected m³ | Pump m³ | Bottle m³ | Contact gap µm | Open gap µm | Perimeter m | Geometric area mm² |");
+        md.AppendLine("| --- | --- | --- | --- | --- | --- | --- | --- | --- |");
         foreach (var tube in lab.Tubes)
             md.Append("| ").Append(tube.Id).Append(" | ")
                 .Append($"{tube.Plant.FaultVolumeM3:0.000}").Append(" | ")
                 .Append($"{tube.Plant.ProtectedVolumeM3:0.000}").Append(" | ")
                 .Append($"{tube.Plant.PumpDisplacementM3:0.0000}").Append(" | ")
                 .Append($"{tube.Plant.ChargeBottleVolumeM3:0.000}").Append(" | ")
-                .Append($"{tube.Plant.LeakGapM * 1000.0:0.000}").Append(" | ")
-                .Append($"{tube.Plant.LeakAreaM2 * 1e6:0.00}").AppendLine(" |");
+                .Append($"{tube.Plant.LeakGapM * 1e6:0.000}").Append(" | ")
+                .Append($"{tube.Plant.OpenGapM * 1e6:0.000}").Append(" | ")
+                .Append($"{tube.Plant.LeakPerimeterM:0.000}").Append(" | ")
+                .Append($"{tube.Plant.LeakAreaM2 * 1e6:0.000}").AppendLine(" |");
         md.AppendLine();
         md.AppendLine($"Capsule area {m.CapsuleAreaM2 * 1e6:0.0} mm², accelerator spring {m.SpringArmedForceN:0.0} N, nut {m.NutAdvantage:0.00}:1, trigger {m.TriggerAdvantage:0.00}:1, sear release {m.SearReleaseN:0.00} N, leaf mass {m.LeafMassKg:0.0} kg, magnet hold {m.MagnetHoldN:0.0} N.");
         md.AppendLine();
@@ -133,6 +137,8 @@ internal static class LabExport
         md.AppendLine($"| Released close time | {lab.LastHingeClose.TimeS:0.00} s |");
         md.AppendLine($"| Released leaf open | {lab.LastHingeClose.Slam.Open:0.00} |");
         md.AppendLine();
+        md.AppendLine("The close time is the rigid-body result of the measured torsion springs against the reported bearing friction. It does not include stop impact, seal crush, or a sudden pressure load.");
+        md.AppendLine();
         foreach (var tube in lab.Tubes)
         {
             md.AppendLine("## " + tube.Id);
@@ -141,7 +147,9 @@ internal static class LabExport
             md.AppendLine();
             md.AppendLine($"Outside vacuum {tube.Decompression.Samples[0].AftPa / 1000.0:0.00} → {tube.LastDecompression.AftPa / 1000.0:0.00} kPa. Inside {tube.LastDecompression.CabinPa / 1000.0:0.00} kPa. Pump removed {tube.Decompression.InitialMassKg - tube.Decompression.FinalMassKg:0.00} kg. Door open {tube.LastDecompression.DoorOpen:0.00}.");
             md.AppendLine();
-            md.AppendLine($"Hold inside {tube.Hold.Samples[0].CabinPa / 1000.0:0.00} → {tube.LastHold.CabinPa / 1000.0:0.00} kPa over {tube.LastHold.TimeS - tube.Hold.Samples[0].TimeS:0.0} s. Outside {tube.LastHold.AftPa / 1000.0:0.00} kPa.");
+            md.AppendLine($"Regulated hold inside {tube.Hold.Samples[0].CabinPa / 1000.0:0.00} → {tube.LastHold.CabinPa / 1000.0:0.00} kPa over {tube.LastHold.TimeS - tube.Hold.Samples[0].TimeS:0.0} s. Outside {tube.LastHold.AftPa / 1000.0:0.00} kPa. Makeup {tube.LastHold.MakeupKgS:0.000000} kg/s. Leak {tube.LastHold.LeakKgS:0.000000} kg/s.");
+            md.AppendLine();
+            md.AppendLine($"Isolated hold inside {tube.IsolatedHold.Samples[0].CabinPa / 1000.0:0.00} → {tube.LastIsolatedHold.CabinPa / 1000.0:0.00} kPa over {tube.LastIsolatedHold.TimeS - tube.IsolatedHold.Samples[0].TimeS:0.0} s. Outside {tube.LastIsolatedHold.AftPa / 1000.0:0.00} kPa. Leak {tube.LastIsolatedHold.LeakKgS:0.000000} kg/s. Makeup {tube.LastIsolatedHold.MakeupKgS:0.000000} kg/s.");
             md.AppendLine();
             md.AppendLine($"Inside ramp {tube.Overpressure.Samples[0].CabinPa / 1000.0:0.00} → {tube.LastOverpressure.CabinPa / 1000.0:0.00} kPa. Outside {tube.LastOverpressure.AftPa / 1000.0:0.00} kPa, ΔP {(tube.LastOverpressure.CabinPa - tube.LastOverpressure.AftPa) / 1000.0:0.00} kPa. Bottle {tube.Overpressure.Samples[0].BottlePa / 1000.0:0.00} → {tube.LastOverpressure.BottlePa / 1000.0:0.00} kPa.");
             md.AppendLine();
@@ -153,24 +161,24 @@ internal static class LabExport
         md.AppendLine();
         md.AppendLine(witness.Detail);
         md.AppendLine();
-        md.AppendLine($"- Gauges match `mRT/V`: {Pass(witness.GaugesMatchReconstruction)}");
+        md.AppendLine($"- Gauge reconstruction matches the model state: {Pass(witness.GaugesMatchReconstruction)}");
         md.AppendLine($"- Pump-down time to P/e matches plant τ: {Pass(witness.PumpCurveMatchesPlant)} ({witness.MeasuredTauS:0.0} s against {witness.PredictedTauS:0.0} s)");
-        md.AppendLine($"- Hold is quiet: {Pass(witness.HoldIsQuiet)}");
-        md.AppendLine($"- Inside ramp reached 2 atm on closed hatches: {Pass(witness.OverpressureMassConserved)}");
+        md.AppendLine($"- Regulated hold stayed near the setpoint: {Pass(witness.HoldIsQuiet)}");
+        md.AppendLine($"- Inside ramp reached the model 2 atm target on closed hatches: {Pass(witness.OverpressureMassConserved)}");
         md.AppendLine();
         md.AppendLine("## Cases");
         md.AppendLine();
         md.AppendLine("| Case | Result | Detail |");
         md.AppendLine("| --- | --- | --- |");
         foreach (var item in cases)
-            md.Append("| ").Append(item.Title).Append(" | ").Append(Pass(item.Ok)).Append(" | ").Append(item.Detail).AppendLine(" |");
+            md.Append("| ").Append(item.Title).Append(" | ").Append(item.Label).Append(" | ").Append(item.Detail).AppendLine(" |");
         md.AppendLine();
-        md.AppendLine("## Airlock proof");
+        md.AppendLine("## Screening checks");
         md.AppendLine();
         md.AppendLine("| Check | Result | Detail |");
         md.AppendLine("| --- | --- | --- |");
         foreach (var item in proof)
-            md.Append("| ").Append(item.Title).Append(" | ").Append(Pass(item.Ok)).Append(" | ").Append(item.Detail).AppendLine(" |");
+            md.Append("| ").Append(item.Title).Append(" | ").Append(item.Label).Append(" | ").Append(item.Detail).AppendLine(" |");
         md.AppendLine();
         md.AppendLine("## CSV traces and 3D simulation plots");
         md.AppendLine();
@@ -186,12 +194,16 @@ internal static class LabExport
             : "The self-closing ball-bearing hinges did not seat the leaf after the magnet was released.");
         md.AppendLine();
         md.AppendLine(slam.Ok
-            ? "The slam-shut isolated the inside chamber under the measured outside vacuum."
-            : "The slam-shut did not isolate the inside chamber under the measured outside vacuum. The capsule, sear, plunger, and leaf stayed where the measured forces left them.");
+            ? "The slam-shut seated during a slow pump-down. Both chambers fall together until the leaf closes. That does not establish a sudden-breach closure."
+            : "The slam-shut did not seat during the slow pump-down. The capsule, sear, plunger, and leaf stayed where the measured forces left them.");
         md.AppendLine();
-        md.AppendLine($"After the hold, the double-sliding tube had inside {lab.Sliding.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastHold.AftPa / 1000.0:0.00} kPa. After the ramp it had inside {lab.Sliding.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastOverpressure.AftPa / 1000.0:0.00} kPa. The iris tube had inside {lab.Iris.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastHold.AftPa / 1000.0:0.00} kPa after the hold, and inside {lab.Iris.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastOverpressure.AftPa / 1000.0:0.00} kPa after the ramp.");
+        md.AppendLine("A stable regulated hold is not an airtight-door result. The isolated-hold traces, geometric leak areas, and regulator makeup are the leak record. No acceptance leak rate is applied, so leak cases stay measured.");
         md.AppendLine();
-        md.AppendLine("An in-orbit repeat of this setup uses the same taps, gauges, thermometers, hold, CSV columns, and 3D stress, flex, and gas plots. Compare those traces with this report.");
+        md.AppendLine("Iris leaf screening now covers all 24 leaves. The worst simply supported plate on a leaf mesh bound is reported separately from leaf 01. That plate model does not include overlapping petal support.");
+        md.AppendLine();
+        md.AppendLine($"After the regulated hold, the double-sliding tube had inside {lab.Sliding.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastHold.AftPa / 1000.0:0.00} kPa. After the ramp it had inside {lab.Sliding.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastOverpressure.AftPa / 1000.0:0.00} kPa. The iris tube had inside {lab.Iris.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastHold.AftPa / 1000.0:0.00} kPa after the regulated hold, and inside {lab.Iris.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastOverpressure.AftPa / 1000.0:0.00} kPa after the ramp.");
+        md.AppendLine();
+        md.AppendLine("An in-orbit repeat of this setup uses the same taps, gauges, thermometers, regulated hold, isolated hold, CSV columns, and 3D screening plots. Compare those traces with this report.");
         return md.ToString();
     }
 

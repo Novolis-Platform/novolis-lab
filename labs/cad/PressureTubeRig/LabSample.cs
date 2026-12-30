@@ -17,4 +17,5 @@ internal sealed record LabSample(
     SlamShutState Slam,
     double DoorOpen,
     double LeakKgS,
-    double OpeningKgS);
+    double OpeningKgS,
+    double MakeupKgS);

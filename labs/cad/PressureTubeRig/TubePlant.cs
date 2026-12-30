@@ -12,4 +12,6 @@ internal sealed record TubePlant(
     double RegulatorAreaM2,
     double OpeningAreaM2,
     double LeakGapM,
+    double OpenGapM,
+    double LeakPerimeterM,
     double LeakAreaM2);
