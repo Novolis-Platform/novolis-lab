@@ -102,7 +102,34 @@ internal static class RigMeshes
         return mesh;
     }
 
-    public static EditableMesh RoundedLeaf(Vector3 center, float width, float height, float thickness, float radius, int cornerSegs)
+    public static EditableMesh RoundedLeaf(Vector3 center, float width, float height, float thickness, float radius, int cornerSegs) =>
+        Prism(RoundedLoop(width, height, radius, cornerSegs), center, thickness);
+
+    public static EditableMesh CellularLeaf(Vector3 center, float width, float height, float thickness, float skin, float radius, int cornerSegs)
+    {
+        var outer = RoundedLoop(width, height, radius, cornerSegs);
+        var inner = RoundedLoop(width - 2f * skin, height - 2f * skin, MathF.Max(0.02f, radius - skin), cornerSegs);
+        var mesh = new EditableMesh();
+        var hz = thickness * 0.5f;
+        var face = MathF.Min(skin, hz * 0.45f);
+        AppendPrism(mesh, outer, center, -hz, hz);
+        AppendCavity(mesh, inner, center, -hz + face, hz - face);
+        return mesh;
+    }
+
+    public static float SandwichThickness(float envelopeM, float volumeM3, float spanAM, float spanBM)
+    {
+        var area = MathF.Max(1e-4f, spanAM * spanBM);
+        var solidT = volumeM3 / area;
+        if (solidT >= envelopeM * 0.55f)
+            return envelopeM;
+
+        var skin = MathF.Max(0.002f, solidT * 0.5f);
+        var core = MathF.Max(skin, envelopeM - skin);
+        return MathF.Pow(6f * skin * core * core, 1f / 3f);
+    }
+
+    private static List<Vector3> RoundedLoop(float width, float height, float radius, int cornerSegs)
     {
         var hw = width * 0.5f;
         var hh = height * 0.5f;
@@ -119,7 +146,7 @@ internal static class RigMeshes
             }
         }
 
-        return Prism(loop, center, thickness);
+        return loop;
     }
 
     public static EditableMesh SteppedLeaf(Vector3 center, float width, float height, float thickness, int side)
@@ -222,16 +249,22 @@ internal static class RigMeshes
     {
         var mesh = new EditableMesh();
         var hz = thickness * 0.5f;
+        AppendPrism(mesh, loop, center, -hz, hz);
+        return mesh;
+    }
+
+    private static void AppendPrism(EditableMesh mesh, List<Vector3> loop, Vector3 center, float z0, float z1)
+    {
         var front = new int[loop.Count];
         var back = new int[loop.Count];
         for (var i = 0; i < loop.Count; i++)
         {
-            front[i] = mesh.AddVertex(center + loop[i] + new Vector3(0f, 0f, hz));
-            back[i] = mesh.AddVertex(center + loop[i] + new Vector3(0f, 0f, -hz));
+            front[i] = mesh.AddVertex(center + loop[i] + new Vector3(0f, 0f, z1));
+            back[i] = mesh.AddVertex(center + loop[i] + new Vector3(0f, 0f, z0));
         }
 
-        var cf = mesh.AddVertex(center + new Vector3(0f, 0f, hz));
-        var cb = mesh.AddVertex(center + new Vector3(0f, 0f, -hz));
+        var cf = mesh.AddVertex(center + new Vector3(0f, 0f, z1));
+        var cb = mesh.AddVertex(center + new Vector3(0f, 0f, z0));
         for (var i = 0; i < loop.Count; i++)
         {
             var j = (i + 1) % loop.Count;
@@ -240,8 +273,28 @@ internal static class RigMeshes
             mesh.AddTriangle(front[i], back[i], back[j]);
             mesh.AddTriangle(front[i], back[j], front[j]);
         }
+    }
 
-        return mesh;
+    private static void AppendCavity(EditableMesh mesh, List<Vector3> loop, Vector3 center, float z0, float z1)
+    {
+        var front = new int[loop.Count];
+        var back = new int[loop.Count];
+        for (var i = 0; i < loop.Count; i++)
+        {
+            front[i] = mesh.AddVertex(center + loop[i] + new Vector3(0f, 0f, z1));
+            back[i] = mesh.AddVertex(center + loop[i] + new Vector3(0f, 0f, z0));
+        }
+
+        var cf = mesh.AddVertex(center + new Vector3(0f, 0f, z1));
+        var cb = mesh.AddVertex(center + new Vector3(0f, 0f, z0));
+        for (var i = 0; i < loop.Count; i++)
+        {
+            var j = (i + 1) % loop.Count;
+            mesh.AddTriangle(cf, front[j], front[i]);
+            mesh.AddTriangle(cb, back[i], back[j]);
+            mesh.AddTriangle(front[i], front[j], back[j]);
+            mesh.AddTriangle(front[i], back[j], back[i]);
+        }
     }
 
     private static void Quad(EditableMesh mesh, int a, int b, int c, int d, bool flip)

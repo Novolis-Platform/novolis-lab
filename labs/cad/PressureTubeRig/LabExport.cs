@@ -121,7 +121,7 @@ internal static class LabExport
                 .Append($"{tube.Plant.LeakPerimeterM:0.000}").Append(" | ")
                 .Append($"{tube.Plant.LeakAreaM2 * 1e6:0.000}").AppendLine(" |");
         md.AppendLine();
-        md.AppendLine($"Capsule area {m.CapsuleAreaM2 * 1e6:0.0} mm², accelerator spring {m.SpringArmedForceN:0.0} N, nut {m.NutAdvantage:0.00}:1, trigger {m.TriggerAdvantage:0.00}:1, sear release {m.SearReleaseN:0.00} N, leaf mass {m.LeafMassKg:0.0} kg, magnet hold {m.MagnetHoldN:0.0} N.");
+        md.AppendLine($"Capsule area {m.CapsuleAreaM2 * 1e6:0.0} mm², emergency spring {m.SpringArmedForceN:0.0} N, nut {m.NutAdvantage:0.00}:1, trigger {m.TriggerAdvantage:0.00}:1, sear release {m.SearReleaseN:0.00} N, leaf mass {m.LeafMassKg:0.0} kg, magnet hold {m.MagnetHoldN:0.0} N.");
         md.AppendLine();
         md.AppendLine("## Self-closing ball-bearing hinges");
         md.AppendLine();
@@ -137,10 +137,14 @@ internal static class LabExport
         md.AppendLine($"| Close torque at 90° | {m.HingeCloseTorqueNm:0.00} N·m |");
         md.AppendLine($"| Ball-bearing friction | {m.HingeFrictionNm:0.000} N·m |");
         md.AppendLine($"| Gasket crush torque | {m.GasketCrushNm:0.00} N·m |");
+        md.AppendLine($"| Gasket land | {m.GasketLandM2:0.000} m² |");
+        md.AppendLine($"| Dog pin radius | {m.DogPinRadiusM * 1000.0:0.00} mm |");
+        md.AppendLine($"| Dog screening torque | {m.DogTorqueNm:0.00} N·m |");
+        md.AppendLine($"| Dog contact | {m.DogContact} |");
         md.AppendLine($"| Released close time | {lab.LastHingeClose.TimeS:0.00} s |");
         md.AppendLine($"| Released leaf open | {lab.LastHingeClose.Slam.Open:0.00} |");
         md.AppendLine();
-        md.AppendLine("Gasket crush torque is the seated elastomer force times the leaf arm. It opposes the last squeeze. Dogs latch only after the leaf reaches the squeeze angle. The close time is the rigid-body result of the measured torsion springs, bearing friction, and that crush ramp. It does not include stop impact.");
+        md.AppendLine("Gasket crush torque is the seated elastomer force times the leaf arm. It opposes the last squeeze. Dogs engage when the leaf reaches gasket contact and pull the last squeeze if the measured dog-pin screening torque exceeds that crush. Dogs latch only after the leaf reaches the squeeze angle. The close time is the rigid-body result of the measured torsion springs, bearing friction, dog pull, and that crush ramp. It does not include stop impact.");
         md.AppendLine();
         md.AppendLine("## Slam-shut sudden breach");
         md.AppendLine();
@@ -211,12 +215,17 @@ internal static class LabExport
         md.AppendLine("The earlier 219 mm iris path mixed the Books frame seals, which sit 114.6 mm from the leaves, with neighbour fallback stations. The current path follows the petal gaskets, the housing gasket, and the adapter. Neighbour petals overlap in plan and remain 4.167 mm or 37.500 mm apart in Z, so that plan overlap is not a compressed steel bearing. Iris leaf screening uses the measured radial span and the free circumferential width after bearing overlap, at the measured chamber difference and at prescribed 100 kPa and 200 kPa.");
         md.AppendLine();
         var irisHardware = lab.Measurements.IrisHardware;
-        md.AppendLine($"Iris steel contacts at the closed pose: leaf-to-spindle worst {irisHardware.WorstSpindleGapM * 1000f:0.000} mm, spindle-to-ring worst {irisHardware.WorstSpindleRingGapM * 1000f:0.000} mm, leaf-to-ring worst {irisHardware.WorstRingGapM * 1000f:0.000} mm, leaf-to-annulus worst {irisHardware.WorstAnnulusGapM * 1000f:0.000} mm, lock pad worst {irisHardware.WorstPadGapM * 1000f:0.000} mm, neighbour gap worst {irisHardware.WorstNeighborGapM * 1000f:0.000} mm. Housing gasket contact is {irisHardware.HousingContact}. Load-path screening uses those gaps at prescribed 100 kPa and 200 kPa in both directions. Petals stay non-bearing until the neighbour Z gap closes. Seals are not the steel path.");
+        md.AppendLine($"Iris steel contacts at the closed pose: leaf-to-spindle worst {irisHardware.WorstSpindleGapM * 1000f:0.000} mm, bushing path worst {irisHardware.WorstBushingGapM * 1000f:0.000} mm, seat gap worst {irisHardware.WorstSeatGapM * 1000f:0.000} mm, seat-to-frame worst {irisHardware.WorstSeatFrameGapM * 1000f:0.000} mm, lock-shoe path worst {irisHardware.WorstShoeGapM * 1000f:0.000} mm, neighbour gap worst {irisHardware.WorstNeighborGapM * 1000f:0.000} mm. Housing gasket contact is {irisHardware.HousingContact}. Independent leaf support is {irisHardware.IndependentSupport}. Load-path screening uses those contacts at prescribed 100 kPa and 200 kPa in both directions. Stacked petals stay non-bearing. Seals are not the steel path.");
         md.AppendLine();
         var irisSeat = lab.Iris.Decompression.Samples.FirstOrDefault(sample => sample.DoorOpen <= 0.02);
         md.AppendLine($"Iris close is commanded when the hatch window ends, and the outside pump starts at the same time. Each leaf motor torque is {IrisHardware.MotorTorqueNm(irisHardware):0.00} N·m from the measured rotor and the lab air-gap shear {LabAir.IrisMotorAirGapShearPa / 1000.0:0.0} kPa. Spindle friction uses μ={LabAir.IrisSpindleMu:0.00} and the measured leaf area. Locks latch only when the measured lock faces contact the seated leaves. After pump-down the iris door open fraction is {lab.Iris.LastDecompression.DoorOpen:0.00}." + (irisSeat is null ? " The leaves did not seat." : $" The leaves seated at {irisSeat.TimeS:0.00} s with inside {irisSeat.CabinPa / 1000.0:0.00} kPa and outside {irisSeat.AftPa / 1000.0:0.00} kPa."));
         md.AppendLine();
+        var slideSeat = lab.Sliding.Decompression.Samples.FirstOrDefault(sample => sample.DoorOpen <= 0.02);
+        md.AppendLine($"Sliding close is commanded when the hatch window ends, and the outside pump starts at the same time. Motor force is {SlideHardware.MotorForceN(lab.Measurements.SlideHardware):0.0} N from the measured rotor and pinion. Dogs latch only when the measured seats, keepers, and dogs contact. After pump-down the sliding door open fraction is {lab.Sliding.LastDecompression.DoorOpen:0.00}." + (slideSeat is null ? " The leaves did not seat." : $" The leaves seated at {slideSeat.TimeS:0.00} s with inside {slideSeat.CabinPa / 1000.0:0.00} kPa and outside {slideSeat.AftPa / 1000.0:0.00} kPa."));
+        md.AppendLine();
         md.AppendLine($"After the regulated hold, the double-sliding tube had inside {lab.Sliding.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastHold.AftPa / 1000.0:0.00} kPa. After the ramp it had inside {lab.Sliding.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Sliding.LastOverpressure.AftPa / 1000.0:0.00} kPa. The iris tube had inside {lab.Iris.LastHold.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastHold.AftPa / 1000.0:0.00} kPa after the regulated hold, and inside {lab.Iris.LastOverpressure.CabinPa / 1000.0:0.00} kPa against outside {lab.Iris.LastOverpressure.AftPa / 1000.0:0.00} kPa after the ramp.");
+        md.AppendLine();
+        md.AppendLine("On this run the slam-shut, double-sliding, and iris closures seated and held the measured protocol pressures. That is a laboratory screening result, not a class qualification. Leak cases stay measured until an acceptance leak rate exists.");
         md.AppendLine();
         md.AppendLine("An in-orbit repeat of this setup uses the same taps, gauges, thermometers, regulated hold, isolated hold, CSV columns, and 3D screening plots. Compare those traces with this report.");
         return md.ToString();

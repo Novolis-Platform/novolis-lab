@@ -56,6 +56,7 @@ ClosureAssemblies.AddHoldStop(session);
 var attached = IrisImport.Attach(session, rigPath, IrisImport.ResolveSource(iris), position: 10f);
 session = attached.Session;
 ClosureAssemblies.AddIrisSeals(session);
+IrisRepair.Add(session);
 var lab = LabRun.Execute(session);
 var witness = LabRun.LastWitness ?? throw new InvalidOperationException("The laboratory witness is required.");
 var cases = RigCases.Run(lab);

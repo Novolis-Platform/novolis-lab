@@ -11,13 +11,20 @@ internal static class LabMeasure
         var hinged = MeasureTube(solids, "hinged", RigSpec.HingedOriginX, "bulkhead-slam", RigSpec.SlamClearW * RigSpec.SlamClearH, SlamLeak(solids));
         var sliding = MeasureTube(solids, "sliding", RigSpec.SlidingOriginX, "bulkhead-sliding", RigSpec.SlidingClearW * RigSpec.SlidingClearH, SlidingLeak(solids));
         var iris = MeasureTube(solids, "iris", RigSpec.IrisOriginX, "bulkhead-iris", Math.PI * RigSpec.IrisBoreRadius * RigSpec.IrisBoreRadius, IrisLeak(solids));
-        var capsule = Require(solids, "slam-accel-capsule");
+        var capsule = SealProbe.Find(solids, "slam-emergency-capsule") ?? Require(solids, "slam-accel-capsule");
         var pin = Require(solids, "slam-accel-pin-upper");
         var nutPin = Require(solids, "slam-accel-sear-nut-pin");
         var sear = Require(solids, "slam-accel-sear");
         var trigger = Require(solids, "slam-accel-trigger");
         var plunger = Require(solids, "slam-accel-plunger");
-        var spring = Require(solids, "slam-accel-spring-00");
+        var accelSpring = Require(solids, "slam-accel-spring-00");
+        var spring = SealProbe.Find(solids, "slam-emergency-spring-00") ?? accelSpring;
+        var emergencyPlunger = SealProbe.Find(solids, "slam-emergency-plunger");
+        var emergencyStroke = emergencyPlunger is null
+            ? AccelImport.Stroke
+            : Math.Max(emergencyPlunger.Vertices.Max(vertex => vertex.X) - emergencyPlunger.Vertices.Min(vertex => vertex.X),
+                Math.Max(emergencyPlunger.Vertices.Max(vertex => vertex.Y) - emergencyPlunger.Vertices.Min(vertex => vertex.Y),
+                    emergencyPlunger.Vertices.Max(vertex => vertex.Z) - emergencyPlunger.Vertices.Min(vertex => vertex.Z)));
         var leaf = Require(solids, "slam-leaf");
         var magnet = Require(solids, "slam-magnet");
         var hingePin = Require(solids, SlamHinge.Name("upper", "pin"));
@@ -25,6 +32,7 @@ internal static class LabMeasure
         var hingeSpring = Require(solids, SlamHinge.SpringBead("upper", 0));
         var shell = Require(solids, "hinged-shell-port");
         var innerRadius = RadiusAbout(shell, RigSpec.HingedOriginX) - RigSpec.Wall;
+        var accelRate = SpringRate(accelSpring);
         var rate = SpringRate(spring);
         var armedDeflection = AccelImport.Stroke + AccelImport.SpringCoils * (AccelImport.SpringPitchFired - AccelImport.SpringPitchArmed);
 
@@ -55,9 +63,22 @@ internal static class LabMeasure
         var hingeCount = SlamHinge.Stations.Length;
         var hingeClose = hingeCount * hingeRate * (Math.PI * 0.5 + LabAir.HingePreloadRad);
         var hingeFriction = hingeCount * LabAir.BallBearingMu * LabAir.BearingPreloadN * pinRadius;
-        var gasketLand = 2.0 * (RigSpec.SlamClearW + RigSpec.SlamClearH) * 0.040;
-        var gasketStrain = RigSpec.GasketSqueezeM / 0.012;
+        var gasketTop = Require(solids, "slam-gasket-top");
+        var gasketBox = SealProbe.Bounds(gasketTop);
+        var gasketBand = Math.Max(1e-4, gasketBox.Max.Y - gasketBox.Min.Y);
+        var gasketThick = Math.Max(1e-4, gasketBox.Max.Z - gasketBox.Min.Z);
+        var gasketLand = 2.0 * (RigSpec.SlamClearW + RigSpec.SlamClearH) * gasketBand;
+        var gasketStrain = RigSpec.GasketSqueezeM / gasketThick;
         var gasketCrush = RigSpec.GasketModulusMPa * 1_000_000.0 * gasketStrain * gasketLand * leafArm;
+        var dogPin = Require(solids, "slam-dog-tl-pin");
+        var dogPinBox = SealProbe.Bounds(dogPin);
+        var dogPinRadius = Math.Max(dogPinBox.Max.X - dogPinBox.Min.X, dogPinBox.Max.Y - dogPinBox.Min.Y) * 0.5;
+        var dogPinArea = Math.PI * dogPinRadius * dogPinRadius;
+        var dogShearPa = LabAir.DogPinWorkingFactor * 0.577 * RigSpec.SteelYieldMPa * 1_000_000.0;
+        var dogTorque = 4.0 * dogShearPa * dogPinArea * leafArm;
+        var dogContact = new[] { "slam-dog-tl", "slam-dog-tr", "slam-dog-bl", "slam-dog-br" }
+            .Select(name => Require(solids, name))
+            .All(dog => SealProbe.MeshGap(leaf, dog) <= LabAir.IrisSteelContactM);
         var nutPinBox = SealProbe.Bounds(nutPin);
         var searBox = SealProbe.Bounds(sear);
         var triggerBox = SealProbe.Bounds(trigger);
@@ -68,7 +89,7 @@ internal static class LabMeasure
         var measuredTriggerPull = Math.Max(triggerBox.Max.X - triggerBox.Min.X, Math.Max(triggerBox.Max.Y - triggerBox.Min.Y, triggerBox.Max.Z - triggerBox.Min.Z));
         var nutAdvantage = measuredNutSearArm / AccelImport.NutNotchArm;
         var triggerAdvantage = measuredTriggerPull / AccelImport.TriggerSearArm;
-        var searRelease = LabAir.SearFriction * (rate * armedDeflection) / Math.Max(nutAdvantage, 1e-6) / Math.Max(triggerAdvantage, 1e-6)
+        var searRelease = LabAir.SearFriction * (accelRate * armedDeflection) / Math.Max(nutAdvantage, 1e-6) / Math.Max(triggerAdvantage, 1e-6)
                           + LabAir.TriggerReturnN;
 
         return new LabMeasurements(
@@ -91,6 +112,7 @@ internal static class LabMeasure
             MeshHealth.Measure(plunger).VolumeM3 * RigSpec.SteelDensity,
             rate,
             rate * armedDeflection,
+            emergencyStroke,
             nutAdvantage,
             triggerAdvantage,
             searRelease,
@@ -109,6 +131,11 @@ internal static class LabMeasure
             hingeClose,
             hingeFriction,
             gasketCrush,
+            gasketLand,
+            dogTorque,
+            dogPinRadius,
+            dogContact,
+            SlideHardware.Measure(solids),
             IrisHardware.Measure(solids));
     }
 
@@ -410,7 +437,10 @@ internal static class LabMeasure
 
         var wire = Math.Max(0.0004, maxR - minR);
         var mean = Math.Max(wire * 2.0, maxR + minR);
-        return LabAir.HelicalRateNPerM(wire, mean, AccelImport.SpringCoils);
+        var coils = spring.Name.StartsWith("slam-emergency-spring", StringComparison.OrdinalIgnoreCase)
+            ? RigSpec.SlamEmergencySpringCoils
+            : AccelImport.SpringCoils;
+        return LabAir.HelicalRateNPerM(wire, mean, coils);
     }
 
     private static double LineArea(CadTourSolid solid)

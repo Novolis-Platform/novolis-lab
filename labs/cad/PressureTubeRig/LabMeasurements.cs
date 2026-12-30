@@ -20,6 +20,7 @@ internal sealed record LabMeasurements(
     double PlungerMassKg,
     double SpringRateNPerM,
     double SpringArmedForceN,
+    double EmergencyStrokeM,
     double NutAdvantage,
     double TriggerAdvantage,
     double SearReleaseN,
@@ -38,4 +39,9 @@ internal sealed record LabMeasurements(
     double HingeCloseTorqueNm,
     double HingeFrictionNm,
     double GasketCrushNm,
+    double GasketLandM2,
+    double DogTorqueNm,
+    double DogPinRadiusM,
+    bool DogContact,
+    SlideHardwareFrame SlideHardware,
     IrisHardwareFrame IrisHardware);

@@ -27,6 +27,14 @@ internal sealed record IrisHardwareFrame(
 
     public float WorstNeighborGapM => Leaves.Max(leaf => leaf.NeighborGapM);
 
+    public float WorstBushingGapM => Leaves.Max(leaf => leaf.BushingGapM);
+
+    public float WorstSeatGapM => Leaves.Max(leaf => leaf.SeatGapM);
+
+    public float WorstSeatFrameGapM => Leaves.Max(leaf => leaf.SeatFrameGapM);
+
+    public float WorstShoeGapM => Leaves.Max(leaf => leaf.ShoeGapM);
+
     public float MeanLeafAreaM2 => Leaves.Average(leaf => leaf.LeafAreaM2);
 
     public float MeanArmM => Leaves.Average(leaf => leaf.ArmM);
@@ -46,13 +54,19 @@ internal sealed record IrisHardwareFrame(
     public bool RingContact => Leaves.All(leaf => leaf.RingGapM <= LabAir.IrisSteelContactM);
 
     public bool FrameContact => Leaves.All(leaf =>
-        leaf.AnnulusGapM <= LabAir.IrisSteelContactM || leaf.SupportGapM <= LabAir.IrisSteelContactM);
+        leaf.AnnulusGapM <= LabAir.IrisSteelContactM
+        || leaf.SupportGapM <= LabAir.IrisSteelContactM
+        || (leaf.SeatGapM <= LabAir.IrisSteelContactM && leaf.SeatFrameGapM <= LabAir.IrisSteelContactM));
 
     public bool SpindleSupported => Leaves.All(leaf =>
-        leaf.SpindleRingGapM <= LabAir.IrisSteelContactM || leaf.MotorRingGapM <= LabAir.IrisSteelContactM);
+        leaf.BushingGapM <= LabAir.IrisSteelContactM || leaf.SpindleRingGapM <= LabAir.IrisSteelContactM);
 
     public bool LockContact => Leaves.All(leaf =>
-        leaf.PadGapM <= LabAir.IrisSteelContactM || leaf.FingerGapM <= LabAir.IrisSteelContactM);
+        leaf.PadGapM <= LabAir.IrisSteelContactM
+        || leaf.FingerGapM <= LabAir.IrisSteelContactM
+        || leaf.ShoeGapM <= LabAir.IrisSteelContactM);
+
+    public bool IndependentSupport => SpindleContact && SpindleSupported && FrameContact && LockContact;
 
     public bool HousingContact => Leaves.All(leaf => leaf.HousingGapM <= RigSpec.GasketSqueezeM + 0.0005f)
                                   && HousingAdapterGapM <= RigSpec.GasketSqueezeM + 0.0005f;

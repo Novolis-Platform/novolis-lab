@@ -21,6 +21,9 @@ internal static class LabAir
     public const double IrisSteelContactM = 0.002;
     public const double IrisSpindleMu = 0.15;
     public const double IrisMotorAirGapShearPa = 15000.0;
+    public const double DogPinWorkingFactor = 0.40;
+    public const double SlideGuideMu = 0.12;
+    public const double SlideMotorAirGapShearPa = 18000.0;
     public const double ChargeFillPa = 15.0e6;
     public const double CabinFillPa = 101325.0;
     public const double DesignFillPa = 202650.0;

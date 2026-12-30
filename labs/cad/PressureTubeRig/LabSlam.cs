@@ -29,7 +29,7 @@ internal sealed class LabSlam
         var open = (float)Math.Clamp(_angle / (Math.PI * 0.5), 0.0, 1.0);
         var expand = (float)Math.Clamp(_capsuleM / AccelImport.CapsuleExpand, 0.0, 1.0);
         var pins = (float)Math.Clamp(_pinM / AccelImport.PinWithdraw, 0.0, 1.0);
-        var fire = (float)Math.Clamp(_plungerM / AccelImport.Stroke, 0.0, 1.0);
+        var fire = (float)Math.Clamp(_plungerM / Math.Max(AccelImport.Stroke, _lab.EmergencyStrokeM), 0.0, 1.0);
         var held = open > 0.98f && pins < 0.05f && _magnetArmed;
         var tripped = pins >= 0.95f;
         return new SlamShutState(open, held, tripped, _dogs, (float)(aftPa / 1000.0), expand, pins, fire);
@@ -51,12 +51,17 @@ internal sealed class LabSlam
         }
 
         var pinsClear = _pinM >= AccelImport.PinWithdraw * 0.95;
-        if (pinsClear && _plungerM < AccelImport.Stroke)
+        var stroke = Math.Max(AccelImport.Stroke, _lab.EmergencyStrokeM);
+        var leafClearM = Math.Max(0.0, (Math.PI * 0.5 - _angle) * _lab.LeafArmM);
+        if (pinsClear && _plungerM < stroke)
         {
-            var springForce = _lab.SpringRateNPerM * Math.Max(0.0, AccelImport.Stroke - _plungerM + 0.004);
+            var springForce = _lab.SpringRateNPerM * Math.Max(0.0, stroke - _plungerM + 0.004);
             var plungerAcc = springForce / Math.Max(_lab.PlungerMassKg, 1e-4);
             _plungerV += plungerAcc * dt;
-            _plungerM = Math.Clamp(_plungerM + _plungerV * dt, 0.0, AccelImport.Stroke);
+            var plungerLimit = Math.Min(stroke, leafClearM + AccelImport.ArmedGapM);
+            _plungerM = Math.Clamp(_plungerM + _plungerV * dt, 0.0, plungerLimit);
+            if (_plungerM >= plungerLimit - 1e-9 && _plungerV > 0.0)
+                _plungerV = 0.0;
         }
 
         var strikeN = pinsClear ? _lab.SpringArmedForceN : 0.0;
@@ -65,7 +70,7 @@ internal sealed class LabSlam
         var hingeClose = _lab.HingeCount * _lab.HingeRateNmPerRad * (_angle + LabAir.HingePreloadRad);
         var magnetTorque = _lab.MagnetHoldN * _lab.LeafArmM;
         var magnetHolds = _magnetArmed && !_magnetReleased && _angle > 1.40 && hingeClose < magnetTorque;
-        var contactRad = 0.012 / Math.Max(_lab.LeafArmM, 1e-3);
+        var contactRad = RigSpec.SlamGasketThickM / Math.Max(_lab.LeafArmM, 1e-3);
         var seatRad = RigSpec.GasketSqueezeM / Math.Max(_lab.LeafArmM, 1e-3);
         if (_dogs)
         {
@@ -78,10 +83,13 @@ internal sealed class LabSlam
         }
         else
         {
-            var plungerTorque = _plungerM > 0.0 && _plungerM < AccelImport.Stroke && _angle > 0.02 ? strikeN * _lab.LeafArmM : 0.0;
+            var driveStroke = Math.Max(AccelImport.Stroke, _lab.EmergencyStrokeM);
+            var plungerContact = pinsClear && _plungerM > 0.0 && leafClearM <= driveStroke && _angle > 0.02;
+            var plungerTorque = plungerContact ? strikeN * _lab.LeafArmM : 0.0;
             var pressureTorque = (cabinPa - aftPa) * _lab.LeafAreaM2 * _lab.LeafArmM * Math.Sin(_angle);
             var crushTorque = _angle < contactRad ? _lab.GasketCrushNm * (1.0 - _angle / contactRad) : 0.0;
-            var drive = -plungerTorque - pressureTorque - hingeClose + crushTorque;
+            var dogTorque = _angle <= contactRad && _lab.DogContact ? _lab.DogTorqueNm : 0.0;
+            var drive = -plungerTorque - pressureTorque - hingeClose + crushTorque - dogTorque;
             if (Math.Abs(_omega) < 1e-6 && Math.Abs(drive) <= _lab.HingeFrictionNm)
             {
                 _omega = 0.0;
@@ -103,7 +111,7 @@ internal sealed class LabSlam
             }
         }
 
-        if (_angle <= seatRad)
+        if (_angle <= seatRad && _lab.DogContact && _lab.DogTorqueNm >= _lab.GasketCrushNm)
             _dogs = true;
     }
 }

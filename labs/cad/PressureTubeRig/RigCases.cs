@@ -17,6 +17,7 @@ internal static class RigCases
             Overpressure(lab.Hinged),
             Overpressure(lab.Sliding),
             Overpressure(lab.Iris),
+            SlideDrive(lab),
             IrisDrive(lab),
             IrisLoad(lab),
             Leak(lab.Hinged),
@@ -138,6 +139,25 @@ internal static class RigCases
             $"Inside rose from {tube.Overpressure.Samples[0].CabinPa / 1000.0:0.00} kPa to {last.CabinPa / 1000.0:0.00} kPa. Outside {last.AftPa / 1000.0:0.00} kPa, measured ΔP {delta:0.00} kPa. Shell hoop {hoop:0.00} MPa. Gasket bearing {gasket:0.00} MPa uses an assumed land of 8% of the opening area. Bottle {LabAir.ChargeFillPa / 1000.0:0.0}→{last.BottlePa / 1000.0:0.00} kPa. Door open {last.DoorOpen:0.00}.");
     }
 
+    private static RigCaseResult SlideDrive(LabResult lab)
+    {
+        var last = lab.Sliding.LastDecompression;
+        var hardware = lab.Measurements.SlideHardware;
+        var seated = lab.Sliding.Decompression.Samples.FirstOrDefault(sample => sample.DoorOpen <= 0.02);
+        var closed = last.DoorOpen <= 0.02 && hardware.DogContact && hardware.SteelSeatContact && hardware.KeeperContact;
+        var seatText = seated is null
+            ? "The leaves did not seat."
+            : $"The leaves seated at {seated.TimeS:0.00} s with inside {seated.CabinPa / 1000.0:0.00} kPa and outside {seated.AftPa / 1000.0:0.00} kPa.";
+        return new RigCaseResult(
+            "slide-drive",
+            "Double-sliding motor close, seat, and dog while outside pump-down starts",
+            closed,
+            closed
+                ? $"Sliding motors closed, seated, and dogged the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor force {SlideHardware.MotorForceN(hardware):0.0} N."
+                : $"{seatText} Sliding door open {last.DoorOpen:0.00} after pump-down. Inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa. Motor force {SlideHardware.MotorForceN(hardware):0.0} N. Guide contact {hardware.GuideContact}, steel seat {hardware.SteelSeatContact}, keeper {hardware.KeeperContact}, dog contact {hardware.DogContact}.",
+            closed ? "measured" : "fail");
+    }
+
     private static RigCaseResult IrisDrive(LabResult lab)
     {
         var last = lab.Iris.LastDecompression;
@@ -161,12 +181,12 @@ internal static class RigCases
     private static RigCaseResult IrisLoad(LabResult lab)
     {
         var hardware = lab.Measurements.IrisHardware;
-        var ok = hardware.SpindleContact && hardware.SpindleSupported && hardware.LockContact && hardware.PetalSteelBearing && hardware.FrameContact;
+        var ok = hardware.IndependentSupport;
         return new RigCaseResult(
             "iris-load-path",
-            "Iris steel load path through spindles, locks, petals, and frame",
+            "Iris steel load path through spindles, bushings, seats, and locks",
             ok,
-            $"Spindle contact {hardware.SpindleContact} at worst {hardware.WorstSpindleGapM * 1000f:0.000} mm. Spindle-to-ring {hardware.WorstSpindleRingGapM * 1000f:0.000} mm. Motor-to-ring {hardware.Leaves.Max(leaf => leaf.MotorRingGapM) * 1000f:0.000} mm. Leaf-to-ring {hardware.WorstRingGapM * 1000f:0.000} mm. Leaf-to-annulus {hardware.WorstAnnulusGapM * 1000f:0.000} mm. Lock contact {hardware.LockContact}. Petal steel bearing {hardware.PetalSteelBearing} at neighbour gap {hardware.WorstNeighborGapM * 1000f:0.000} mm. Housing gasket contact {hardware.HousingContact}.",
+            $"Spindle contact {hardware.SpindleContact} at worst {hardware.WorstSpindleGapM * 1000f:0.000} mm. Bushing path {hardware.WorstBushingGapM * 1000f:0.000} mm. Seat gap {hardware.WorstSeatGapM * 1000f:0.000} mm. Seat-to-frame {hardware.WorstSeatFrameGapM * 1000f:0.000} mm. Lock contact {hardware.LockContact} at shoe path {hardware.WorstShoeGapM * 1000f:0.000} mm. Neighbour gap {hardware.WorstNeighborGapM * 1000f:0.000} mm. Independent leaf support {hardware.IndependentSupport}. Housing gasket contact {hardware.HousingContact}.",
             ok ? "measured" : "fail");
     }
 

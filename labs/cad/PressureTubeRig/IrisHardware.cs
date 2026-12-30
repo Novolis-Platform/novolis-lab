@@ -33,6 +33,10 @@ internal static class IrisHardware
             var rotor = Require(solids, "iris-hardware/motor-" + id + "/rotor");
             var neighbor = leaves[(i + 1) % leaves.Count];
             var petal = SealProbe.Find(solids, "iris-petal-gasket-" + i.ToString("00"));
+            var bushing = SealProbe.Find(solids, "iris-spindle-bushing-" + id);
+            var shoePad = SealProbe.Find(solids, "iris-lock-shoe-pad-" + id);
+            var shoeFinger = SealProbe.Find(solids, "iris-lock-shoe-finger-" + id);
+            var seat = NearestSeat(solids, leaf);
             var health = MeshHealth.Measure(leaf);
             var spindleBox = SealProbe.Bounds(spindle);
             var rotorBox = SealProbe.Bounds(rotor);
@@ -55,6 +59,10 @@ internal static class IrisHardware
                 SealProbe.MeshGap(motor, ring),
                 SealProbe.MeshGap(leaf, neighbor),
                 Gap(leaf, petal),
+                BushingPath(spindle, bushing, ring),
+                Gap(leaf, seat),
+                SeatFrameGap(seat, adapter, annulus, support),
+                ShoePath(leaf, pad, finger, shoePad, shoeFinger),
                 PlanArea(leaf),
                 (float)(health.VolumeM3 * RigSpec.SteelDensity),
                 Radius(leafCenter, spindleCenter),
@@ -121,6 +129,45 @@ internal static class IrisHardware
 
     private static float Gap(CadTourSolid a, CadTourSolid? b) =>
         b is null ? float.PositiveInfinity : SealProbe.MeshGap(a, b);
+
+    private static float BushingPath(CadTourSolid spindle, CadTourSolid? bushing, CadTourSolid ring)
+    {
+        if (bushing is null)
+            return SealProbe.MeshGap(spindle, ring);
+        return MathF.Max(SealProbe.MeshGap(spindle, bushing), SealProbe.MeshGap(bushing, ring));
+    }
+
+    private static float ShoePath(
+        CadTourSolid leaf,
+        CadTourSolid? pad,
+        CadTourSolid? finger,
+        CadTourSolid? shoePad,
+        CadTourSolid? shoeFinger)
+    {
+        var padPath = shoePad is null
+            ? Gap(leaf, pad)
+            : MathF.Max(Gap(pad ?? leaf, shoePad), SealProbe.MeshGap(shoePad, leaf));
+        var fingerPath = shoeFinger is null
+            ? Gap(leaf, finger)
+            : MathF.Max(Gap(finger ?? leaf, shoeFinger), SealProbe.MeshGap(shoeFinger, leaf));
+        return MathF.Min(padPath, fingerPath);
+    }
+
+    private static float SeatFrameGap(CadTourSolid? seat, CadTourSolid adapter, CadTourSolid? annulus, CadTourSolid? support)
+    {
+        if (seat is null)
+            return float.PositiveInfinity;
+        return MathF.Min(SealProbe.MeshGap(seat, adapter), MathF.Min(Gap(seat, annulus), Gap(seat, support)));
+    }
+
+    private static CadTourSolid? NearestSeat(IReadOnlyList<CadTourSolid> solids, CadTourSolid leaf)
+    {
+        var leafZ = 0.5f * (SealProbe.Bounds(leaf).Min.Z + SealProbe.Bounds(leaf).Max.Z);
+        return solids
+            .Where(solid => solid.Name.StartsWith("iris-seat-ring-", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(solid => MathF.Abs(0.5f * (SealProbe.Bounds(solid).Min.Z + SealProbe.Bounds(solid).Max.Z) - leafZ))
+            .FirstOrDefault();
+    }
 
     private static CadTourSolid Require(IReadOnlyList<CadTourSolid> solids, string name) =>
         SealProbe.Find(solids, name) ?? throw new InvalidOperationException("Iris hardware is missing " + name + ".");

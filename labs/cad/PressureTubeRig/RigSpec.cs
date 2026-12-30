@@ -45,10 +45,21 @@ internal static class RigSpec
 
     public const float SlamClearW = 1.00f;
     public const float SlamClearH = 1.90f;
-    public const float SlamLeafT = 0.052f;
+    public const float SlamLeafT = 0.072f;
+    public const float SlamSkinT = 0.004f;
     public const float SlamCornerR = 0.10f;
+    public const float SlamGasketBandM = 0.016f;
+    public const float SlamGasketThickM = 0.012f;
+    public const float SlamDogPinD = 0.024f;
+    public const float SlamEmergencySpringWire = 0.009f;
+    public const float SlamEmergencySpringMeanD = 0.042f;
+    public const int SlamEmergencySpringCoils = 6;
+    public const int SlamEmergencySpringBeadsPerCoil = 8;
+    public const float SlamEmergencySpringPitch = 0.010f;
+    public const float SlamEmergencyStrokeM = 0.220f;
+    public const float SlamEmergencyCapsuleD = 0.018f;
     public const float SlamStationZ = 0.00f;
-    public const float SlamLeafZ = SlamStationZ + 0.055f;
+    public const float SlamLeafZ = SlamStationZ + 0.029f + SlamLeafT * 0.5f;
     public const float SlamHingeX = -(SlamClearW * 0.5f + 0.02f);
     public const float SlamOpenYaw = -MathF.PI * 0.5f;
     public const float SlamTripKPa = 70f;

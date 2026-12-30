@@ -34,6 +34,7 @@ internal static class LabRun
         var gas = new LabGas(plant);
         var slam = hinged ? new LabSlam(lab) : null;
         var irisDrive = iris ? new LabIris(lab.IrisHardware) : null;
+        var slide = !hinged && !iris ? new LabSlide(lab.SlideHardware) : null;
         var protocol = new List<LabSample>();
         var decompression = new List<LabSample>();
         var hold = new List<LabSample>();
@@ -51,7 +52,7 @@ internal static class LabRun
         {
             if (t + 1e-12 < nextSample)
                 return;
-            var sample = Capture(t, gas, slam, hinged, DoorOpen(t, hinged, slam, irisDrive, gas));
+            var sample = Capture(t, gas, slam, hinged, DoorOpen(t, hinged, slam, irisDrive, slide, gas));
             protocol.Add(sample);
             if (!ReferenceEquals(phase, protocol))
                 phase.Add(sample);
@@ -60,10 +61,11 @@ internal static class LabRun
 
         void Advance(List<LabSample> phase, bool pump, double? setpoint, bool bottle, bool charge = false)
         {
-            var open = DoorOpen(t, hinged, slam, irisDrive, gas);
+            var open = DoorOpen(t, hinged, slam, irisDrive, slide, gas);
             gas.Step(dt, open, pump, setpoint, bottle, charge);
             slam?.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
             irisDrive?.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
+            slide?.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
             t += dt;
             Sample(phase);
         }
@@ -72,6 +74,7 @@ internal static class LabRun
             Advance(protocol, pump: false, setpoint: null, bottle: false);
 
         irisDrive?.CommandClose();
+        slide?.CommandClose();
         var vacuumMass0 = gas.TotalMassKg;
         var vacuumLimit = t + 1200.0;
         while (t < vacuumLimit)
@@ -122,7 +125,7 @@ internal static class LabRun
         }
 
         if (protocol.Count == 0)
-            protocol.Add(Capture(0.0, gas, slam, hinged, DoorOpen(0.0, hinged, slam, irisDrive, gas)));
+            protocol.Add(Capture(0.0, gas, slam, hinged, DoorOpen(0.0, hinged, slam, irisDrive, slide, gas)));
         if (decompression.Count == 0)
             decompression.Add(protocol[^1]);
         if (hold.Count == 0)
@@ -142,7 +145,7 @@ internal static class LabRun
             new LabTrace(plant.Id + "-overpressure", lab, overpressure, rampMass0, gas.TotalMassKg, 0.0, peakOver));
     }
 
-    private static double DoorOpen(double t, bool hinged, LabSlam? slam, LabIris? irisDrive, LabGas gas)
+    private static double DoorOpen(double t, bool hinged, LabSlam? slam, LabIris? irisDrive, LabSlide? slide, LabGas gas)
     {
         if (t < OpenHatchS)
             return 1.0;
@@ -150,7 +153,7 @@ internal static class LabRun
             return slam!.State(gas.Fault.PressurePa).Open;
         if (irisDrive is not null)
             return irisDrive.State(gas.Fault.PressurePa, gas.Protected.PressurePa).Open;
-        return 0.0;
+        return slide!.State(gas.Fault.PressurePa, gas.Protected.PressurePa).Open;
     }
 
     private static LabTrace RunBreach(LabMeasurements lab)

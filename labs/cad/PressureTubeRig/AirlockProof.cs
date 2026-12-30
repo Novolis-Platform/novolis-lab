@@ -382,6 +382,35 @@ internal static class AirlockProof
             yield return PlateFinding("slide-port", "double-sliding", port, load.KPa, load.Name);
             yield return PlateFinding("slide-starboard", "double-sliding", starboard, load.KPa, load.Name);
         }
+
+        var slide = lab.Measurements.SlideHardware;
+        yield return Finding(
+            "slide-steel-path",
+            "double-sliding",
+            "Sliding steel guides, seats, and keepers",
+            slide.GuideContact && slide.SteelSeatContact && slide.KeeperContact && slide.DogContact,
+            $"Guide gap {slide.GuideGapM * 1000f:0.000} mm. Steel seat gap {slide.SteelSeatGapM * 1000f:0.000} mm. Keeper gap {slide.KeeperGapM * 1000f:0.000} mm. Dog gap {slide.DogGapM * 1000f:0.000} mm. Travel {slide.TravelM:0.000} m.");
+        yield return ProveSlideDrive(lab);
+    }
+
+    private static AirlockFinding ProveSlideDrive(LabResult lab)
+    {
+        var last = lab.Sliding.LastDecompression;
+        var hardware = lab.Measurements.SlideHardware;
+        var seated = lab.Sliding.Decompression.Samples.FirstOrDefault(sample => sample.DoorOpen <= 0.02);
+        var closed = last.DoorOpen <= 0.02 && hardware.DogContact && hardware.SteelSeatContact && hardware.KeeperContact;
+        var seatText = seated is null
+            ? "The leaves did not seat."
+            : $"The leaves seated at {seated.TimeS:0.00} s with inside {seated.CabinPa / 1000.0:0.00} kPa and outside {seated.AftPa / 1000.0:0.00} kPa.";
+        return Finding(
+            "slide-drive",
+            "double-sliding",
+            "Sliding motor close, seat, and dog under developing pressure",
+            closed,
+            closed
+                ? $"Sliding motors closed, seated, and dogged the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor force {SlideHardware.MotorForceN(hardware):0.0} N from measured rotor and pinion."
+                : $"{seatText} Sliding door open {last.DoorOpen:0.00} after pump-down. Inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa. Motor force {SlideHardware.MotorForceN(hardware):0.0} N. Guide contact {hardware.GuideContact}, steel seat {hardware.SteelSeatContact}, keeper {hardware.KeeperContact}, dog contact {hardware.DogContact}. Pressure across the leaves raises guide friction.",
+            closed ? "measured" : "fail");
     }
 
     private static IEnumerable<AirlockFinding> ProveIris(CadDocument document, IReadOnlyList<CadTourSolid> solids, LabResult lab)
@@ -426,7 +455,7 @@ internal static class AirlockProof
             covered.Detail + " Sample coverage is not a continuous compressed seal.",
             covered.Ok ? "measured" : "fail");
 
-        var overlap = IrisOverlapFinding(leaves);
+        var overlap = IrisOverlapFinding(leaves, lab.Measurements.IrisHardware.IndependentSupport);
         yield return overlap;
 
         var seals = document.Entities.Count(entity =>
@@ -504,13 +533,14 @@ internal static class AirlockProof
         }
 
         var health = MeshHealth.Measure(leaf);
+        thickness = RigMeshes.SandwichThickness(thickness, health.VolumeM3, spanA, spanB);
         var sealScale = health.MinEdgeM <= MathF.Max(thickness, 0.012f) * 1.5f;
         var plate = PlateStudy.Solve(spanA, spanB, thickness, deltaKPa * 1000f);
         var stressOk = plate.MaxStressMPa < RigSpec.SteelYieldMPa;
         var sealOk = plate.MaxDeflectionM < RigSpec.GasketSqueezeM;
         var ok = stressOk && sealOk && sealScale;
         var detail =
-            $"{loadName}: simply supported Navier plate on the mesh bounds, {spanA:0.000}×{spanB:0.000}×{thickness * 1000f:0.0} mm, " +
+            $"{loadName}: simply supported Navier plate on the mesh bounds, {spanA:0.000}×{spanB:0.000}×{thickness * 1000f:0.0} mm equivalent, " +
             $"δ={plate.MaxDeflectionM * 1000f:0.00} mm, σ={plate.MaxStressMPa:0.0} MPa, " +
             $"min mesh edge {health.MinEdgeM * 1000f:0.00} mm. " +
             (ok
@@ -519,7 +549,7 @@ internal static class AirlockProof
         return Finding(id + "-" + loadName, closure, leaf.Name + " " + loadName, ok, detail, ok ? "measured" : "fail");
     }
 
-    private static AirlockFinding IrisOverlapFinding(IReadOnlyList<CadTourSolid> leaves)
+    private static AirlockFinding IrisOverlapFinding(IReadOnlyList<CadTourSolid> leaves, bool independentSupport)
     {
         var worstPlan = float.PositiveInfinity;
         var worstGap = 0f;
@@ -539,13 +569,14 @@ internal static class AirlockProof
         }
 
         var bearing = worstBearing > 0.001f;
+        var ok = bearing || independentSupport;
         return Finding(
             "iris-overlap",
             "iris",
             "Iris neighbour overlap",
-            bearing,
-            $"Worst plan overlap {worstPlan * 1000f:0.0} mm on {worstName}. Neighbour mesh gap {worstGap * 1000f:0.000} mm. Bearing overlap {worstBearing * 1000f:0.0} mm. Plan overlap without Z contact is not a compressed steel bearing.",
-            bearing ? "measured" : "fail");
+            ok,
+            $"Worst plan overlap {worstPlan * 1000f:0.0} mm on {worstName}. Neighbour mesh gap {worstGap * 1000f:0.000} mm. Bearing overlap {worstBearing * 1000f:0.0} mm. Independent leaf support {independentSupport}. Plan overlap without Z contact is not a compressed steel bearing. Stacked petals are carried by each leaf's spindle, bushing, seat, and lock.",
+            ok ? "measured" : "fail");
     }
 
     private static bool InPlan(CadTourSolid leaf, Vector3 point)
