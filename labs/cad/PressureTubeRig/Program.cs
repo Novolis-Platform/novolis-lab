@@ -12,7 +12,7 @@ var outDir = Path.Combine(
 string? iris = null;
 string? accelerator = null;
 var render = true;
-var movies = true;
+var movies = false;
 var moviesOnly = false;
 for (var i = 0; i < args.Length; i++)
 {
@@ -34,13 +34,16 @@ for (var i = 0; i < args.Length; i++)
         case "--no-movies":
             movies = false;
             break;
+        case "--movies":
+            movies = true;
+            break;
         case "--movies-only":
             moviesOnly = true;
             render = false;
             movies = true;
             break;
         default:
-            Console.Error.WriteLine("Usage: PressureTubeRig [--out DIR] [--iris IRIS.cadjson] [--accelerator ACCEL.cadjson] [--no-render] [--no-movies] [--movies-only]");
+            Console.Error.WriteLine("Usage: PressureTubeRig [--out DIR] [--iris IRIS.cadjson] [--accelerator ACCEL.cadjson] [--no-render] [--movies] [--no-movies] [--movies-only]");
             return 2;
     }
 }
@@ -63,7 +66,7 @@ failures.AddRange(proof.Where(item => !item.Ok).Select(item => item.Id + ": " + 
 var stillsDir = Path.Combine(outDir, "stills");
 Directory.CreateDirectory(stillsDir);
 var stills = render
-    ? RigReview.Render(stillsDir, session)
+    ? RigReview.Render(stillsDir, session, lab)
     : Directory.GetFiles(stillsDir, "*.png").OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
 var moviesWritten = movies ? RigMovie.Render(stillsDir, session) : [];
 var report = new

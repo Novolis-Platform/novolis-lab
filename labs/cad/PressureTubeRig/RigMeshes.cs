@@ -6,7 +6,7 @@ namespace PressureTubeRig;
 
 internal static class RigMeshes
 {
-    public static EditableMesh HalfShell(bool starboard, int slices)
+    public static EditableMesh HalfShell(bool starboard, int slices, float originX = 0f)
     {
         var mesh = new EditableMesh();
         var z0 = -RigSpec.HalfLength;
@@ -19,10 +19,10 @@ internal static class RigMeshes
             var a = start + sweep * (i / (float)slices);
             var c = MathF.Cos(a);
             var s = MathF.Sin(a);
-            rings[i, 0] = mesh.AddVertex(new Vector3(RigSpec.OuterRadius * c, RigSpec.AxisY + RigSpec.OuterRadius * s, z0));
-            rings[i, 1] = mesh.AddVertex(new Vector3(RigSpec.OuterRadius * c, RigSpec.AxisY + RigSpec.OuterRadius * s, z1));
-            rings[i, 2] = mesh.AddVertex(new Vector3(RigSpec.InnerRadius * c, RigSpec.AxisY + RigSpec.InnerRadius * s, z0));
-            rings[i, 3] = mesh.AddVertex(new Vector3(RigSpec.InnerRadius * c, RigSpec.AxisY + RigSpec.InnerRadius * s, z1));
+            rings[i, 0] = mesh.AddVertex(new Vector3(originX + RigSpec.OuterRadius * c, RigSpec.AxisY + RigSpec.OuterRadius * s, z0));
+            rings[i, 1] = mesh.AddVertex(new Vector3(originX + RigSpec.OuterRadius * c, RigSpec.AxisY + RigSpec.OuterRadius * s, z1));
+            rings[i, 2] = mesh.AddVertex(new Vector3(originX + RigSpec.InnerRadius * c, RigSpec.AxisY + RigSpec.InnerRadius * s, z0));
+            rings[i, 3] = mesh.AddVertex(new Vector3(originX + RigSpec.InnerRadius * c, RigSpec.AxisY + RigSpec.InnerRadius * s, z1));
         }
 
         for (var i = 0; i < slices; i++)

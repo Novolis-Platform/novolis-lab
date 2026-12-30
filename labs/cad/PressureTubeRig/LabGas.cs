@@ -2,68 +2,102 @@ namespace PressureTubeRig;
 
 internal sealed class LabGas
 {
-    public LabGas(LabMeasurements lab, bool chargeBottle)
+    public LabGas(TubePlant plant)
     {
-        Lab = lab;
-        Aft = new LabChamber("aft", lab.AftVolumeM3, LabAir.CabinFillPa);
-        Cabin = new LabChamber("cabin", lab.CabinVolumeM3, LabAir.CabinFillPa);
-        Lock = new LabChamber("lock", lab.LockVolumeM3, LabAir.CabinFillPa);
-        Forward = new LabChamber("forward", lab.ForwardVolumeM3, LabAir.CabinFillPa);
-        Bottle = new LabChamber("bottle", lab.ChargeBottleVolumeM3, chargeBottle ? LabAir.ChargeFillPa : LabAir.CabinFillPa);
-        Supply = new LabChamber("supply", lab.CabinSupplyVolumeM3, LabAir.CabinFillPa);
+        Plant = plant;
+        Fault = new LabChamber(plant.Id + "-fault", plant.FaultVolumeM3, LabAir.CabinFillPa);
+        Protected = new LabChamber(plant.Id + "-protected", plant.ProtectedVolumeM3, LabAir.CabinFillPa);
+        Bottle = new LabChamber(plant.Id + "-bottle", plant.ChargeBottleVolumeM3, LabAir.CabinFillPa);
+        Supply = new LabChamber(plant.Id + "-supply", plant.SupplyVolumeM3, LabAir.CabinFillPa);
+        Compressor = new LabChamber(plant.Id + "-compressor", plant.ChargeBottleVolumeM3 * 2.0, LabAir.ChargeFillPa);
         PumpInletPa = LabAir.CabinFillPa;
     }
 
-    public LabMeasurements Lab { get; }
+    public TubePlant Plant { get; }
 
-    public LabChamber Aft { get; }
+    public LabChamber Fault { get; }
 
-    public LabChamber Cabin { get; }
+    public LabChamber Protected { get; }
 
-    public LabChamber Lock { get; }
+    public LabChamber Aft => Fault;
 
-    public LabChamber Forward { get; }
+    public LabChamber Cabin => Protected;
 
     public LabChamber Bottle { get; }
 
     public LabChamber Supply { get; }
 
+    public LabChamber Compressor { get; }
+
     public double PumpInletPa { get; private set; }
 
-    public double TotalMassKg => Aft.MassKg + Cabin.MassKg + Lock.MassKg + Forward.MassKg + Bottle.MassKg + Supply.MassKg;
+    public double LastLeakKgS { get; private set; }
 
-    public void StepDecompression(double dt, double slamOpen)
+    public double LastOpeningKgS { get; private set; }
+
+    public double TotalMassKg => Fault.MassKg + Protected.MassKg + Bottle.MassKg + Supply.MassKg + Compressor.MassKg;
+
+    public void ChargeBottle(double dt) =>
+        Transfer(Compressor, Bottle, Plant.ChargeLineAreaM2, dt);
+
+    public void Step(double dt, double doorOpen, bool pumpOutside, double? insideSetpointPa, bool feedFromBottle, bool chargeBottle = false)
     {
-        Transfer(Aft, Cabin, Lab.SlamOpeningAreaM2 * Math.Clamp(slamOpen, 0.0, 1.0), dt);
-        Transfer(Cabin, Lock, 0.0, dt);
-        Transfer(Lock, Forward, 0.0, dt);
-        if (slamOpen < 0.05)
-            Transfer(Supply, Cabin, Lab.RegulatorAreaM2, dt);
+        Exchange(dt, doorOpen);
+        if (chargeBottle)
+            ChargeBottle(dt);
+        if (insideSetpointPa is double setpoint && doorOpen < 0.05)
+        {
+            var source = feedFromBottle ? Bottle : Supply;
+            var area = feedFromBottle ? Plant.ChargeLineAreaM2 : Plant.RegulatorAreaM2;
+            Regulate(Protected, source, setpoint, area, dt);
+        }
 
-        var pumpSpeed = Lab.PumpDisplacementM3 * LabAir.PumpRevPerS;
-        var pumpFlow = pumpSpeed * LabAir.Density(Aft.PressurePa);
-        var lineFlow = LabAir.OrificeMassFlow(Aft.PressurePa, 200.0, Lab.VacuumLineAreaM2);
+        if (pumpOutside)
+            PumpOutside(dt);
+
+        Supply.AddMass(LabAir.Mass(LabAir.CabinFillPa, Supply.VolumeM3) - Supply.MassKg);
+    }
+
+    private void PumpOutside(double dt)
+    {
+        var pumpSpeed = Plant.PumpDisplacementM3 * LabAir.PumpRevPerS;
+        var pumpFlow = pumpSpeed * LabAir.Density(Fault.PressurePa);
+        var lineFlow = LabAir.OrificeMassFlow(Fault.PressurePa, 200.0, Plant.VacuumLineAreaM2);
         var drawn = Math.Min(pumpFlow, lineFlow) * dt;
-        drawn = Math.Min(drawn, Aft.MassKg * 0.05);
-        Aft.AddMass(-drawn);
-        PumpInletPa = Math.Max(200.0, Aft.PressurePa);
+        drawn = Math.Min(drawn, Fault.MassKg * 0.05);
+        Fault.AddMass(-drawn);
+        PumpInletPa = Math.Max(200.0, Fault.PressurePa);
     }
 
-    public void StepHold(double dt, double slamOpen)
+    private void Exchange(double dt, double doorOpen)
     {
-        Transfer(Aft, Cabin, Lab.SlamOpeningAreaM2 * Math.Clamp(slamOpen, 0.0, 1.0), dt);
-        Transfer(Cabin, Lock, 0.0, dt);
-        Transfer(Lock, Forward, 0.0, dt);
-        if (slamOpen < 0.05)
-            Transfer(Supply, Cabin, Lab.RegulatorAreaM2, dt);
+        var opening = Plant.OpeningAreaM2 * Math.Clamp(doorOpen, 0.0, 1.0);
+        LastOpeningKgS = Flow(Protected, Fault, opening);
+        LastLeakKgS = Flow(Protected, Fault, Plant.LeakAreaM2);
+        Transfer(Protected, Fault, opening + Plant.LeakAreaM2, dt);
     }
 
-    public void StepOverpressure(double dt)
+    private static void Regulate(LabChamber chamber, LabChamber source, double setpointPa, double areaM2, double dt)
     {
-        Transfer(Bottle, Cabin, Lab.ChargeLineAreaM2, dt);
-        Transfer(Aft, Cabin, 0.0, dt);
-        Transfer(Cabin, Lock, 0.0, dt);
-        Transfer(Lock, Forward, 0.0, dt);
+        if (chamber.PressurePa >= setpointPa - 20.0 || source.PressurePa <= chamber.PressurePa)
+            return;
+        Transfer(source, chamber, areaM2, dt);
+        if (chamber.PressurePa > setpointPa)
+        {
+            var excess = LabAir.Mass(chamber.PressurePa, chamber.VolumeM3) - LabAir.Mass(setpointPa, chamber.VolumeM3);
+            var returned = Math.Min(excess, chamber.MassKg * 0.2);
+            chamber.AddMass(-returned);
+            source.AddMass(returned);
+        }
+    }
+
+    private static double Flow(LabChamber a, LabChamber b, double areaM2)
+    {
+        if (areaM2 <= 0.0)
+            return 0.0;
+        var from = a.PressurePa >= b.PressurePa ? a : b;
+        var to = ReferenceEquals(from, a) ? b : a;
+        return LabAir.OrificeMassFlow(from.PressurePa, to.PressurePa, areaM2);
     }
 
     private static void Transfer(LabChamber a, LabChamber b, double areaM2, double dt)

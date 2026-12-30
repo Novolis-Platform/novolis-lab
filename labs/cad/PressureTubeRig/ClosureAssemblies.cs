@@ -80,26 +80,27 @@ internal static class ClosureAssemblies
     public static void AddDoubleSliding(CadSession session)
     {
         var z = RigSpec.SlidingStationZ;
+        var x = RigSpec.SlidingOriginX;
         var y = RigSpec.WalkwayTop + RigSpec.SlidingClearH * 0.5f;
-        AddBulkhead(session, "bulkhead-sliding", z, RigSpec.SlidingClearW, RigSpec.SlidingClearH, y);
+        AddBulkhead(session, "bulkhead-sliding", z, RigSpec.SlidingClearW, RigSpec.SlidingClearH, y, x);
         session.Add(Body.Box(RigSpec.SlidingClearW * 2f + 0.10f, 0.10f, 0.07f, "slide-guide", [0.32f, 0.34f, 0.36f])
-            .Move(0f, y + RigSpec.SlidingClearH * 0.5f + 0.08f, z + 0.22f), "slide-guide");
+            .Move(x, y + RigSpec.SlidingClearH * 0.5f + 0.08f, z + 0.22f), "slide-guide");
         session.Tag("slide-guide", "double-sliding");
         foreach (var side in new[] { -1, 1 })
         {
             var leaf = side < 0 ? "slide-leaf-port" : "slide-leaf-starboard";
             RigMeshes.Add(session, leaf,
-                RigMeshes.SteppedLeaf(new Vector3(side * RigSpec.SlidingClearW * 0.25f, y, z + 0.22f),
+                RigMeshes.SteppedLeaf(new Vector3(x + side * RigSpec.SlidingClearW * 0.25f, y, z + 0.22f),
                     RigSpec.SlidingClearW * 0.5f + 0.02f, RigSpec.SlidingClearH + 0.02f, RigSpec.SlidingLeafT, side),
                 [0.40f, 0.54f, 0.60f], "steel", "double-sliding", "leaf");
             var seat = side < 0 ? "slide-seat-port" : "slide-seat-starboard";
             session.Add(Body.Box(0.05f, 0.06f, RigSpec.SlidingClearH, seat, [0.20f, 0.20f, 0.18f])
-                .Move(side * (RigSpec.SlidingClearW * 0.5f + 0.025f), y, z + 0.16f), seat);
+                .Move(x + side * (RigSpec.SlidingClearW * 0.5f + 0.025f), y, z + 0.16f), seat);
             session.Material(seat, "elastomer");
             session.Tag(seat, "double-sliding", "gasket");
             var dog = side < 0 ? "slide-dog-port" : "slide-dog-starboard";
             session.Add(Body.Box(0.10f, 0.10f, 0.04f, dog, [0.30f, 0.32f, 0.34f])
-                .Move(side * (RigSpec.SlidingClearW * 0.5f + 0.05f), y + RigSpec.SlidingClearH * 0.5f + 0.035f, z + 0.26f), dog);
+                .Move(x + side * (RigSpec.SlidingClearW * 0.5f + 0.05f), y + RigSpec.SlidingClearH * 0.5f + 0.035f, z + 0.26f), dog);
             session.Tag(dog, "double-sliding", "dog");
         }
     }
@@ -107,29 +108,30 @@ internal static class ClosureAssemblies
     public static void AddIrisBulkhead(CadSession session)
     {
         var z = RigSpec.IrisStationZ;
+        var x = RigSpec.IrisOriginX;
         RigMeshes.Add(session, "bulkhead-iris",
-            RigMeshes.Disk(RigSpec.InnerRadius + 0.01f, RigSpec.BulkheadT, new Vector3(0f, RigSpec.AxisY, z), RigSpec.ShellSlices),
+            RigMeshes.Disk(RigSpec.InnerRadius + 0.01f, RigSpec.BulkheadT, new Vector3(x, RigSpec.AxisY, z), RigSpec.ShellSlices),
             [0.48f, 0.50f, 0.46f], "steel", "iris", "bulkhead", "pressure-boundary");
         var bore = Body.Cylinder((RigSpec.IrisHousingRadius + 0.01f) * 2f, RigSpec.BulkheadT + 0.02f, "bulkhead-iris-bore")
             .Rotate(Vector3.UnitX, 90f)
-            .Move(0f, RigSpec.AxisY, z);
+            .Move(x, RigSpec.AxisY, z);
         session.Replace("bulkhead-iris", session.Solid("bulkhead-iris") - bore);
         session.Material("bulkhead-iris", "steel");
         session.Tag("bulkhead-iris", "iris", "bulkhead", "pressure-boundary");
         session.Color("bulkhead-iris", 0.48f, 0.50f, 0.46f);
         RigMeshes.Add(session, "iris-adapter",
             RigMeshes.Ring(RigSpec.IrisHousingRadius + 0.012f, RigSpec.IrisHousingRadius - 0.018f, RigSpec.IrisDepth + 0.04f,
-                new Vector3(0f, RigSpec.AxisY, z), RigSpec.ShellSlices),
+                new Vector3(x, RigSpec.AxisY, z), RigSpec.ShellSlices),
             [0.36f, 0.38f, 0.40f], "steel", "iris", "adapter");
     }
 
-    private static void AddBulkhead(CadSession session, string name, float z, float clearW, float clearH, float openingY)
+    private static void AddBulkhead(CadSession session, string name, float z, float clearW, float clearH, float openingY, float originX = 0f)
     {
         RigMeshes.Add(session, name,
-            RigMeshes.Disk(RigSpec.InnerRadius + 0.008f, RigSpec.BulkheadT, new Vector3(0f, RigSpec.AxisY, z), RigSpec.ShellSlices),
+            RigMeshes.Disk(RigSpec.InnerRadius + 0.008f, RigSpec.BulkheadT, new Vector3(originX, RigSpec.AxisY, z), RigSpec.ShellSlices),
             [0.50f, 0.52f, 0.48f], "steel", "bulkhead", "pressure-boundary");
         var cutter = Body.Box(clearW, RigSpec.BulkheadT + 0.02f, clearH, name + "-opening")
-            .Move(0f, openingY, z);
+            .Move(originX, openingY, z);
         session.Replace(name, session.Solid(name) - cutter);
         session.Material(name, "steel");
         session.Tag(name, "bulkhead", "pressure-boundary");

@@ -8,18 +8,9 @@ internal static class LabMeasure
     public static LabMeasurements From(CadSession session)
     {
         var solids = CadTourSolids.Remaining(session.Document);
-        var shell = Require(solids, "shell-port");
-        var aftCap = Require(solids, "cap-aft");
-        var forwardCap = Require(solids, "cap-forward");
-        var slamBulkhead = Require(solids, "bulkhead-slam");
-        var slidingBulkhead = Require(solids, "bulkhead-sliding");
-        var irisBulkhead = Require(solids, "bulkhead-iris");
-        var pump = Require(solids, "vacuum-pump-chamber");
-        var bottle = Require(solids, "charge-bottle");
-        var supply = Require(solids, "cabin-supply");
-        var vacuumLine = Require(solids, "vacuum-line");
-        var chargeLine = Require(solids, "charge-line");
-        var regulator = Require(solids, "cabin-regulator");
+        var hinged = MeasureTube(solids, "hinged", RigSpec.HingedOriginX, "bulkhead-slam", RigSpec.SlamClearW * RigSpec.SlamClearH, SlamLeak(solids));
+        var sliding = MeasureTube(solids, "sliding", RigSpec.SlidingOriginX, "bulkhead-sliding", RigSpec.SlidingClearW * RigSpec.SlidingClearH, SlidingLeak(solids));
+        var iris = MeasureTube(solids, "iris", RigSpec.IrisOriginX, "bulkhead-iris", Math.PI * RigSpec.IrisBoreRadius * RigSpec.IrisBoreRadius, IrisLeak(solids));
         var capsule = Require(solids, "slam-accel-capsule");
         var pin = Require(solids, "slam-accel-pin-upper");
         var plunger = Require(solids, "slam-accel-plunger");
@@ -29,21 +20,8 @@ internal static class LabMeasure
         var hingePin = Require(solids, SlamHinge.Name("upper", "pin"));
         var hingeBall = Require(solids, SlamHinge.Ball("upper", 0));
         var hingeSpring = Require(solids, SlamHinge.SpringBead("upper", 0));
-
-        var shellBox = SealProbe.Bounds(shell);
-        var innerRadius = Math.Max(Math.Abs(shellBox.Max.X), Math.Abs(shellBox.Min.X)) - RigSpec.Wall;
-        var aftFace = SealProbe.Bounds(aftCap).Max.Z;
-        var forwardFace = SealProbe.Bounds(forwardCap).Min.Z;
-        var slamZ = MidZ(slamBulkhead);
-        var slidingZ = MidZ(slidingBulkhead);
-        var irisZ = MidZ(irisBulkhead);
-        var area = Math.PI * innerRadius * innerRadius;
-
-        var aftVolume = area * Math.Max(0.05, slamZ - aftFace);
-        var cabinVolume = area * Math.Max(0.05, slidingZ - slamZ);
-        var lockVolume = area * Math.Max(0.05, irisZ - slidingZ);
-        var forwardVolume = area * Math.Max(0.05, forwardFace - irisZ);
-
+        var shell = Require(solids, "hinged-shell-port");
+        var innerRadius = RadiusAbout(shell, RigSpec.HingedOriginX) - RigSpec.Wall;
         var rate = SpringRate(spring);
         var armedDeflection = AccelImport.Stroke + AccelImport.SpringCoils * (AccelImport.SpringPitchFired - AccelImport.SpringPitchArmed);
 
@@ -77,19 +55,18 @@ internal static class LabMeasure
 
         return new LabMeasurements(
             innerRadius,
-            aftVolume,
-            cabinVolume,
-            lockVolume,
-            forwardVolume,
-            MeshHealth.Measure(pump).VolumeM3,
-            MeshHealth.Measure(bottle).VolumeM3,
-            MeshHealth.Measure(supply).VolumeM3,
-            LineArea(vacuumLine),
-            LineArea(chargeLine),
-            LineArea(regulator),
-            RigSpec.SlamClearW * RigSpec.SlamClearH,
-            RigSpec.SlidingClearW * RigSpec.SlidingClearH,
-            Math.PI * RigSpec.IrisBoreRadius * RigSpec.IrisBoreRadius,
+            hinged,
+            sliding,
+            iris,
+            hinged.FaultVolumeM3,
+            hinged.ProtectedVolumeM3,
+            hinged.PumpDisplacementM3,
+            hinged.ChargeBottleVolumeM3,
+            hinged.SupplyVolumeM3,
+            hinged.VacuumLineAreaM2,
+            hinged.ChargeLineAreaM2,
+            hinged.RegulatorAreaM2,
+            hinged.OpeningAreaM2,
             Math.PI * capsuleOd * capsuleOd * 0.25,
             MeshHealth.Measure(capsule).VolumeM3 * 8500.0,
             MeshHealth.Measure(pin).VolumeM3 * RigSpec.SteelDensity,
@@ -112,8 +89,108 @@ internal static class LabMeasure
             hingeFriction);
     }
 
+    private static TubePlant MeasureTube(
+        IReadOnlyList<CadTourSolid> solids,
+        string id,
+        float originX,
+        string bulkheadName,
+        double openingArea,
+        (double GapM, double AreaM2) leak)
+    {
+        var shell = Require(solids, id + "-shell-port");
+        var aftCap = Require(solids, id + "-cap-aft");
+        var forwardCap = Require(solids, id + "-cap-forward");
+        var bulkhead = Require(solids, bulkheadName);
+        var pump = Require(solids, id + "-vacuum-pump-chamber");
+        var bottle = Require(solids, id + "-charge-bottle");
+        var supply = Require(solids, id + "-cabin-supply");
+        var vacuumLine = Require(solids, id + "-vacuum-line");
+        var chargeLine = Require(solids, id + "-charge-line");
+        var regulator = Require(solids, id + "-cabin-regulator");
+        var innerRadius = RadiusAbout(shell, originX) - RigSpec.Wall;
+        var area = Math.PI * innerRadius * innerRadius;
+        var aftFace = SealProbe.Bounds(aftCap).Max.Z;
+        var forwardFace = SealProbe.Bounds(forwardCap).Min.Z;
+        var station = MidZ(bulkhead);
+        return new TubePlant(
+            id,
+            area * Math.Max(0.05, station - aftFace),
+            area * Math.Max(0.05, forwardFace - station),
+            MeshHealth.Measure(pump).VolumeM3,
+            MeshHealth.Measure(bottle).VolumeM3,
+            MeshHealth.Measure(supply).VolumeM3,
+            LineArea(vacuumLine),
+            LineArea(chargeLine),
+            LineArea(regulator),
+            openingArea,
+            leak.GapM,
+            leak.AreaM2);
+    }
+
+    private static (double GapM, double AreaM2) SlamLeak(IReadOnlyList<CadTourSolid> solids)
+    {
+        var leaf = Require(solids, "slam-leaf");
+        var gaps = SealProbe.Named(solids, "slam-gasket").Select(seat => SealProbe.Measure(leaf, seat)).ToArray();
+        var gap = gaps.Length == 0 ? 0.012 : gaps.Max(item => item.GapM);
+        var perimeter = 2.0 * (RigSpec.SlamClearW + RigSpec.SlamClearH);
+        return LeakFromGap(gap, perimeter);
+    }
+
+    private static (double GapM, double AreaM2) SlidingLeak(IReadOnlyList<CadTourSolid> solids)
+    {
+        var port = Require(solids, "slide-leaf-port");
+        var starboard = Require(solids, "slide-leaf-starboard");
+        var seatPort = Require(solids, "slide-seat-port");
+        var seatStarboard = Require(solids, "slide-seat-starboard");
+        var gap = new[]
+        {
+            SealProbe.Measure(port, seatPort).GapM,
+            SealProbe.Measure(starboard, seatStarboard).GapM,
+            SealProbe.Measure(port, starboard).GapM,
+        }.Max();
+        var perimeter = 2.0 * (RigSpec.SlidingClearW + RigSpec.SlidingClearH) + RigSpec.SlidingClearH;
+        return LeakFromGap(gap, perimeter);
+    }
+
+    private static (double GapM, double AreaM2) IrisLeak(IReadOnlyList<CadTourSolid> solids)
+    {
+        var leaves = solids.Where(solid =>
+            solid.Name.Contains("leaves/leaf", StringComparison.OrdinalIgnoreCase)
+            || solid.Name.Contains("/leaf-", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var gap = 0.0;
+        if (leaves.Length >= 2)
+        {
+            for (var i = 0; i < Math.Min(leaves.Length, 24); i++)
+            {
+                var a = SealProbe.Bounds(leaves[i]);
+                var b = SealProbe.Bounds(leaves[(i + 1) % Math.Min(leaves.Length, 24)]);
+                var dx = Math.Max(0.0, Math.Max(a.Min.X - b.Max.X, b.Min.X - a.Max.X));
+                var dy = Math.Max(0.0, Math.Max(a.Min.Y - b.Max.Y, b.Min.Y - a.Max.Y));
+                gap = Math.Max(gap, Math.Sqrt(dx * dx + dy * dy));
+            }
+        }
+
+        return LeakFromGap(gap, 2.0 * Math.PI * RigSpec.IrisBoreRadius);
+    }
+
+    private static (double GapM, double AreaM2) LeakFromGap(double gapM, double perimeterM)
+    {
+        var open = Math.Max(0.0, gapM - RigSpec.GasketSqueezeM);
+        var residual = 2.0e-6;
+        var leakGap = Math.Max(open, residual);
+        return (gapM, perimeterM * leakGap);
+    }
+
     private static CadTourSolid Require(IReadOnlyList<CadTourSolid> solids, string name) =>
         SealProbe.Find(solids, name) ?? throw new InvalidOperationException("Laboratory measurement is missing " + name + ".");
+
+    private static double RadiusAbout(CadTourSolid solid, float originX)
+    {
+        var radius = 0.0;
+        foreach (var vertex in solid.Vertices)
+            radius = Math.Max(radius, Math.Abs(vertex.X - originX));
+        return radius;
+    }
 
     private static double MidZ(CadTourSolid solid)
     {

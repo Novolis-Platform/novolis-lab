@@ -14,4 +14,7 @@ internal sealed record LabSample(
     double CabinGaugePa,
     double AftReconstructedPa,
     double CabinReconstructedPa,
-    SlamShutState Slam);
+    SlamShutState Slam,
+    double DoorOpen,
+    double LeakKgS,
+    double OpeningKgS);

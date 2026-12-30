@@ -2,10 +2,11 @@ namespace PressureTubeRig;
 
 internal sealed record LabMeasurements(
     double InnerRadiusM,
+    TubePlant Hinged,
+    TubePlant Sliding,
+    TubePlant Iris,
     double AftVolumeM3,
     double CabinVolumeM3,
-    double LockVolumeM3,
-    double ForwardVolumeM3,
     double PumpDisplacementM3,
     double ChargeBottleVolumeM3,
     double CabinSupplyVolumeM3,
@@ -13,8 +14,6 @@ internal sealed record LabMeasurements(
     double ChargeLineAreaM2,
     double RegulatorAreaM2,
     double SlamOpeningAreaM2,
-    double SlidingOpeningAreaM2,
-    double IrisBoreAreaM2,
     double CapsuleAreaM2,
     double CapsuleMassKg,
     double PinMassKg,

@@ -19,6 +19,7 @@ internal static class LabAir
     public const double PumpRevPerS = 24.0;
     public const double ChargeFillPa = 15.0e6;
     public const double CabinFillPa = 101325.0;
+    public const double DesignFillPa = 202650.0;
     public const double ReceiverFillPa = 1000.0;
 
     public static double Density(double pressurePa) =>

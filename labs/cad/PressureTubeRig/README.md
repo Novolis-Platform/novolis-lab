@@ -2,7 +2,7 @@
 
 Standalone Novolis CAD fixture for proving the slam-shut, double-sliding, and iris closures as airlocks. It is not part of CalypsoCad.
 
-The tube, grated walkway, and end caps are generated here. Closure sizes follow the accepted Calypso lock in Books: crew slam-shut 1.00 × 1.90 m, airlock double-sliding 1.20 × 1.985 m. The iris is the Books module `assets/modules/iris/iris.cadjson`.
+Three independent 3.60 m tubes stand side by side: hinged, double-sliding, and iris. Each tube is 7.20 m long, with a fault chamber and a protected chamber of about 36 m³. Closure sizes follow the accepted Calypso lock in Books: crew slam-shut 1.00 × 1.90 m, airlock double-sliding 1.20 × 1.985 m. The iris is the Books module `assets/modules/iris/iris.cadjson`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\cad\PressureTubeRig\PressureTubeRig.csproj -p:NovolisUseProjectReferences=true
@@ -18,20 +18,20 @@ Outputs stay under `%LocalAppData%\Novolis\PressureTubeRig\`:
 
 | File | Content |
 | --- | --- |
-| `pressure-tube-rig.cadjson` | Tube, walkway, caps, slam-shut, double-sliding, imported iris |
+| `pressure-tube-rig.cadjson` | Three tubes, walkways, caps, slam-shut, double-sliding, imported iris |
 | `iris.cadjson` | Local copy of the Books iris definition |
-| `report.json` | Mesh, seal, plate, vacuum, and over-pressure proof |
+| `report.json` | Mesh, seal, plate, vacuum, hold, leak, and 2 atm ramp proof |
 | `report.md` | Laboratory report of the measured run |
-| `decompression.csv` | Pump-down gauges, masses, reconstruction, and slam state |
-| `hold.csv` | 60 s isolated hold |
-| `overpressure.csv` | Charge-bottle fill of the closed cabin |
+| `hinged-*.csv`, `sliding-*.csv`, `iris-*.csv` | Protocol, outside-vacuum, 5 s hold, and inside-ramp traces for each tube |
 | `hinge-close.csv` | Self-closing hinge run with the magnet released |
-| `stills\` | Raylib views, slam-shut / iris / sliding GIFs, and `index.html` |
+| `stills\` | Raylib views, 3D stress / gas / deformed-shape plots, and `index.html`. Optional Raylib MP4 captures of the slam-shut, iris, and sliding protocol. |
 
-`--no-render` writes the CAD and report without Raylib stills. `--no-movies` skips the GIFs. `--movies-only` writes the GIFs from a rebuilt rig.
+`--no-render` writes the CAD and report without Raylib stills. `--movies` writes Raylib H.264 captures. `--movies-only` writes those MP4s from a rebuilt rig.
 
 The slam-shut is the Calypso passive mechanism: three self-closing ball-bearing hinges, weak magnetic hold-open where the fully open leaf meets a small hold-open stop inside the pipe, and the SlamShutAccelerator CAD on that stop. Each hinge has a pin, inner and outer races, balls, a torsion spring, and frame and door leaves. The leaf opens 90 degrees so the swing stays inside the cylindrical shell. The imported accelerator is the pressure capsule, retaining pins, cocked spring, and plunger from `labs/cad/SlamShutAccelerator`. Walkway rails are omitted so they cannot block the swing.
 
-The laboratory measures chamber volumes, line bores, pump displacement, bottle volume, capsule area, spring rate, leaf mass, magnet face, hinge pin, balls, and torsion-spring wire from the CAD. Pump-down removes aft air through the measured vacuum line at the pump displacement and 24 rev/s. Over-pressure opens the charged bottle into the closed cabin chamber. Gauge pressures come from the remaining gas mass, `P = mRT/V`. Aft and cabin taps, gauges, and thermometers record that state. A 60 s hold isolates the pump. A separate hinge-close run releases the magnet and lets the measured torsion springs close the leaf. The capsule, pins, plunger, hinges, and leaf move only when the integrated forces move them. Force GIFs play that recorded run. Plate bend uses the measured ΔP and is drawn at true scale. CSV traces and `report.md` stay with the other LocalAppData outputs so an in-orbit repeat can be compared with this run.
+The laboratory measures each tube’s chamber volumes, line bores, pump displacement, bottle volume, and gasket leak gap from the CAD. The hinged tube also measures capsule area, spring rate, leaf mass, magnet face, hinge pin, balls, and torsion-spring wire. Each tube starts with the hatch open and both chambers at 1 atm. The sliding and iris hatches then close. The slam-shut stays open unless the measured forces close it. The outside chamber is pumped to vacuum through the measured vacuum line while the inside is held at 1 atm from the plant-air header. The inside is held at 1 atm for 5 s. The inside pressure is then raised slowly and steadily to 2 atm from the charged bottle while the outside stays at vacuum. Gauge pressures come from the remaining gas mass, `P = mRT/V`. Fault and protected taps, gauges, and thermometers record that state. Leak flow uses the measured gasket gap. A separate hinge-close run releases the magnet and lets the measured torsion springs close the leaf. The capsule, pins, plunger, hinges, and leaf move only when the integrated forces move them.
+
+The stills and GIFs are a 3D simulation plot on the CAD solids. Leaf, bulkhead, cap, and shell colour is the local stress field. Chamber colour is the measured gas pressure. Arrows in the pipe are leak, opening, pump, and charge flow. Force arrows sit on the loaded leaf faces. Stress stills keep true millimetre flex. Deformed-shape stills and force GIFs draw that same flex at 40× so the plate bend can be seen. CSV traces and `report.md` stay with the other LocalAppData outputs so an in-orbit repeat can be compared with this run.
 
 The proof measures the tessellated leaves, checks closed mesh and seal contact, and solves a simply supported plate on those measured spans at the pressures the plant actually reached. Allowables are lab assumptions, not class scantlings and not a 3D solid FEA.

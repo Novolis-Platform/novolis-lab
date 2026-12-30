@@ -4,6 +4,12 @@ namespace PressureTubeRig;
 
 internal static class LabRun
 {
+    public const double OpenHatchS = 2.0;
+    public const double HoldS = 5.0;
+    public const double ChargeS = 20.0;
+    public const double RampS = 60.0;
+    public const double DesignInsidePa = 202650.0;
+
     public static LabResult? Last { get; private set; }
 
     public static LabWitness? LastWitness { get; private set; }
@@ -11,75 +17,122 @@ internal static class LabRun
     public static LabResult Execute(CadSession session)
     {
         var measurements = LabMeasure.From(session);
-        var gas = new LabGas(measurements, chargeBottle: false);
-        var slam = new LabSlam(measurements);
-        var decompression = Decompress(measurements, gas, slam);
-        var hold = Hold(measurements, gas, slam);
-        var overpressure = Overpress(measurements);
+        var hinged = RunProtocol(measurements, measurements.Hinged, hinged: true);
+        var sliding = RunProtocol(measurements, measurements.Sliding, hinged: false);
+        var iris = RunProtocol(measurements, measurements.Iris, hinged: false);
         var hingeClose = CloseHinges(measurements);
-        Last = new LabResult(decompression, hold, overpressure, hingeClose);
+        Last = new LabResult(measurements, hinged, sliding, iris, hingeClose);
         LastWitness = LabCheck.Inspect(Last);
         return Last;
     }
 
-    private static LabTrace Decompress(LabMeasurements lab, LabGas gas, LabSlam slam)
+    private static TubeRun RunProtocol(LabMeasurements lab, TubePlant plant, bool hinged)
     {
-        var samples = new List<LabSample>();
+        var gas = new LabGas(plant);
+        var slam = hinged ? new LabSlam(lab) : null;
+        var protocol = new List<LabSample>();
+        var decompression = new List<LabSample>();
+        var hold = new List<LabSample>();
+        var overpressure = new List<LabSample>();
         var initial = gas.TotalMassKg;
         const double dt = 0.001;
         const double sampleDt = 0.10;
+        var t = 0.0;
         var nextSample = 0.0;
-        var peak = 0.0;
-        for (var t = 0.0; t <= 600.0; t += dt)
-        {
-            var state = slam.State(gas.Aft.PressurePa);
-            gas.StepDecompression(dt, state.Open);
-            slam.Step(dt, gas.Aft.PressurePa, gas.Cabin.PressurePa);
-            peak = Math.Max(peak, gas.Cabin.PressurePa - gas.Aft.PressurePa);
-            if (t + 1e-12 >= nextSample)
-            {
-                samples.Add(Capture(t, gas, slam));
-                nextSample += sampleDt;
-            }
+        var peakVacuum = 0.0;
+        var peakOver = 0.0;
 
-            if (t > 20.0 && gas.Aft.PressurePa < 1500.0)
+        void Sample(List<LabSample> phase)
+        {
+            if (t + 1e-12 < nextSample)
+                return;
+            var sample = Capture(t, gas, slam, hinged, DoorOpen(t, hinged, slam, gas));
+            protocol.Add(sample);
+            if (!ReferenceEquals(phase, protocol))
+                phase.Add(sample);
+            nextSample += sampleDt;
+        }
+
+        void Advance(List<LabSample> phase, bool pump, double? setpoint, bool bottle, bool charge = false)
+        {
+            var open = DoorOpen(t, hinged, slam, gas);
+            gas.Step(dt, open, pump, setpoint, bottle, charge);
+            slam?.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
+            t += dt;
+            Sample(phase);
+        }
+
+        while (t < OpenHatchS)
+            Advance(protocol, pump: false, setpoint: null, bottle: false);
+
+        var vacuumMass0 = gas.TotalMassKg;
+        var vacuumLimit = t + 1200.0;
+        while (t < vacuumLimit)
+        {
+            Advance(decompression, pump: true, setpoint: LabAir.CabinFillPa, bottle: false);
+            peakVacuum = Math.Max(peakVacuum, gas.Protected.PressurePa - gas.Fault.PressurePa);
+            if (t > OpenHatchS + 20.0 && gas.Fault.PressurePa < 1500.0)
                 break;
         }
 
-        if (samples.Count == 0 || samples[^1].TimeS < 179.0)
-            samples.Add(Capture(samples.Count == 0 ? 0.0 : samples[^1].TimeS + sampleDt, gas, slam));
-
-        return new LabTrace("decompression", lab, samples, initial, gas.TotalMassKg, peak, 0.0);
-    }
-
-    private static LabTrace Hold(LabMeasurements lab, LabGas gas, LabSlam slam)
-    {
-        var samples = new List<LabSample>();
-        var initial = gas.TotalMassKg;
-        const double dt = 0.01;
-        const double sampleDt = 1.0;
-        var nextSample = 0.0;
-        var peak = 0.0;
-        for (var t = 0.0; t <= 60.0; t += dt)
+        var vacuumMass1 = gas.TotalMassKg;
+        var holdEnd = t + HoldS;
+        while (t < holdEnd)
         {
-            var state = slam.State(gas.Aft.PressurePa);
-            gas.StepHold(dt, state.Open);
-            slam.Step(dt, gas.Aft.PressurePa, gas.Cabin.PressurePa);
-            peak = Math.Max(peak, gas.Cabin.PressurePa - gas.Aft.PressurePa);
-            if (t + 1e-12 >= nextSample)
-            {
-                samples.Add(Capture(t, gas, slam));
-                nextSample += sampleDt;
-            }
+            Advance(hold, pump: true, setpoint: LabAir.CabinFillPa, bottle: false);
+            peakVacuum = Math.Max(peakVacuum, gas.Protected.PressurePa - gas.Fault.PressurePa);
         }
 
-        samples.Add(Capture(60.0, gas, slam));
-        return new LabTrace("hold", lab, samples, initial, gas.TotalMassKg, peak, 0.0);
+        var holdMass = gas.TotalMassKg;
+
+        var chargeLimit = t + ChargeS;
+        while (t < chargeLimit && gas.Bottle.PressurePa < LabAir.ChargeFillPa - 5000.0)
+        {
+            Advance(protocol, pump: true, setpoint: LabAir.CabinFillPa, bottle: false, charge: true);
+            peakVacuum = Math.Max(peakVacuum, gas.Protected.PressurePa - gas.Fault.PressurePa);
+        }
+
+        var rampMass0 = gas.TotalMassKg;
+        var rampStart = t;
+        var rampLimit = t + RampS + 30.0;
+        while (t < rampLimit)
+        {
+            var u = Math.Clamp((t - rampStart) / RampS, 0.0, 1.0);
+            var setpoint = LabAir.CabinFillPa + (DesignInsidePa - LabAir.CabinFillPa) * u;
+            Advance(overpressure, pump: true, setpoint: setpoint, bottle: true);
+            peakOver = Math.Max(peakOver, gas.Protected.PressurePa - gas.Fault.PressurePa);
+            if (t > rampStart + RampS && gas.Protected.PressurePa >= DesignInsidePa - 500.0)
+                break;
+        }
+
+        if (protocol.Count == 0)
+            protocol.Add(Capture(0.0, gas, slam, hinged, DoorOpen(0.0, hinged, slam, gas)));
+        if (decompression.Count == 0)
+            decompression.Add(protocol[^1]);
+        if (hold.Count == 0)
+            hold.Add(decompression[^1]);
+        if (overpressure.Count == 0)
+            overpressure.Add(hold[^1]);
+
+        return new TubeRun(
+            plant.Id,
+            plant,
+            new LabTrace(plant.Id + "-protocol", lab, protocol, initial, gas.TotalMassKg, peakVacuum, peakOver),
+            new LabTrace(plant.Id + "-decompression", lab, decompression, vacuumMass0, vacuumMass1, peakVacuum, 0.0),
+            new LabTrace(plant.Id + "-hold", lab, hold, vacuumMass1, holdMass, peakVacuum, 0.0),
+            new LabTrace(plant.Id + "-overpressure", lab, overpressure, rampMass0, gas.TotalMassKg, 0.0, peakOver));
+    }
+
+    private static double DoorOpen(double t, bool hinged, LabSlam? slam, LabGas gas)
+    {
+        if (t < OpenHatchS)
+            return 1.0;
+        return hinged ? slam!.State(gas.Fault.PressurePa).Open : 0.0;
     }
 
     private static LabTrace CloseHinges(LabMeasurements lab)
     {
-        var gas = new LabGas(lab, chargeBottle: false);
+        var gas = new LabGas(lab.Hinged);
         var slam = new LabSlam(lab, magnetArmed: false);
         var samples = new List<LabSample>();
         var initial = gas.TotalMassKg;
@@ -88,72 +141,45 @@ internal static class LabRun
         var nextSample = 0.0;
         for (var t = 0.0; t <= 20.0; t += dt)
         {
-            slam.Step(dt, gas.Aft.PressurePa, gas.Cabin.PressurePa);
+            slam.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
             if (t + 1e-12 >= nextSample)
             {
-                samples.Add(Capture(t, gas, slam));
+                samples.Add(Capture(t, gas, slam, hinged: true, slam.State(gas.Fault.PressurePa).Open));
                 nextSample += sampleDt;
             }
 
-            if (t > 0.2 && slam.State(gas.Aft.PressurePa).Dogged)
+            if (t > 0.2 && slam.State(gas.Fault.PressurePa).Dogged)
                 break;
         }
 
-        samples.Add(Capture(samples[^1].TimeS + sampleDt, gas, slam));
+        samples.Add(Capture(samples[^1].TimeS + sampleDt, gas, slam, hinged: true, slam.State(gas.Fault.PressurePa).Open));
         return new LabTrace("hinge-close", lab, samples, initial, gas.TotalMassKg, 0.0, 0.0);
     }
 
-    private static LabTrace Overpress(LabMeasurements lab)
+    private static LabSample Capture(double t, LabGas gas, LabSlam? slam, bool hinged, double doorOpen)
     {
-        var gas = new LabGas(lab, chargeBottle: true);
-        var samples = new List<LabSample>();
-        var initial = gas.TotalMassKg;
-        const double dt = 0.0005;
-        const double sampleDt = 0.02;
-        var nextSample = 0.0;
-        var peak = 0.0;
-        for (var t = 0.0; t <= 8.0; t += dt)
-        {
-            gas.StepOverpressure(dt);
-            peak = Math.Max(peak, gas.Cabin.PressurePa - gas.Aft.PressurePa);
-            if (t + 1e-12 >= nextSample)
-            {
-                samples.Add(CaptureClosed(t, gas));
-                nextSample += sampleDt;
-            }
-
-            if (t > 0.4 && Math.Abs(gas.Bottle.PressurePa - gas.Cabin.PressurePa) < 500.0)
-                break;
-        }
-
-        samples.Add(CaptureClosed(samples[^1].TimeS + sampleDt, gas));
-        return new LabTrace("overpressure", lab, samples, initial, gas.TotalMassKg, 0.0, peak);
-    }
-
-    private static LabSample Capture(double t, LabGas gas, LabSlam slam) =>
-        CaptureState(t, gas, slam.State(gas.Aft.PressurePa));
-
-    private static LabSample CaptureClosed(double t, LabGas gas) =>
-        CaptureState(t, gas, new SlamShutState(0f, false, false, true, (float)(gas.Aft.PressurePa / 1000.0), 0f, 0f, 0f));
-
-    private static LabSample CaptureState(double t, LabGas gas, SlamShutState slam)
-    {
-        var aftPa = gas.Aft.PressurePa;
-        var cabinPa = gas.Cabin.PressurePa;
+        var state = hinged && slam is not null
+            ? slam.State(gas.Fault.PressurePa)
+            : new SlamShutState((float)doorOpen, false, false, doorOpen < 0.05, (float)(gas.Fault.PressurePa / 1000.0), 0f, 0f, 0f);
+        var aftPa = gas.Fault.PressurePa;
+        var cabinPa = gas.Protected.PressurePa;
         return new LabSample(
             t,
             aftPa,
             cabinPa,
-            gas.Lock.PressurePa,
-            gas.Forward.PressurePa,
+            cabinPa,
+            cabinPa,
             gas.Bottle.PressurePa,
-            gas.Aft.MassKg,
-            gas.Cabin.MassKg,
+            gas.Fault.MassKg,
+            gas.Protected.MassKg,
             LabAir.TemperatureK,
             aftPa,
             cabinPa,
-            LabAir.Pressure(gas.Aft.MassKg, gas.Aft.VolumeM3),
-            LabAir.Pressure(gas.Cabin.MassKg, gas.Cabin.VolumeM3),
-            slam);
+            LabAir.Pressure(gas.Fault.MassKg, gas.Fault.VolumeM3),
+            LabAir.Pressure(gas.Protected.MassKg, gas.Protected.VolumeM3),
+            state,
+            doorOpen,
+            gas.LastLeakKgS,
+            gas.LastOpeningKgS);
     }
 }

@@ -12,8 +12,12 @@ internal static class RigSpec
     public const float OuterDiameter = InnerDiameter + 2f * Wall;
     public const float InnerRadius = InnerDiameter * 0.5f;
     public const float OuterRadius = OuterDiameter * 0.5f;
-    public const float Length = 12.0f;
+    public const float Length = 7.20f;
     public const float HalfLength = Length * 0.5f;
+    public const float TubePitchX = 5.60f;
+    public const float HingedOriginX = 0.00f;
+    public const float SlidingOriginX = TubePitchX;
+    public const float IrisOriginX = -TubePitchX;
     public const float AxisY = 1.92f;
     public const int ShellSlices = 64;
 
@@ -41,7 +45,7 @@ internal static class RigSpec
     public const float SlamClearH = 1.90f;
     public const float SlamLeafT = 0.052f;
     public const float SlamCornerR = 0.10f;
-    public const float SlamStationZ = -3.20f;
+    public const float SlamStationZ = 0.00f;
     public const float SlamLeafZ = SlamStationZ + 0.055f;
     public const float SlamHingeX = -(SlamClearW * 0.5f + 0.02f);
     public const float SlamOpenYaw = -MathF.PI * 0.5f;
@@ -69,7 +73,7 @@ internal static class RigSpec
     public const float SlamHingePreloadRad = 0.35f;
     public const float SlamHingeBearingPreloadN = 80f;
 
-    public const float IrisStationZ = 3.20f;
+    public const float IrisStationZ = 0.00f;
     public const float IrisHousingRadius = 1.6415f;
     public const float IrisBoreRadius = 1.00f;
     public const float IrisDepth = 0.171f;

@@ -1,22 +1,29 @@
 namespace PressureTubeRig;
 
 internal sealed record LabResult(
-    LabTrace Decompression,
-    LabTrace Hold,
-    LabTrace Overpressure,
+    LabMeasurements Measurements,
+    TubeRun Hinged,
+    TubeRun Sliding,
+    TubeRun Iris,
     LabTrace HingeClose)
 {
-    public LabMeasurements Measurements => Decompression.Measurements;
+    public LabTrace Decompression => Hinged.Decompression;
 
-    public double PeakVacuumDeltaKPa => Decompression.PeakVacuumDeltaPa / 1000.0;
+    public LabTrace Hold => Hinged.Hold;
 
-    public double PeakOverpressureDeltaKPa => Overpressure.PeakOverpressureDeltaPa / 1000.0;
+    public LabTrace Overpressure => Hinged.Overpressure;
 
-    public LabSample LastDecompression => Decompression.Samples[^1];
+    public double PeakVacuumDeltaKPa => Hinged.PeakVacuumDeltaKPa;
 
-    public LabSample LastHold => Hold.Samples[^1];
+    public double PeakOverpressureDeltaKPa => Hinged.PeakOverpressureDeltaKPa;
 
-    public LabSample LastOverpressure => Overpressure.Samples[^1];
+    public LabSample LastDecompression => Hinged.LastDecompression;
+
+    public LabSample LastHold => Hinged.LastHold;
+
+    public LabSample LastOverpressure => Hinged.LastOverpressure;
 
     public LabSample LastHingeClose => HingeClose.Samples[^1];
+
+    public IEnumerable<TubeRun> Tubes => [Hinged, Sliding, Iris];
 }

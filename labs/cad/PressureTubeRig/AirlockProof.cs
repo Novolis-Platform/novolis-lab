@@ -17,7 +17,12 @@ internal static class AirlockProof
         findings.AddRange(ProveIris(session.Document, solids, lab));
         findings.Add(ProveWalkwayLeak(solids));
         findings.Add(ProveLabPlant(lab));
-        findings.Add(ProveIsolation(lab));
+        findings.Add(ProveIsolation(lab.Hinged, "slam-isolation", "slam-shut", "Inside isolation after the 1 atm hold"));
+        findings.Add(ProveIsolation(lab.Sliding, "slide-isolation", "double-sliding", "Inside isolation after the 1 atm hold"));
+        findings.Add(ProveIsolation(lab.Iris, "iris-isolation", "iris", "Inside isolation after the 1 atm hold"));
+        findings.Add(ProveLeak(lab.Hinged, "slam-leak", "slam-shut"));
+        findings.Add(ProveLeak(lab.Sliding, "slide-leak", "double-sliding"));
+        findings.Add(ProveLeak(lab.Iris, "iris-leak", "iris"));
         findings.Add(ProveHinges(solids, lab));
         findings.Add(ProveWitness());
         return findings;
@@ -62,7 +67,7 @@ internal static class AirlockProof
             land >= 0.020f,
             $"Measured land around the 1.00 × 1.90 m opening is {land * 1000f:0.0} mm.");
 
-        foreach (var load in Loads(lab))
+        foreach (var load in Loads(lab.Hinged))
             yield return PlateFinding("slam", "slam-shut", leaf, load.KPa, load.Name);
 
         var dogs = new[] { "slam-dog-tl", "slam-dog-tr", "slam-dog-bl", "slam-dog-br" }
@@ -334,7 +339,7 @@ internal static class AirlockProof
             yield return Finding("slide-seat-" + leaf.Name, "double-sliding", leaf.Name + " seat", gap.Contact, gap.Detail);
         }
 
-        foreach (var load in Loads(lab))
+        foreach (var load in Loads(lab.Sliding))
         {
             yield return PlateFinding("slide-port", "double-sliding", port, load.KPa, load.Name);
             yield return PlateFinding("slide-starboard", "double-sliding", starboard, load.KPa, load.Name);
@@ -392,7 +397,7 @@ internal static class AirlockProof
             seals >= 3 ? $"{seals} iris seal or seat parts are present." : $"Only {seals} iris seal parts are present.");
 
         var sample = leaves[0];
-        foreach (var load in Loads(lab))
+        foreach (var load in Loads(lab.Iris))
             yield return PlateFinding("iris-leaf", "iris", sample, load.KPa, load.Name);
     }
 
@@ -416,8 +421,9 @@ internal static class AirlockProof
             var box = SealProbe.Bounds(bulkhead);
             var slotY = RigSpec.WalkwayTop - RigSpec.GratingDepth * 0.5f;
             var station = (box.Min.Z + box.Max.Z) * 0.5f;
-            if (Contains(bulkhead, new Vector3(0f, slotY, station))
-                && Contains(bulkhead, new Vector3(0.20f, slotY, station)))
+            var midX = (box.Min.X + box.Max.X) * 0.5f;
+            if (Contains(bulkhead, new Vector3(midX, slotY, station))
+                && Contains(bulkhead, new Vector3(midX + 0.20f, slotY, station)))
                 continue;
             leaks.Add(bulkhead.Name);
         }
@@ -475,12 +481,12 @@ internal static class AirlockProof
         for (var ix = -4; ix <= 4; ix++)
         for (var iy = -4; iy <= 4; iy++)
         {
-            var x = ix * 0.18f;
+            var localX = ix * 0.18f;
             var y = RigSpec.AxisY + iy * 0.18f;
-            if (x * x + (y - RigSpec.AxisY) * (y - RigSpec.AxisY) > 0.85f * 0.85f)
+            if (localX * localX + (y - RigSpec.AxisY) * (y - RigSpec.AxisY) > 0.85f * 0.85f)
                 continue;
             samples++;
-            var point = new Vector3(x, y, stationZ);
+            var point = new Vector3(RigSpec.IrisOriginX + localX, y, stationZ);
             if (leaves.Any(leaf => ContainsAabb(leaf, point, 0.04f)))
                 covered++;
         }
@@ -537,10 +543,10 @@ internal static class AirlockProof
         return Vector3.Dot(e2, q) * inv > 1e-6f;
     }
 
-    private static IEnumerable<(string Name, float KPa)> Loads(LabResult lab)
+    private static IEnumerable<(string Name, float KPa)> Loads(TubeRun tube)
     {
-        yield return ("vacuum", (float)lab.PeakVacuumDeltaKPa);
-        yield return ("overpressure", (float)lab.PeakOverpressureDeltaKPa);
+        yield return ("vacuum", (float)tube.PeakVacuumDeltaKPa);
+        yield return ("overpressure", (float)tube.PeakOverpressureDeltaKPa);
     }
 
     private static IReadOnlyList<LabSample> SampleTrace(IReadOnlyList<LabSample> samples, int count)
@@ -557,18 +563,34 @@ internal static class AirlockProof
         return picked;
     }
 
-    private static AirlockFinding ProveIsolation(LabResult lab)
+    private static AirlockFinding ProveIsolation(TubeRun tube, string id, string closure, string title)
     {
-        var last = lab.LastDecompression;
-        var held = last.Slam.Open <= 0.02f && last.CabinPa > 90000.0 && last.CabinPa - last.AftPa > 50000.0;
+        var last = tube.LastHold;
+        var held = last.DoorOpen <= 0.02 && last.CabinPa > 90000.0 && last.CabinPa - last.AftPa > 50000.0;
         return Finding(
-            "slam-isolation",
-            "slam-shut",
-            "Cabin isolation after pump-down",
+            id,
+            closure,
+            title,
             held,
             held
-                ? $"After pump-down the seated slam-shut held cabin {last.CabinPa / 1000.0:0.00} kPa against aft {last.AftPa / 1000.0:0.00} kPa."
-                : $"The slam-shut did not isolate the cabin. Leaf open {last.Slam.Open:0.00}, cabin {last.CabinPa / 1000.0:0.00} kPa, aft {last.AftPa / 1000.0:0.00} kPa. Capsule {lab.Measurements.CapsuleAreaM2 * (LabAir.CabinFillPa - last.AftPa):0.0} N against pin resistance {LabAir.PinFriction * lab.Measurements.SpringArmedForceN:0.0} N.");
+                ? $"After the 5 s hold the closed {tube.Id} door held inside {last.CabinPa / 1000.0:0.00} kPa against outside {last.AftPa / 1000.0:0.00} kPa."
+                : $"The {tube.Id} door did not isolate the inside chamber. Door open {last.DoorOpen:0.00}, inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa.");
+    }
+
+    private static AirlockFinding ProveLeak(TubeRun tube, string id, string closure)
+    {
+        var holdSeconds = Math.Max(1e-6, tube.LastHold.TimeS - tube.Hold.Samples[0].TimeS);
+        var leak = (tube.Hold.Samples[0].CabinPa - tube.LastHold.CabinPa) / holdSeconds;
+        var closed = tube.LastHold.DoorOpen <= 0.02;
+        var ok = closed && tube.Plant.LeakAreaM2 > 0.0 && Math.Abs(leak) < 50.0 && tube.LastHold.CabinPa > 90000.0;
+        return Finding(
+            id,
+            closure,
+            "Measured gasket leak and hold",
+            ok,
+            closed
+                ? $"Measured leak gap {tube.Plant.LeakGapM * 1000.0:0.000} mm, leak area {tube.Plant.LeakAreaM2 * 1e6:0.00} mm². Hold leak flow {tube.LastHold.LeakKgS:0.000000} kg/s. Inside {tube.Hold.Samples[0].CabinPa / 1000.0:0.00}→{tube.LastHold.CabinPa / 1000.0:0.00} kPa, drift {leak:0.00} Pa/s."
+                : $"The {tube.Id} door stayed open, so the hold is not a closed-door leak test. Door open {tube.LastHold.DoorOpen:0.00}, inside {tube.LastHold.CabinPa / 1000.0:0.00} kPa.");
     }
 
     private static AirlockFinding ProveHinges(IReadOnlyList<CadTourSolid> solids, LabResult lab)
@@ -623,22 +645,23 @@ internal static class AirlockProof
 
     private static AirlockFinding ProveLabPlant(LabResult lab)
     {
-        var m = lab.Measurements;
-        var ok = m.AftVolumeM3 > 1.0
-                 && m.CabinVolumeM3 > 1.0
-                 && m.PumpDisplacementM3 > 1e-4
-                 && m.ChargeBottleVolumeM3 > 0.05
-                 && m.VacuumLineAreaM2 > 1e-4
-                 && m.ChargeLineAreaM2 > 1e-5
-                 && lab.LastDecompression.AftPa < lab.Decompression.Samples[0].AftPa
-                 && lab.LastOverpressure.CabinPa > lab.Overpressure.Samples[0].CabinPa
-                 && Math.Abs(lab.Overpressure.FinalMassKg - lab.Overpressure.InitialMassKg) < 1e-6;
+        var ok = lab.Tubes.All(tube =>
+            tube.Plant.FaultVolumeM3 > 1.0
+            && tube.Plant.ProtectedVolumeM3 > 1.0
+            && tube.Plant.PumpDisplacementM3 > 1e-4
+            && tube.Plant.ChargeBottleVolumeM3 > 0.05
+            && tube.Plant.VacuumLineAreaM2 > 1e-4
+            && tube.Plant.ChargeLineAreaM2 > 1e-5
+            && tube.LastDecompression.AftPa < tube.Decompression.Samples[0].AftPa
+            && (tube.LastHold.DoorOpen > 0.05 || tube.LastOverpressure.CabinPa > tube.Overpressure.Samples[0].CabinPa));
+        var detail = string.Join(" ", lab.Tubes.Select(tube =>
+            $"{tube.Id}: outside {tube.Plant.FaultVolumeM3:0.000} m³, inside {tube.Plant.ProtectedVolumeM3:0.000} m³, pump {tube.Plant.PumpDisplacementM3:0.0000} m³, bottle {tube.Plant.ChargeBottleVolumeM3:0.000} m³. Outside {tube.Decompression.Samples[0].AftPa / 1000.0:0.00}→{tube.LastDecompression.AftPa / 1000.0:0.00} kPa. Inside hold {tube.LastHold.CabinPa / 1000.0:0.00} kPa. Inside ramp {tube.Overpressure.Samples[0].CabinPa / 1000.0:0.00}→{tube.LastOverpressure.CabinPa / 1000.0:0.00} kPa."));
         return Finding(
             "lab-plant",
             "rig",
             "Measured plant volumes and pressures",
             ok,
-            $"Aft {m.AftVolumeM3:0.000} m³, cabin {m.CabinVolumeM3:0.000} m³, pump chamber {m.PumpDisplacementM3:0.0000} m³, bottle {m.ChargeBottleVolumeM3:0.000} m³, vacuum line {m.VacuumLineAreaM2 * 1e6:0.0} mm², charge line {m.ChargeLineAreaM2 * 1e6:0.0} mm². Pump-down aft {lab.Decompression.Samples[0].AftPa / 1000.0:0.00}→{lab.LastDecompression.AftPa / 1000.0:0.00} kPa. Charge cabin {lab.Overpressure.Samples[0].CabinPa / 1000.0:0.00}→{lab.LastOverpressure.CabinPa / 1000.0:0.00} kPa.");
+            detail);
     }
 
     private static AirlockFinding Finding(string id, string closure, string title, bool ok, string detail) =>
