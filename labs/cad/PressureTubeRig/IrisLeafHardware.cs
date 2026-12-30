@@ -1,0 +1,25 @@
+namespace PressureTubeRig;
+
+internal sealed record IrisLeafHardware(
+    string Id,
+    float SpindleGapM,
+    float PadGapM,
+    float FingerGapM,
+    float GuideGapM,
+    float RingGapM,
+    float HousingGapM,
+    float SupportGapM,
+    float AnnulusGapM,
+    float SpindleRingGapM,
+    float SpindleRotorGapM,
+    float MotorRingGapM,
+    float NeighborGapM,
+    float PetalGapM,
+    float LeafAreaM2,
+    float LeafMassKg,
+    float ArmM,
+    float ThicknessM,
+    float SpindleDiameterM,
+    float RotorDiameterM,
+    float RotorLengthM,
+    float CoilVolumeM3);

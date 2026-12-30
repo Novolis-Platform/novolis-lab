@@ -37,4 +37,5 @@ internal sealed record LabMeasurements(
     double HingeRateNmPerRad,
     double HingeCloseTorqueNm,
     double HingeFrictionNm,
-    double GasketCrushNm);
+    double GasketCrushNm,
+    IrisHardwareFrame IrisHardware);

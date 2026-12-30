@@ -18,6 +18,9 @@ internal static class LabAir
     public const double BearingPreloadN = 80.0;
     public const double HingePreloadRad = 0.35;
     public const double PumpRevPerS = 24.0;
+    public const double IrisSteelContactM = 0.002;
+    public const double IrisSpindleMu = 0.15;
+    public const double IrisMotorAirGapShearPa = 15000.0;
     public const double ChargeFillPa = 15.0e6;
     public const double CabinFillPa = 101325.0;
     public const double DesignFillPa = 202650.0;

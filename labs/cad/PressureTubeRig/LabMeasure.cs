@@ -108,7 +108,8 @@ internal static class LabMeasure
             hingeRate,
             hingeClose,
             hingeFriction,
-            gasketCrush);
+            gasketCrush,
+            IrisHardware.Measure(solids));
     }
 
     private static TubePlant MeasureTube(

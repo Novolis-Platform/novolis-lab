@@ -19,9 +19,9 @@ internal static class LabRun
     public static LabResult Execute(CadSession session)
     {
         var measurements = LabMeasure.From(session);
-        var hinged = RunProtocol(measurements, measurements.Hinged, hinged: true);
-        var sliding = RunProtocol(measurements, measurements.Sliding, hinged: false);
-        var iris = RunProtocol(measurements, measurements.Iris, hinged: false);
+        var hinged = RunProtocol(measurements, measurements.Hinged, hinged: true, iris: false);
+        var sliding = RunProtocol(measurements, measurements.Sliding, hinged: false, iris: false);
+        var iris = RunProtocol(measurements, measurements.Iris, hinged: false, iris: true);
         var hingeClose = CloseHinges(measurements);
         var breach = RunBreach(measurements);
         Last = new LabResult(measurements, hinged, sliding, iris, hingeClose, breach);
@@ -29,10 +29,11 @@ internal static class LabRun
         return Last;
     }
 
-    private static TubeRun RunProtocol(LabMeasurements lab, TubePlant plant, bool hinged)
+    private static TubeRun RunProtocol(LabMeasurements lab, TubePlant plant, bool hinged, bool iris)
     {
         var gas = new LabGas(plant);
         var slam = hinged ? new LabSlam(lab) : null;
+        var irisDrive = iris ? new LabIris(lab.IrisHardware) : null;
         var protocol = new List<LabSample>();
         var decompression = new List<LabSample>();
         var hold = new List<LabSample>();
@@ -50,7 +51,7 @@ internal static class LabRun
         {
             if (t + 1e-12 < nextSample)
                 return;
-            var sample = Capture(t, gas, slam, hinged, DoorOpen(t, hinged, slam, gas));
+            var sample = Capture(t, gas, slam, hinged, DoorOpen(t, hinged, slam, irisDrive, gas));
             protocol.Add(sample);
             if (!ReferenceEquals(phase, protocol))
                 phase.Add(sample);
@@ -59,9 +60,10 @@ internal static class LabRun
 
         void Advance(List<LabSample> phase, bool pump, double? setpoint, bool bottle, bool charge = false)
         {
-            var open = DoorOpen(t, hinged, slam, gas);
+            var open = DoorOpen(t, hinged, slam, irisDrive, gas);
             gas.Step(dt, open, pump, setpoint, bottle, charge);
             slam?.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
+            irisDrive?.Step(dt, gas.Fault.PressurePa, gas.Protected.PressurePa);
             t += dt;
             Sample(phase);
         }
@@ -69,6 +71,7 @@ internal static class LabRun
         while (t < OpenHatchS)
             Advance(protocol, pump: false, setpoint: null, bottle: false);
 
+        irisDrive?.CommandClose();
         var vacuumMass0 = gas.TotalMassKg;
         var vacuumLimit = t + 1200.0;
         while (t < vacuumLimit)
@@ -119,7 +122,7 @@ internal static class LabRun
         }
 
         if (protocol.Count == 0)
-            protocol.Add(Capture(0.0, gas, slam, hinged, DoorOpen(0.0, hinged, slam, gas)));
+            protocol.Add(Capture(0.0, gas, slam, hinged, DoorOpen(0.0, hinged, slam, irisDrive, gas)));
         if (decompression.Count == 0)
             decompression.Add(protocol[^1]);
         if (hold.Count == 0)
@@ -139,11 +142,15 @@ internal static class LabRun
             new LabTrace(plant.Id + "-overpressure", lab, overpressure, rampMass0, gas.TotalMassKg, 0.0, peakOver));
     }
 
-    private static double DoorOpen(double t, bool hinged, LabSlam? slam, LabGas gas)
+    private static double DoorOpen(double t, bool hinged, LabSlam? slam, LabIris? irisDrive, LabGas gas)
     {
         if (t < OpenHatchS)
             return 1.0;
-        return hinged ? slam!.State(gas.Fault.PressurePa).Open : 0.0;
+        if (hinged)
+            return slam!.State(gas.Fault.PressurePa).Open;
+        if (irisDrive is not null)
+            return irisDrive.State(gas.Fault.PressurePa, gas.Protected.PressurePa).Open;
+        return 0.0;
     }
 
     private static LabTrace RunBreach(LabMeasurements lab)

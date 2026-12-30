@@ -17,6 +17,8 @@ internal static class RigCases
             Overpressure(lab.Hinged),
             Overpressure(lab.Sliding),
             Overpressure(lab.Iris),
+            IrisDrive(lab),
+            IrisLoad(lab),
             Leak(lab.Hinged),
             Leak(lab.Sliding),
             Leak(lab.Iris),
@@ -134,6 +136,38 @@ internal static class RigCases
             tube.Id + " slow inside ramp to 2 atm with vacuum outside",
             ok,
             $"Inside rose from {tube.Overpressure.Samples[0].CabinPa / 1000.0:0.00} kPa to {last.CabinPa / 1000.0:0.00} kPa. Outside {last.AftPa / 1000.0:0.00} kPa, measured ΔP {delta:0.00} kPa. Shell hoop {hoop:0.00} MPa. Gasket bearing {gasket:0.00} MPa uses an assumed land of 8% of the opening area. Bottle {LabAir.ChargeFillPa / 1000.0:0.0}→{last.BottlePa / 1000.0:0.00} kPa. Door open {last.DoorOpen:0.00}.");
+    }
+
+    private static RigCaseResult IrisDrive(LabResult lab)
+    {
+        var last = lab.Iris.LastDecompression;
+        var hardware = lab.Measurements.IrisHardware;
+        var motor = IrisHardware.MotorTorqueNm(hardware);
+        var seated = lab.Iris.Decompression.Samples.FirstOrDefault(sample => sample.DoorOpen <= 0.02);
+        var closed = last.DoorOpen <= 0.02 && hardware.LockContact;
+        var seatText = seated is null
+            ? "The leaves did not seat."
+            : $"The leaves seated at {seated.TimeS:0.00} s with inside {seated.CabinPa / 1000.0:0.00} kPa and outside {seated.AftPa / 1000.0:0.00} kPa.";
+        return new RigCaseResult(
+            "iris-drive",
+            "Iris motor close and lock while outside pump-down starts",
+            closed,
+            closed
+                ? $"Iris motors closed and locked the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor torque {motor:0.00} N·m."
+                : $"{seatText} Iris door open {last.DoorOpen:0.00} after pump-down. Inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa. Motor torque {motor:0.00} N·m. Lock contact {hardware.LockContact}. Close is commanded at the same time as the outside pump, so differential pressure can rise before the leaves seat.",
+            closed ? "measured" : "fail");
+    }
+
+    private static RigCaseResult IrisLoad(LabResult lab)
+    {
+        var hardware = lab.Measurements.IrisHardware;
+        var ok = hardware.SpindleContact && hardware.SpindleSupported && hardware.LockContact && hardware.PetalSteelBearing && hardware.FrameContact;
+        return new RigCaseResult(
+            "iris-load-path",
+            "Iris steel load path through spindles, locks, petals, and frame",
+            ok,
+            $"Spindle contact {hardware.SpindleContact} at worst {hardware.WorstSpindleGapM * 1000f:0.000} mm. Spindle-to-ring {hardware.WorstSpindleRingGapM * 1000f:0.000} mm. Motor-to-ring {hardware.Leaves.Max(leaf => leaf.MotorRingGapM) * 1000f:0.000} mm. Leaf-to-ring {hardware.WorstRingGapM * 1000f:0.000} mm. Leaf-to-annulus {hardware.WorstAnnulusGapM * 1000f:0.000} mm. Lock contact {hardware.LockContact}. Petal steel bearing {hardware.PetalSteelBearing} at neighbour gap {hardware.WorstNeighborGapM * 1000f:0.000} mm. Housing gasket contact {hardware.HousingContact}.",
+            ok ? "measured" : "fail");
     }
 
     private static RigCaseResult Leak(TubeRun tube)

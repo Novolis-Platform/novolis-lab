@@ -15,6 +15,8 @@ internal static class AirlockProof
         findings.Add(ProveSlamSwing(session, lab));
         findings.AddRange(ProveSliding(solids, lab));
         findings.AddRange(ProveIris(session.Document, solids, lab));
+        findings.AddRange(IrisLoadPath.Screen(lab.Measurements.IrisHardware, lab));
+        findings.Add(ProveIrisDrive(lab));
         findings.Add(ProveWalkwayLeak(solids));
         findings.Add(ProveLabPlant(lab));
         findings.Add(ProveIsolation(lab.Hinged, "slam-isolation", "slam-shut", "Inside isolation after the 1 atm hold"));
@@ -689,7 +691,7 @@ internal static class AirlockProof
             "iris",
             "Iris leaves " + loadName,
             ok,
-            $"24 leaves at {deltaKPa:0.00} kPa. Each petal is a simply supported Navier plate on the measured radial span and the free circumferential width after bearing neighbour overlap. Worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Centre boss, locks, and frame contact are still outside this plate model. This is not a contact FEA.",
+            $"24 leaves at {deltaKPa:0.00} kPa. Each petal is a simply supported Navier plate on the measured radial span and the free circumferential width after bearing neighbour overlap. Worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Load-path contacts, locks, and frame gaps are screened separately. This is not a contact FEA.",
             ok ? "measured" : "fail");
     }
 
@@ -783,6 +785,29 @@ internal static class AirlockProof
                 : missing.Count > 0
                     ? "Missing hinge solids: " + string.Join(", ", missing.Take(8))
                     : $"Hinge measurement or close failed. Ball {lab.Measurements.HingeBallDiameterM * 1000.0:0.00} mm, wire {lab.Measurements.HingeSpringWireM * 1000.0:0.00} mm, torque {lab.Measurements.HingeCloseTorqueNm:0.00} N·m, friction {lab.Measurements.HingeFrictionNm:0.000} N·m, seated gasket crush {lab.Measurements.GasketCrushNm:0.00} N·m, leaf open {lab.LastHingeClose.Slam.Open:0.00}.");
+    }
+
+    private static AirlockFinding ProveIrisDrive(LabResult lab)
+    {
+        var last = lab.Iris.LastDecompression;
+        var hardware = lab.Measurements.IrisHardware;
+        var motor = IrisHardware.MotorTorqueNm(hardware);
+        var seated = lab.Iris.Decompression.Samples.FirstOrDefault(sample => sample.DoorOpen <= 0.02);
+        var closed = last.DoorOpen <= 0.02;
+        var locked = closed && hardware.LockContact;
+        var ok = closed && locked;
+        var seatText = seated is null
+            ? "The leaves did not seat."
+            : $"The leaves seated at {seated.TimeS:0.00} s with inside {seated.CabinPa / 1000.0:0.00} kPa and outside {seated.AftPa / 1000.0:0.00} kPa.";
+        return Finding(
+            "iris-drive",
+            "iris",
+            "Iris motor close and lock under developing pressure",
+            ok,
+            ok
+                ? $"Iris motors closed and locked the leaves. {seatText} Door open {last.DoorOpen:0.00}. Motor torque {motor:0.00} N·m from measured rotor size and the lab air-gap shear."
+                : $"Iris close or lock incomplete after the hatch window. {seatText} Door open {last.DoorOpen:0.00}, inside {last.CabinPa / 1000.0:0.00} kPa, outside {last.AftPa / 1000.0:0.00} kPa. Motor torque {motor:0.00} N·m from rotor Ø{hardware.MeanRotorDiameterM * 1000f:0.00} mm and length {hardware.MeanRotorLengthM * 1000f:0.00} mm with lab air-gap shear {LabAir.IrisMotorAirGapShearPa / 1000.0:0.0} kPa. Spindle friction uses μ={LabAir.IrisSpindleMu:0.00}. Lock contact {hardware.LockContact}. Pump-down starts when close is commanded, so pressure can develop before the iris is fully shut.",
+            ok ? "measured" : "fail");
     }
 
     private static AirlockFinding ProveWitness()
