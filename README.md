@@ -133,6 +133,7 @@ Remove a recorded checkout with `scripts/Remove-LabLibrary.ps1`. Create a new ex
 | `CalypsoCad` | `labs/cad/CalypsoCad` | CAD deckplan generation |
 | `CalypsoInternalsCad` | `labs/cad/CalypsoInternalsCad` | CAL-INT drawings → CAD + OBJ 3D |
 | `PressureTubeRig` | `labs/cad/PressureTubeRig` | Airlock closure proof under vacuum and over-pressure |
+| `SlamShutAccelerator` | `labs/cad/SlamShutAccelerator` | Fire-door-magnet sized slam-shut that pushes a thick steel door shut |
 | `AstroSmoke` | `labs/astro/AstroSmoke` | Astro catalog/routing/assessment/overlay/plotting |
 | `StarMapLab` | `labs/astro/StarMapLab` | Avalonia.StarMap + Astro route planner |
 | `EconomyBoard` | `labs/economy/EconomyBoard` | Economy kernel — Avalonia board |

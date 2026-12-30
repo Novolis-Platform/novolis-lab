@@ -73,7 +73,7 @@ dotnet run --project d:\novolis\novolis-lab\labs\cad\CalypsoInternalsCad\Calypso
 
 ## Slam-shut accelerator
 
-Tiny CAD reference of the Calypso slam-shut spring and cylinder: pressure capsule, retaining pins, cocked spring, and plunger. The hatch leaf is omitted. A trip GIF drops ambient pressure, expands the capsule, withdraws the pins, and lets the spring drive the plunger. Outputs stay under `%LocalAppData%\Novolis\SlamShutAccelerator\`.
+Fire-door-magnet sized CAD reference of the Calypso slam-shut: a short spring-and-cylinder trip that pushes a thick steel door shut. A trip GIF drops ambient pressure, expands the capsule, withdraws the pins, and lets the plunger drive the leaf into the frame. Outputs stay under `%LocalAppData%\Novolis\SlamShutAccelerator\`.
 
 ```powershell
 dotnet run --project d:\novolis\novolis-lab\labs\cad\SlamShutAccelerator\SlamShutAccelerator.csproj -p:NovolisUseProjectReferences=true

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>SlamShutAccelerator</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <LibraryReference Include="Novolis.Cad.Query" />
+    <LibraryReference Include="Novolis.Cad.Primitives" />
+    <LibraryReference Include="Novolis.Cad.Evaluation" />
+    <LibraryReference Include="Novolis.Cad.Raylib" />
+    <LibraryReference Include="Novolis.Math.Geometry" />
+    <PackageReference Include="SkiaSharp" />
+  </ItemGroup>
+</Project>

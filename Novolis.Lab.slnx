@@ -169,6 +169,7 @@
     <Project Path="labs/cad/CalypsoInternalsCad/CalypsoInternalsCad.csproj" />
     <Project Path="labs/cad/ShipDesignerLab/ShipDesignerLab.csproj" />
     <Project Path="labs/cad/PressureTubeRig/PressureTubeRig.csproj" />
+    <Project Path="labs/cad/SlamShutAccelerator/SlamShutAccelerator.csproj" />
   </Folder>
   <Folder Name="/workspaces/">
     <Project Path="labs/workspaces/MinimalWorkspaceTimeline/MinimalWorkspaceTimeline.csproj" />
