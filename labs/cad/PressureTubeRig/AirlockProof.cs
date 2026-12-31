@@ -714,16 +714,16 @@ internal static class AirlockProof
         }
 
         var cantileverLength = MathF.Max(0.020f, pressure.MeanSpindleRadiusM - pressure.LeafInnerRadiusM);
-        var cantilever = IrisCantilever.Solve(cantileverLength, pressure.MeanFreeWidthM, pressure.MeanThicknessM, deltaKPa * 1000f);
+        var cantilever = CadQuery.Cantilever(cantileverLength, pressure.MeanFreeWidthM, pressure.MeanThicknessM, deltaKPa * 1000f);
         var supportsMatchNavier = worstFrame.OverlapM > 0.001f && pressure.LeafInnerRadiusM > 0.050f;
-        var cantileverOk = cantilever.StressMPa < RigSpec.SteelYieldMPa && cantilever.DeflectionM < RigSpec.GasketSqueezeM;
+        var cantileverOk = cantilever.MaxStressMPa < RigSpec.SteelYieldMPa && cantilever.MaxDeflectionM < RigSpec.GasketSqueezeM;
         var ok = supportsMatchNavier && cantileverOk;
         return Finding(
             "iris-leaves-" + loadName,
             "iris",
             "Iris leaves " + loadName,
             ok,
-            $"24 leaves at {deltaKPa:0.00} kPa. Pressure acts on the closed petal union from r={pressure.LeafInnerRadiusM:0.000} m to r={pressure.LeafOuterRadiusM:0.000} m. Each petal is carried at its spindle r={pressure.MeanSpindleRadiusM:0.000} m and seat ring from r={pressure.SeatInnerRadiusM:0.000} m. The inner tip has no seat. Neighbour steel does not bear. Assumed four-edge Navier plate, worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Measured-support cantilever from spindle to inner tip: length {cantilever.LengthM:0.000} m, width {pressure.MeanFreeWidthM:0.000} m, thickness {pressure.MeanThicknessM * 1000f:0.0} mm, δ={cantilever.DeflectionM * 1000f:0.00} mm, σ={cantilever.StressMPa:0.0} MPa. The Navier numbers assume edge supports that the CAD does not show. This is not a contact FEA.",
+            $"24 leaves at {deltaKPa:0.00} kPa. Pressure acts on the closed petal union from r={pressure.LeafInnerRadiusM:0.000} m to r={pressure.LeafOuterRadiusM:0.000} m. Each petal is carried at its spindle r={pressure.MeanSpindleRadiusM:0.000} m and seat ring from r={pressure.SeatInnerRadiusM:0.000} m. The inner tip has no seat. Neighbour steel does not bear. Assumed four-edge Navier plate, worst leaf {worstName}: radial {worstFrame.RadialSpanM:0.000} m, free width {worstFrame.FreeWidthM:0.000} m, plan overlap {worstFrame.PlanOverlapM * 1000f:0.0} mm, bearing overlap {worstFrame.OverlapM * 1000f:0.0} mm, neighbour mesh gap {worstFrame.NeighborGapM * 1000f:0.000} mm, δ={maxDeflection * 1000f:0.00} mm, σ={maxStress:0.0} MPa. Measured-support cantilever from spindle to inner tip: length {cantilever.LengthM:0.000} m, width {pressure.MeanFreeWidthM:0.000} m, thickness {pressure.MeanThicknessM * 1000f:0.0} mm, δ={cantilever.MaxDeflectionM * 1000f:0.00} mm, σ={cantilever.MaxStressMPa:0.0} MPa. The Navier numbers assume edge supports that the CAD does not show. This is not a contact FEA.",
             ok ? "measured" : "fail");
     }
 

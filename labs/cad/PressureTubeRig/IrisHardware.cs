@@ -63,7 +63,7 @@ internal static class IrisHardware
                 Gap(leaf, seat),
                 SeatFrameGap(seat, adapter, annulus, support),
                 ShoePath(leaf, pad, finger, shoePad, shoeFinger),
-                PlanArea(leaf),
+                CadQuery.PlanArea(leaf),
                 (float)(health.VolumeM3 * RigSpec.SteelDensity),
                 Radius(leafCenter, spindleCenter),
                 Thickness(leaf),
@@ -73,7 +73,7 @@ internal static class IrisHardware
                 CoilVolume(solids, id)));
         }
 
-        var housingArea = PlanArea(housing);
+        var housingArea = CadQuery.PlanArea(housing);
         return new IrisHardwareFrame(
             measured,
             InnerRadius(ring, center),
@@ -104,20 +104,6 @@ internal static class IrisHardware
         }
 
         return volume;
-    }
-
-    private static float PlanArea(CadTourSolid solid)
-    {
-        var area = 0f;
-        for (var i = 0; i + 2 < solid.Indices.Length; i += 3)
-        {
-            var a = solid.Vertices[solid.Indices[i]];
-            var b = solid.Vertices[solid.Indices[i + 1]];
-            var c = solid.Vertices[solid.Indices[i + 2]];
-            area += MathF.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) * 0.5f;
-        }
-
-        return area * 0.5f;
     }
 
     private static float Thickness(CadTourSolid leaf)

@@ -1,4 +1,5 @@
 using Novolis.Cad.Evaluation;
+using Novolis.Cad.Query;
 
 namespace PressureTubeRig;
 
@@ -9,7 +10,7 @@ internal static class PlateStudy
 
     public static PlateResult Solve(float spanA, float spanB, float thickness, float pressurePa, int terms = 19)
     {
-        var plate = CadPlateStudy.Solve(spanA, spanB, thickness, pressurePa, terms);
+        var plate = CadQuery.Plate(spanA, spanB, thickness, pressurePa, terms);
         return new PlateResult(
             plate.SpanAM,
             plate.SpanBM,
