@@ -164,10 +164,12 @@ internal static partial class CalypsoLockGenerator
         }
         var rec=input.GetProperty("RECREATION").EnumerateArray().Select(n=>n.GetSingle()).ToArray();
         float deck=DeckStructureElevations(doc)[2];
-        Box("recreation-interlocking-mats",rec[0],rec[1],fore+rec[2],fore+rec[3],deck,deck+rec[5],1);
-        Box("recreation-net-deployed",rec[4]-.008f,rec[4]+.008f,fore+rec[2]+.02f,fore+rec[3]-.02f,deck+rec[5]+.76f,deck+rec[5]+rec[6],1);
-        foreach(var i in new[]{2,3})
-            Box("recreation-post-"+i,rec[4]-.02f,rec[4]+.02f,fore+rec[i]-.02f,fore+rec[i]+.02f,deck+rec[5],deck+rec[5]+rec[6],1);
+        // Mira's removable kenjutsu tiles, not a regulation badminton court.
+        float matX0=-4.4f,matX1=-0.4f,matS0=fore+1.35f,matS1=fore+4.95f;
+        Box("recreation-interlocking-mats",matX0,matX1,matS0,matS1,deck,deck+rec[5],1);
+        Box("recreation-net-deployed",rec[4]-.008f,rec[4]+.008f,matS0+.02f,matS1-.02f,deck+rec[5]+.76f,deck+rec[5]+rec[6],1);
+        Box("recreation-post-2",rec[4]-.02f,rec[4]+.02f,matS0-.02f,matS0+.02f,deck+rec[5],deck+rec[5]+rec[6],1);
+        Box("recreation-post-3",rec[4]-.02f,rec[4]+.02f,matS1-.02f,matS1+.02f,deck+rec[5],deck+rec[5]+rec[6],1);
 
         // The privacy insert is a set of disjoint boxes after subtracting
         // the opening, pocket, grip and both boot recesses.
