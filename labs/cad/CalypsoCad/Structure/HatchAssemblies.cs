@@ -70,9 +70,10 @@ internal static partial class CalypsoLockGenerator
         var sill = size == "S" ? HatchCatalog.SillS : HatchCatalog.SillPallet;
         var doc = NewModule(HatchCatalog.ModuleName(size, leftHand));
         var hand = leftHand ? -1f : 1f;
+        var steelHalf = size == "S" ? 0.105f : size == "L" ? 0.285f : 0.075f;
         AddSlamParts(doc.Entities, prefix: "", w, h, sill, size,
             origin: Vector3.Zero, along: Vector3.UnitX, up: Vector3.UnitY, seat: Vector3.UnitZ,
-            hand, parkHalfTurn: false, parkFlat: false, deck: 0, level: 0);
+            hand, parkHalfTurn: false, parkFlat: false, deck: 0, level: 0, steelHalf);
         return doc;
     }
 
@@ -118,7 +119,7 @@ internal static partial class CalypsoLockGenerator
         var props = door.Properties!;
         props["sillHeight"] = JsonSerializer.SerializeToElement(0.015f);
         props["rebateM"] = JsonSerializer.SerializeToElement(HatchCatalog.SlideRebate);
-        props["mechanism"] = JsonSerializer.SerializeToElement("opposed-sliding");
+        props["mechanism"] = JsonSerializer.SerializeToElement(dressing ? "stacked-aft-sliding" : "opposed-sliding");
         props["trip"] = JsonSerializer.SerializeToElement("mechanical pressure capsule and stored spring");
         props["retention"] = JsonSerializer.SerializeToElement("positive dogs in both directions");
         props["manual"] = JsonSerializer.SerializeToElement("equalize, inspect, open and recock");
@@ -205,13 +206,16 @@ internal static partial class CalypsoLockGenerator
 
         var parkFlat = id.StartsWith("ENG-", StringComparison.Ordinal)
             || id.StartsWith("LOUNGE-ACCESS-", StringComparison.Ordinal);
+        var steelHalf = SteelHalfTowardSeat(entities, door, origin, seat);
+        var seatOff = HatchCatalog.SeatOff(steelHalf);
+        props["steelHalfM"] = JsonSerializer.SerializeToElement(steelHalf);
+        props["seatOffM"] = JsonSerializer.SerializeToElement(seatOff);
         AddSlamParts(entities, id, width, height, sill, size, origin, along, Vector3.UnitY, seat,
-            hand, stair, parkFlat, deck, door.Level);
+            hand, stair, parkFlat, deck, door.Level, steelHalf);
 
         var leafW = width + 2f * HatchCatalog.LeafLap;
         var leafH = height + 2f * HatchCatalog.LeafLap;
         var closedBottom = deck + sill - HatchCatalog.LeafLap;
-        var seatOff = hold ? HatchCatalog.HoldSeatOff : HatchCatalog.SeatOff;
         var closed = origin + Vector3.UnitY * (closedBottom - deck + leafH * 0.5f) + seat * seatOff;
         var pivot = closed + along * (hand * (width * 0.5f));
         var parked = parkFlat
@@ -253,14 +257,14 @@ internal static partial class CalypsoLockGenerator
     private static void AddSlamParts(
         List<CadEntity> entities, string prefix, float w, float h, float sill, string size,
         Vector3 origin, Vector3 along, Vector3 up, Vector3 seat, float hand, bool parkHalfTurn,
-        bool parkFlat, float deck, int level)
+        bool parkFlat, float deck, int level, float steelHalf)
     {
         string Name(string part) => string.IsNullOrEmpty(prefix) ? part : prefix + "-" + part;
         var steel = new[] { 0.48f, 0.55f, 0.59f };
         var gasket = new[] { 0.85f, 0.36f, 0.10f };
         var leafColor = new[] { 0.42f, 0.56f, 0.61f };
         var jambT = 0.070f;
-        var frameD = 0.080f;
+        var frameD = MathF.Max(0.080f, steelHalf * 2f);
         var clearH = h;
         var leafW = w + 2f * HatchCatalog.LeafLap;
         var leafH = clearH + 2f * HatchCatalog.LeafLap;
@@ -284,11 +288,11 @@ internal static partial class CalypsoLockGenerator
             AbsHalf(along, jambT * 0.5f, up, clearH * 0.5f, seat, frameD * 0.5f), steel, "hatch-jamb");
         Box("jamb-latch", At(-hand * (w * 0.5f + jambT * 0.5f), sill + clearH * 0.5f, 0f),
             AbsHalf(along, jambT * 0.5f, up, clearH * 0.5f, seat, frameD * 0.5f), steel, "hatch-jamb");
-        Box("gasket", At(0f, sill + clearH * 0.5f, HatchCatalog.GasketT * 0.5f),
+        Box("gasket", At(0f, sill + clearH * 0.5f, steelHalf + HatchCatalog.GasketT * 0.5f),
             AbsHalf(along, w * 0.5f + HatchCatalog.GasketW, up, clearH * 0.5f + HatchCatalog.GasketW, seat, HatchCatalog.GasketT * 0.5f),
             gasket, "hatch-gasket");
 
-        var seatOff = size == "L" ? HatchCatalog.HoldSeatOff : HatchCatalog.SeatOff;
+        var seatOff = HatchCatalog.SeatOff(steelHalf);
         var closed = origin + along * 0f + up * (closedBottom - deck + leafH * 0.5f)
             + seat * seatOff;
         var pivot = closed + along * (hand * (w * 0.5f));
@@ -306,7 +310,7 @@ internal static partial class CalypsoLockGenerator
             "arrangement-fitout", "P-SWING-" + (string.IsNullOrEmpty(prefix) ? size : prefix));
         leaf.Level = level;
         leaf.Properties!["closureFor"] = JsonSerializer.SerializeToElement(string.IsNullOrEmpty(prefix) ? size : prefix);
-        leaf.Properties["deckClearanceM"] = JsonSerializer.SerializeToElement(HatchCatalog.SwingClear);
+        leaf.Properties["deckClearanceM"] = JsonSerializer.SerializeToElement(sill - HatchCatalog.LeafLap + rise);
         leaf.Properties["hingeRiseM"] = JsonSerializer.SerializeToElement(rise);
         leaf.Properties["sizeClass"] = JsonSerializer.SerializeToElement(size);
         entities.Add(leaf);
@@ -336,6 +340,37 @@ internal static partial class CalypsoLockGenerator
 
         AddAcceleratorParts(entities, prefix, origin, along, up, seat, hand, level);
         _ = deck;
+        _ = size;
+    }
+
+    private static float SteelHalfTowardSeat(List<CadEntity> entities, CadEntity door, Vector3 origin, Vector3 seat)
+    {
+        var half = 0.040f;
+        if (door.HostWallId is Guid hostId)
+        {
+            var wall = entities.FirstOrDefault(e => e.Id == hostId);
+            if (wall is { Thickness: > 0.01f })
+                half = MathF.Max(half, wall.Thickness * 0.5f);
+        }
+
+        foreach (var plate in entities)
+        {
+            if (plate.Name is not string name || !name.StartsWith("bh-", StringComparison.Ordinal)
+                || !name.EndsWith("-plate", StringComparison.Ordinal) || plate.Points is not { Count: >= 2 })
+                continue;
+            var c = new Vector3(plate.Points[0][0], plate.Points[0][1], plate.Points[0][2]);
+            var h = new Vector3(plate.Points[1][0], plate.Points[1][1], plate.Points[1][2]);
+            var min = c - h;
+            var max = c + h;
+            if (origin.X < min.X - 0.02f || origin.X > max.X + 0.02f
+                || origin.Z < min.Z - 0.02f || origin.Z > max.Z + 0.02f
+                || origin.Y + 1.0f < min.Y || origin.Y > max.Y)
+                continue;
+            var face = Vector3.Dot(c, seat) + MathF.Abs(seat.X) * h.X + MathF.Abs(seat.Z) * h.Z;
+            half = MathF.Max(half, face - Vector3.Dot(origin, seat));
+        }
+
+        return half;
     }
 
     private static void AddAcceleratorParts(

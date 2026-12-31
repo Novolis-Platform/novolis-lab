@@ -703,6 +703,15 @@ foreach(var (id,opening) in openings)
             Check(parkedHits.Length==0, id+" parked", string.Join(", ", parkedHits.Take(8)));
             var swingHits = Hits(new Box(id+" swing",leaf.C,leaf.H+new Vector3(.002f)), b=>b==leaf || HatchPart(b) || b.Name.StartsWith(id+"-") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("passage-sheet-"), wallsToo:false);
             Check(swingHits.Length==0, id+" swing", string.Join(", ", swingHits.Take(8)));
+            var hatchGasket=Part(id+"-gasket");
+            var hingePin=Part(id+"-hinge-0-pin");
+            var seatOff=properties.GetProperty("seatOffM").GetSingle();
+            var openingCenter=opening.GetProperty("footprint").EnumerateArray().Select(Point).Aggregate(Vector3.Zero,(a,b)=>a+b)
+                / opening.GetProperty("footprint").GetArrayLength();
+            var closedPlan=new Vector3(closed.X-openingCenter.X,0,closed.Z-openingCenter.Z);
+            Check(Math.Abs(closedPlan.Length()-seatOff)<.003f && Math.Abs(Vector3.Distance(closed,hatchGasket.C)-(.026f+.002f))<.02f &&
+                Math.Abs(hingePin.C.Y-(closed.Y-leaf.H.Y+.18f))<.05f,
+                id+" closed leaf seats on the gasket", $"seat {closedPlan.Length():F3} m, gasket gap {Vector3.Distance(closed,hatchGasket.C):F3} m");
     }
     else
     {
@@ -761,7 +770,8 @@ var ratedDoors=openings.Where(pair=>pair.Value.GetProperty("properties").TryGetP
 var protection=study.GetProperty("hatchProtection");
 var pressure=protection.GetProperty("differentialKPa").GetSingle();
 var schedule=File.ReadAllText(Path.Combine(root,"docs","internals","CAL-INT-SCH-001.html"));
-Check(ratedDoors.Length==38 && schedule.Split("slam-shut").Length==33 && schedule.Split("opposed-sliding").Length==7 &&
+Check(ratedDoors.Length==38 && schedule.Split("slam-shut").Length==33 && schedule.Split("opposed-sliding").Length==5 &&
+    schedule.Split("stacked-aft-sliding").Length==3 &&
     ratedDoors.All(pair=>schedule.Contains(pair.Key) && pair.Value.GetProperty("properties").GetProperty("retention")
         .GetString()!.Contains("both directions")), "32 swinging and six sliding pressure boundaries scheduled");
 foreach(var group in ratedDoors.GroupBy(d=>d.Value.GetProperty("properties").GetProperty("seatToward").GetString()))

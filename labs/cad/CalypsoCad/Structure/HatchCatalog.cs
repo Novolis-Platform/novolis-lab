@@ -48,13 +48,10 @@ internal static class HatchCatalog
     /// </summary>
     public const float ParkClear = 0.025f;
 
-    /// <summary>Closed leaf stand-off from the opening plane onto the seat face.</summary>
-    public const float SeatOff = 0.160f;
-
-    /// <summary>Hold leaf stand-off onto the hold face of the aft engineering bulkhead.</summary>
-    public const float HoldSeatOff = 0.360f;
-
     public const float SlideLeafT = 0.060f;
+
+    /// <summary>Closed leaf centre, measured from the opening plane onto the gasket face.</summary>
+    public static float SeatOff(float steelHalf) => steelHalf + GasketT + LeafHalfT;
 
     public static bool IsSliding(string id) =>
         id.StartsWith("D1-", StringComparison.Ordinal)
