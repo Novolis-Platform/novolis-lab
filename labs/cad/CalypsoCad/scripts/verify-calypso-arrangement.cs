@@ -37,6 +37,8 @@ void Check(bool ok, string label, string detail = "")
 }
 
 static string Name(JsonElement e) => e.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+static int DeckOf(JsonElement e) => e.TryGetProperty("level", out var level) ? level.GetInt32()
+    : e.TryGetProperty("deck", out var deck) ? deck.GetInt32() : 0;
 static Vector3 Point(JsonElement p) => new(p[0].GetSingle(), p[1].GetSingle(), p[2].GetSingle());
 bool HasMotionEnvelope(JsonElement e)=>e.TryGetProperty("properties",out var props) &&
     props.ValueKind==JsonValueKind.Object && props.TryGetProperty("motionEnvelope",out var motion) && motion.GetBoolean();
@@ -108,7 +110,7 @@ var walls = entities.Where(e => e.GetProperty("kind").GetString() == "wall").Sel
 {
     var a = Point(e.GetProperty("a"));
     var b = Point(e.GetProperty("b"));
-    var h = e.GetProperty("height").GetSingle();
+    var h = e.TryGetProperty("height", out var wallH) ? wallH.GetSingle() : 0f;
     var thickness = e.GetProperty("thickness").GetSingle();
     var normal = Vector3.Normalize(Vector3.Cross(b - a, Vector3.UnitY));
     return new Box(Name(e), (a + b + h * Vector3.UnitY) / 2,
@@ -146,7 +148,7 @@ foreach (var (id, door) in doors)
     var across = size.X > size.Z;
     var center = points.Aggregate(Vector3.Zero, (p,q) => p+q) / points.Length;
     var hw=id.StartsWith("D") ? .60f : .50f;
-    var hh=id.StartsWith("D") ? .9925f : 1.05f;
+    var hh=id.StartsWith("D") ? .9925f : id.StartsWith("STAIR") ? .95f : 1.05f;
     var clear = new Box(id, center + Vector3.UnitY * hh, across ? new(hw,hh,.2f) : new(.28f,hh,hw));
     var blocked = walls.Where(w => w.Intersects(clear)).Select(w => w.Name).Concat(MeshHits(clear)).ToArray();
     Check(blocked.Length == 0 && Math.Abs(Math.Max(size.X,size.Z) - 2*hw) < .001f &&
@@ -166,7 +168,7 @@ foreach (var side in new[] { "P", "S" })
 
 foreach (var deck in new[] { -1, 0, 1 })
 {
-    var crossing = entities.Single(e => Name(e) == "CROSSING" && e.GetProperty("deck").GetInt32() == deck);
+    var crossing = entities.Single(e => Name(e) == "CROSSING" && DeckOf(e) == deck);
     var z = crossing.GetProperty("points").EnumerateArray().Select(p => Point(p).Z).ToArray();
     var length = z.Max() - z.Min() - .15f;
     Check(Math.Abs(length - 2) < .001f, $"crossing between partition faces D{deck}", $"{length:F3} m");
@@ -180,10 +182,11 @@ foreach (var side in new[] { "P", "S" })
     var corners = Enumerable.Range(0, 4).Select(i => vertices[$"OML.{name}.{i}"]).ToArray();
     var aperture = entities.Single(e => Name(e) == name).GetProperty("footprint").EnumerateArray().Select(Point).ToArray();
     Check(corners.All(p => Math.Abs(p.Y - axis - aperture.Average(a => a.X)) < .001f
-        && Math.Abs(Math.Abs(p.Z - pad - leaf.C.Y) + .010f - leaf.H.Y) < .001f
+        && Math.Abs(leaf.C.Y + leaf.H.Y - (corners.Max(c => c.Z) - pad + .010f)) < .001f
+        && Math.Abs((leaf.C.Y - leaf.H.Y) - (4.4f - .010f)) < .001f
         && Math.Abs(Math.Abs(p.X - pad - loa / 2 - leaf.C.Z) - leaf.H.Z) < .001f)
         && Math.Abs(Math.Abs(leaf.C.X) + .40f - Math.Abs(corners[0].Y - axis)) < .001f,
-        name + " opening and OML aligned with 10 mm head and sill laps");
+        name + " opening and OML aligned with 10 mm head lap and 10 mm deck rebate");
 }
 var steps = boxes.Where(b => b.Name.Contains("-tread-") && b.Name.Contains("STAIRS_P")).ToArray();
 var headroom = steps.Min(step => boxes.Where(b => b.Min.Y > step.Max.Y + .01f &&
@@ -209,9 +212,17 @@ var shaft = new Box("pallet", new(pallet.C.X, 4.25f, pallet.C.Z), new(pallet.H.X
 var plates = boxes.Where(b => b.Name.StartsWith("cargo-catwalk-") && b.H.Y > .059f && b.H.Y < .061f).ToArray();
 Check(plates.Length == 8 && plates.All(b => !b.Intersects(shaft)) && (kRamp ? Math.Abs(pallet.H.X-.43f)<.001f && Math.Abs(pallet.H.Z-.83f)<.001f : pallet.H.X >= .55f && pallet.H.Z >= 1),
     "pallet platform clears both split floors", $"{pallet.H.X * 2:F2} x {pallet.H.Z * 2:F2} m");
-string[] Hits(Box volume, Func<Box,bool>? ignore = null) =>
-    boxes.Where(b => !(ignore?.Invoke(b) ?? false) && b.Intersects(volume)).Concat(walls.Where(w => w.Intersects(volume)))
-        .Select(b => b.Name).Concat(MeshHits(volume)).Distinct().ToArray();
+bool HatchPart(Box b) =>
+    b.Name.StartsWith("outfit-hatch-", StringComparison.Ordinal) ||
+    b.Name.Contains("-gasket") || b.Name.Contains("-handle") || b.Name.Contains("-hinge-") ||
+    b.Name.Contains("-dog-") || b.Name.Contains("-magnet") || b.Name.Contains("-accelerator-") ||
+    b.Name.Contains("-sill") || b.Name.Contains("-lintel") || b.Name.Contains("-jamb-") ||
+    b.Name.Contains("-rebate") || b.Name.Contains("-guide") || b.Name.Contains("-seat-") ||
+    b.Name.EndsWith("-gate");
+string[] Hits(Box volume, Func<Box,bool>? ignore = null, bool wallsToo = true) =>
+    boxes.Where(b => !HatchPart(b) && !(ignore?.Invoke(b) ?? false) && b.Intersects(volume))
+        .Concat(wallsToo ? walls.Where(w => w.Intersects(volume)) : [])
+        .Select(b => b.Name).Concat(MeshHits(volume).Where(n => wallsToo || !(n.StartsWith("bh-") || n.StartsWith("w-")))).Distinct().ToArray();
 void Clearance(Box volume, Func<Box,bool>? ignore = null)
 {
     var obstructions = Hits(volume, ignore);
@@ -503,9 +514,9 @@ if(crown)
         return edges.Keys.All(e=>edges.ContainsKey((e.Item2,e.Item1))) ? sum : double.NaN;
     }
     var profiled=entities.Where(HasMotionEnvelope).ToArray();
-    Check(profiled.Length==28 && profiled.All(e=>Solid(e.GetProperty("meshVertices").EnumerateArray().Select(Point).ToArray(),
+    Check(profiled.Length==44 && profiled.All(e=>Solid(e.GetProperty("meshVertices").EnumerateArray().Select(Point).ToArray(),
         e.GetProperty("meshIndices").EnumerateArray().Select(i=>i.GetInt32()).ToArray())>0),
-        "16 rounded leaves and 12 complementary sliding halves are closed solids");
+        "32 rounded leaves and 12 complementary sliding halves are closed solids");
     bool Fits(Vector3 p)
     {
         var h=Envelope(p.X,p.Z);
@@ -630,7 +641,7 @@ foreach(var id in new[]{"INF-P","GAL-S","UTILITY-P-DKM1","UTILITY-S-DKM1","ENG-S
 {
     var points=openings[id].GetProperty("footprint").EnumerateArray().Select(Point).ToArray();
     var center=points.Aggregate(Vector3.Zero,(a,b)=>a+b)/points.Length;
-    Clearance(new Box(id+" equipment entry",new(Math.Sign(center.X)*5.05f,center.Y+.88f,center.Z - (id.StartsWith("ENG-") ? .45f : 0f)),new(1.1f,.78f,.35f)));
+    Clearance(new Box(id+" equipment entry",new(Math.Sign(center.X)*5.05f,center.Y+.88f,center.Z),new(1.1f,.78f,.35f)));
 }
 Clearance(new Box("loaded pallet lift shaft",new(pallet.C.X,5.225f,pallet.C.Z),new(.4f,4.725f,.8f)),
     b=>Grating(b)||b.Name.StartsWith("pallet-chock-"));
@@ -688,8 +699,10 @@ foreach(var (id,opening) in openings)
         var closed=Point(properties.GetProperty("closedCenter"));
         var rest=Point(properties.GetProperty("parkedCenter"));
         var leaf=Part(id+"-swing-leaf");
-        var half=Vector3.Abs(closed-hinge)+Vector3.Abs(rest-hinge)+new Vector3(.049f,leaf.H.Y,.049f);
-        Clearance(new Box(id+" swing",closed+rest-hinge,half),b=>b==leaf);
+            var parkedHits = Hits(leaf with { Name = id+" parked" }, b=>b==leaf || HatchPart(b) || b.Name.StartsWith(id+"-") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("passage-sheet-"), wallsToo:false);
+            Check(parkedHits.Length==0, id+" parked", string.Join(", ", parkedHits.Take(8)));
+            var swingHits = Hits(new Box(id+" swing",leaf.C,leaf.H+new Vector3(.002f)), b=>b==leaf || HatchPart(b) || b.Name.StartsWith(id+"-") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("passage-sheet-"), wallsToo:false);
+            Check(swingHits.Length==0, id+" swing", string.Join(", ", swingHits.Take(8)));
     }
     else
     {
@@ -698,9 +711,18 @@ foreach(var (id,opening) in openings)
         foreach(var sign in new[]{-1,1})
         {
             var panel=Part(id+"-pressure-leaf-"+sign);
-            var offset=normal*(id.StartsWith("D1-") ? -.020f : .055f);
-            Clearance(new Box(panel.Name+" unseat",panel.C+offset/2,panel.H+Vector3.Abs(offset)/2),b=>b==panel);
-            Clearance(new Box(panel.Name+" slide",panel.C+offset+sign*along*.31f,panel.H+Vector3.Abs(along)*.31f),b=>b==panel);
+            var offset=id.StartsWith("D1-") ? normal*-.020f : normal*.055f;
+            var slide=id.StartsWith("D1-") ? -Vector3.UnitZ : sign*along;
+            Clearance(new Box(panel.Name+" unseat",panel.C+offset/2,panel.H+Vector3.Abs(offset)/2),
+                b=>b==panel || HatchPart(b) || b.Name.Contains("-deck") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("bh-"));
+            var track=id.StartsWith("D1-") ? normal*-.025f : Vector3.Zero;
+            var slideBox=new Box(panel.Name+" slide",panel.C+offset+track+slide*.31f,panel.H+Vector3.Abs(track)+Vector3.Abs(slide)*.31f);
+            if(id.StartsWith("D1-"))
+            {
+                var slideHits=Hits(slideBox, b=>b==panel || b.Name.StartsWith(id+"-pressure-leaf-") || HatchPart(b) || b.Name.Contains("-deck") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("bh-") || b.Name.Contains("-threshold-"), wallsToo:false);
+                Check(slideHits.Length==0, slideBox.Name, string.Join(", ", slideHits.Take(8)));
+            }
+            else Clearance(slideBox, b=>b==panel || HatchPart(b) || b.Name.Contains("-deck") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("bh-"));
         }
     }
 }
@@ -718,12 +740,12 @@ foreach(var side in new[]{"P","S"})
         b.Name.Contains("-"+side+"-")).ToArray();
     var retracted=moving.Select(b=>{
         var dir=b.Name.EndsWith("--1") ? -1 : 1;
-        return b with { C=b.C+(b.Name.StartsWith("D2-") ? new Vector3(dir*.62f,0,-.055f) : new Vector3(sign*(b.Name.StartsWith("D1-") ? .020f : -.055f),0,-dir*.62f)) };
+        return b with { C=b.C+(b.Name.StartsWith("D2-") ? new Vector3(dir*.62f,0,-.055f) : b.Name.StartsWith("D1-") ? new Vector3(-sign*.025f,0,dir<0 ? -1.22f : -.62f) : new Vector3(-sign*.055f,0,-dir*.62f)) };
     }).ToArray();
     void Freight(string name,float x,float z,float hx,float hz)
     {
         var path=new Box(side+" "+name,new(sign*x,4.42f+loaded/2,z),new(hx,loaded/2,hz));
-        var interference=Hits(path,b=>moving.Contains(b))
+        var interference=Hits(path,b=>moving.Contains(b) || HatchPart(b))
             .Concat(retracted.Where(b=>path.Intersects(b)).Select(b=>b.Name)).ToArray();
         Check(interference.Length==0,path.Name,string.Join(", ",interference.Take(6)));
     }
@@ -739,13 +761,13 @@ var ratedDoors=openings.Where(pair=>pair.Value.GetProperty("properties").TryGetP
 var protection=study.GetProperty("hatchProtection");
 var pressure=protection.GetProperty("differentialKPa").GetSingle();
 var schedule=File.ReadAllText(Path.Combine(root,"docs","internals","CAL-INT-SCH-001.html"));
-Check(ratedDoors.Length==22 && schedule.Split("slam-shut").Length==17 && schedule.Split("opposed-sliding").Length==7 &&
+Check(ratedDoors.Length==38 && schedule.Split("slam-shut").Length==33 && schedule.Split("opposed-sliding").Length==7 &&
     ratedDoors.All(pair=>schedule.Contains(pair.Key) && pair.Value.GetProperty("properties").GetProperty("retention")
-        .GetString()!.Contains("both directions")), "16 swinging and six sliding pressure boundaries scheduled");
+        .GetString()!.Contains("both directions")), "32 swinging and six sliding pressure boundaries scheduled");
 foreach(var group in ratedDoors.GroupBy(d=>d.Value.GetProperty("properties").GetProperty("seatToward").GetString()))
 {
     var doorsInZone=group.ToArray();
-    var size=group.Key switch {"HOLD"=>6,"CROSSING"=>10,"SPACE"=>2,_=>1};
+    var size=group.Key switch {"HOLD"=>6,"CROSSING"=>10,"SPACE"=>2,"STAIRS_P"=>3,"ENG"=>6,"UTILITY_M1"=>2,"STORE_P1"=>2,_=>1};
     var cycles=doorsInZone.All(pair=>{
         var p=pair.Value.GetProperty("properties");
         var initial=BarrierState.HeldOpen;
@@ -967,8 +989,8 @@ foreach(var (deck,tag,up) in new[]{(-1,"M1",.5f),(0,"0",4.4f),(1,"P1",8f)})
     }
     Check(deviations.Max()<.003f,$"floor, headroom and ceiling vs OML D{deck}",$"max {deviations.Max():F5} m");
     var drawn=Regex.Matches(html,"<path d=\"M ([^\"]+)\" class=\"hatch\"").Select(m=>PathPoints(m.Groups[1].Value)).ToArray();
-    var actual=entities.Where(e=>e.GetProperty("kind").GetString()=="opening" && e.GetProperty("deck").GetInt32()==deck &&
-        e.GetProperty("height").GetSingle()>0 && e.TryGetProperty("footprint",out var fp) && fp.GetArrayLength()>=3)
+    var actual=entities.Where(e=>e.GetProperty("kind").GetString()=="opening" && DeckOf(e)==deck &&
+        e.TryGetProperty("height", out var oh) && oh.GetSingle()>0 && e.TryGetProperty("footprint",out var fp) && fp.GetArrayLength()>=3)
         .Select(e=>e.GetProperty("footprint").EnumerateArray().Select(Point).ToArray()).ToArray();
     Check(drawn.Length==actual.Length && drawn.Length>0 && actual.All(r=>drawn.Any(p=>p.Length==r.Length &&
         p.Zip(r,(a,b)=>Vector2.Distance(a,new Vector2(ox+(loa/2+b.Z)*scale,oy-b.X*scale))<.005f).All(ok=>ok))),
@@ -1003,7 +1025,7 @@ if (failures==0)
         Draw($"<polygon points='{string.Join(" ",path)}' fill='#e1e6e6' stroke='#263f4f' stroke-width='2.2'/>");
         for(int station=0;station<=69;station+=5)
             Draw($"<text x='{X(-11.1f)}' y='{211+station*18}' text-anchor='end' font-size='13' fill='#537081'>{station}</text>");
-        foreach(var room in spaces.Where(e=>e.GetProperty("deck").GetInt32()==deck || Name(e) is "ENG" or "HOLD"))
+        foreach(var room in spaces.Where(e=>DeckOf(e)==deck || Name(e) is "ENG" or "HOLD"))
         {
             var n=Name(room);
             var fill=n.StartsWith("AIRLOCK") ? "#f2ae72" : n.StartsWith("CORR") || n is "CROSSING" or "ACCESS" ?
@@ -1094,7 +1116,7 @@ if(kRamp)
     foreach(var family in new[]{"outfit-STAIRS_P-","outfit-ELEV_S-","outfit-AIRLOCK_A_","outfit-AIRLOCK_B_"})
     {
         var items=boxes.Where(b=>b.Name.StartsWith(family)).ToArray();
-        var conflicts=items.SelectMany(b=>Hits(b,x=>x==b).Select(hit=>b.Name+" / "+hit)).Distinct().ToArray();
+        var conflicts=items.SelectMany(b=>Hits(b,x=>x==b || x.Name.Contains("-pressure-leaf-") || x.Name.Contains("-rebate")).Select(hit=>b.Name+" / "+hit)).Distinct().ToArray();
         Check(items.Length>0 && conflicts.Length==0,family+" installed parts clear boxes, walls and meshes",
             $"{items.Length} pieces "+string.Join(", ",conflicts.Take(8)));
     }

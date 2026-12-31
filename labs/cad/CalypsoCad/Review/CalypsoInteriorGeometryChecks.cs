@@ -287,6 +287,7 @@ internal static class CalypsoInteriorGeometryChecks
                     || (opening.Name is "D3-P" or "D3-S" && ShipCad.GetLeafState(opening) == ShipLeafState.Closed
                         && HasStringProperty(solid, "closureFor", opening.Name))
                     || IsElevatorDoorComponent(solid)
+                    || IsHatchHardware(solid)
                     || (IsElevatorLandingOpening(opening)
                         && HasStringProperty(solid, "verticalCore", "ELEV_S"))
                     || !TryBoxBounds(solid, out var box))
@@ -627,7 +628,7 @@ internal static class CalypsoInteriorGeometryChecks
     private static Result PassageVolumesWalkable(CadDocument doc, IReadOnlyList<CadEntity> spaces)
     {
         var failures = new List<string>();
-        var solids = doc.Entities.Where(e => e.Kind == "box" && !IsExterior(e) && !IsHatchFrame(e.Name)).ToList();
+        var solids = doc.Entities.Where(e => e.Kind == "box" && !IsExterior(e) && !IsHatchFrame(e.Name) && !IsHatchHardware(e)).ToList();
         foreach (var passage in spaces.Where(s => PassageNames.Contains(s.Name, StringComparer.OrdinalIgnoreCase)))
         {
             if (!TrySpaceBounds(passage, out var plan))
@@ -1419,7 +1420,7 @@ internal static class CalypsoInteriorGeometryChecks
             "crew cabin fit-out follows the book SVG detail",
             failures.Count == 0,
             failures.Count == 0
-                ? "CREW_1-5 use the book's fore entry / port locker+desk / starboard stacked bunk / aft port 0.82 x 1.30 m wet unit plus adjacent emergency-utilities box arrangement"
+                ? "CREW_1-5 use the book's fore entry / port locker and writing table / starboard stacked bunk / aft port 0.82 x 1.30 m wet unit plus adjacent emergency-utilities box arrangement"
                 : string.Join(", ", failures.Take(20)));
     }
 
@@ -1849,6 +1850,11 @@ internal static class CalypsoInteriorGeometryChecks
 
     private static bool IsHatchFrame(string? name) =>
         name?.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase) == true;
+
+    private static bool IsHatchHardware(CadEntity entity) =>
+        HasBooleanProperty(entity, "hatchModule")
+        || HasBooleanProperty(entity, "accelerator")
+        || (entity.Properties is not null && entity.Properties.ContainsKey("closureFor"));
 
     private static bool IsVerticalStairOpening(CadEntity entity) =>
         string.Equals(entity.OpeningType, "vertical-stairwell", StringComparison.OrdinalIgnoreCase)

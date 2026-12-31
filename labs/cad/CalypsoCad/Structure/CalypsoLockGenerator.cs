@@ -516,8 +516,10 @@ internal static partial class CalypsoLockGenerator
     {
         var path = GetLockPath();
         var json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<CalypsoLockDocument>(json, JsonOpts)
+        var doc = JsonSerializer.Deserialize<CalypsoLockDocument>(json, JsonOpts)
                ?? throw new InvalidOperationException($"Failed to parse lock JSON: {path}");
+        StandardizeHatches(doc);
+        return doc;
     }
 
 
@@ -4654,7 +4656,7 @@ internal static partial class CalypsoLockGenerator
                 space.Properties["bookLayoutDirection"] = JsonSerializer.SerializeToElement(
                     isPassenger
                         ? "fore entry; port locker; starboard berth; aft services by deck"
-                        : "fore entry; port full-height lockers and desk; starboard double-height bunks; aft port wet unit; adjacent starboard emergency utilities box");
+                        : "fore entry; port full-height lockers and writing table; starboard double-height bunks; aft port wet unit; adjacent starboard emergency utilities box");
                 if (isPassenger)
                     space.Properties["bookLayoutDirection"] = JsonSerializer.SerializeToElement(
                         "fore entry; starboard berths; port aisle; aft port wet unit; adjacent starboard emergency utilities box");
@@ -6062,9 +6064,29 @@ internal static partial class CalypsoLockGenerator
             RelateWetUnitPart(tray, floorHost);
             foreach (var entity in entities.Where(e => e.Name?.StartsWith($"outfit-{pending.Cabin}-wet-unit/", StringComparison.OrdinalIgnoreCase) == true && e.Id != tray.Id))
                 RelateWetUnitPart(entity, tray);
+            SeatEmergencyBoxBesideWetUnit(entities, pending.Cabin, tray);
         }
 
         PendingWetUnits.Clear();
+    }
+
+    private static void SeatEmergencyBoxBesideWetUnit(List<CadEntity> entities, string cabin, CadEntity tray)
+    {
+        if (tray.Points is not { Count: >= 2 })
+            return;
+        var trayX1 = tray.Points[0][0] + tray.Points[1][0];
+        foreach (var name in new[] { $"outfit-{cabin}-emergency-utilities-box", $"outfit-{cabin}-emergency-utilities-box-access" })
+        {
+            var box = entities.FirstOrDefault(e => e.Name == name);
+            if (box?.Points is not { Count: >= 2 })
+                continue;
+            var gap = box.Points[0][0] - box.Points[1][0] - trayX1;
+            if (gap >= 0.02f && gap <= 0.18f)
+                continue;
+            var targetX0 = trayX1 + 0.06f;
+            var dx = targetX0 - (box.Points[0][0] - box.Points[1][0]);
+            box.Points[0][0] += dx;
+        }
     }
 
     private static void RelateWetUnitPart(CadEntity entity, CadEntity parent)

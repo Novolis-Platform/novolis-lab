@@ -323,8 +323,8 @@ internal static class InternalsBlueprintEmitter
 
         NotesBlock(sb, FrameX + 300, FrameY + FrameH - TbH - 70, 260, 62, new[]
         {
-            "1. PERSONNEL LEAF CLEAR 1.0 × 2.1 UNLESS NOTED.",
-            "2. CORRIDOR / WT LEAF CLEAR 2.0 × 2.1.",
+            "1. CABIN AND STAIR LEAF CLEAR 1.00 × 1.90.",
+            "2. ROOM AND ENGINEERING LEAF CLEAR 1.20 × 2.10; HOLD 2.00 × 2.20.",
             "3. AFT CARGO DOOR CLEAR 14.0 × 8.5; SILL 0.25.",
             $"4. C40 GRID 1 DEEP × {L.C40Columns} ABREAST × {L.C40Tiers} HIGH; {(Session.CalypsoInputs.Crown ? "LEAF" : "APRON")} {Nice(L.Hold.ApronD)} AFT OF DOOR.",
         });

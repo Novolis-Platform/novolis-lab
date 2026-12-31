@@ -352,34 +352,6 @@ internal static partial class CalypsoLockGenerator
             }
         }
 
-        // Opposed halves withdraw perpendicular to the gasket before sliding
-        // across the chamber side of the liner. Guides stay outside the head.
-        foreach (var door in doc.Hatches!.Where(h=>h.Id!.StartsWith("D1-") || h.Id.StartsWith("D2-") || h.Id.StartsWith("D3-")))
-        {
-            var dressing=door.Id!.StartsWith("D1-");
-            var atShell=dressing || door.Id.StartsWith("D3-");
-            var sign=Math.Sign(door.Y);
-            var w=(float)door.ClearW;
-            var h=(float)door.ClearH;
-            var up=(float)door.Up;
-            void Panel(string name,float along,float normal,float y,float width,float height,float depth)
-            {
-                var x=(float)door.Y+(atShell ? -sign*normal : along);
-                var z=(float)door.Z+(atShell ? along : normal);
-                Part(door.Id+"-"+name,0,x,y,z,atShell ? depth : width,height,atShell ? width : depth);
-                entities[^1].Properties!["closureFor"]=JsonSerializer.SerializeToElement(door.Id);
-            }
-            var plane=dressing ? -.22f : atShell ? .40f : .22f;
-            var travel=dressing ? -1 : 1;
-            Panel("guide",0,plane+travel*.03f,up+h/2+.075f,2*w+.06f,.07f,.10f);
-            foreach(var s in new[]{-1,1})
-            {
-                Panel("pressure-leaf-"+s,s*w/4,plane,up,w/2,h+.02f,dressing ? .04f : .06f);
-                Panel("seat-"+s,s*(w/2+.025f),plane-travel*(dressing ? .035f : .06f),up,.05f,h,dressing ? .03f : .06f);
-                Panel("dog-"+s,s*(w/2+.05f),plane+travel*.04f,up+h/2+.035f,.10f,.040f,.10f);
-            }
-        }
-
         var floor = decks[0];
         var room = RequiredCompartment(doc, "UTILITY_M1");
         var outer = (float)room.Y1;
@@ -546,55 +518,4 @@ internal static partial class CalypsoLockGenerator
         }
     }
 
-    private static void AddPressureBoundaries(List<CadEntity> entities)
-    {
-        foreach (var door in entities.Where(e=>e.Kind=="opening" && e.Footprint?.Count>=3).ToArray())
-        {
-            var id=door.Name!;
-            var outer=id.StartsWith("D3-");
-            var sliding=outer || id.StartsWith("D2-") || id.StartsWith("D1-");
-            var dressing=id.StartsWith("D1-");
-            var hold=id.StartsWith("HOLD-");
-            var cabin=id.StartsWith("CREW") || id.StartsWith("PAX");
-            if(!sliding && !dressing && !hold && !cabin) continue;
-            var props=door.Properties!;
-            if (sliding || dressing)
-                props["sillHeight"]=JsonSerializer.SerializeToElement(.015f);
-            props["mechanism"]=JsonSerializer.SerializeToElement(sliding ? "opposed-sliding" : "slam-shut");
-            props["trip"]=JsonSerializer.SerializeToElement("mechanical pressure capsule and stored spring");
-            props["retention"]=JsonSerializer.SerializeToElement("positive dogs in both directions");
-            props["manual"]=JsonSerializer.SerializeToElement("equalize, inspect, open and recock");
-            props["seatToward"]=JsonSerializer.SerializeToElement(cabin ? "CROSSING" : hold ? "HOLD" :
-                outer ? "SPACE" : (dressing ? "AIRLOCK_A_" : "AIRLOCK_B_")+(id.EndsWith("-P") ? "port" : "stbd"));
-            if(sliding)
-            {
-                props["securityLock"]=JsonSerializer.SerializeToElement(dressing);
-                props["joint"]=JsonSerializer.SerializeToElement("rebated sill, overlapping head and sealed center joint");
-                continue;
-            }
-            var fp=door.Footprint!;
-            const int along=0;
-            var width=fp.Max(p=>p[along])-fp.Min(p=>p[along]);
-            var center=OpeningFootprintCenter(door)+Vector3.UnitY*door.Height/2;
-            var sign=Math.Sign(center.X);
-            var axis=Vector3.UnitX;
-            var into=(hold ? Vector3.UnitZ : -Vector3.UnitZ);
-            var hingeSide=hold ? -sign : 1;
-            var pivot=center+axis*(hingeSide*(width/2-.04f))+into*(hold ? .36f : .16f);
-            // Cabin and hold leaves park against their jamb.
-            var closed=pivot-axis*(hingeSide*(width/2-.04f));
-            var parked=pivot+into*((width-.08f)/2);
-            props["pivot"]=JsonSerializer.SerializeToElement(new[]{pivot.X,pivot.Y,pivot.Z});
-            props["closedCenter"]=JsonSerializer.SerializeToElement(new[]{closed.X,closed.Y,closed.Z});
-            props["parkedCenter"]=JsonSerializer.SerializeToElement(new[]{parked.X,parked.Y,parked.Z});
-            var length=width/2;
-            var half=Vector3.UnitY*(door.Height/2)+
-                Vector3.Abs(into)*length+Vector3.Abs(axis)*.026f;
-            var leaf=MakeSolid(id+"-swing-leaf",LayerDoor,ShapeUtil,parked,half,
-                [.42f,.56f,.61f],"arrangement-fitout","P-SWING-"+id);
-            leaf.Level=door.Level;
-            leaf.Properties!["closureFor"]=JsonSerializer.SerializeToElement(id);
-            entities.Add(leaf);
-        }
-    }
 }

@@ -18,19 +18,26 @@ internal static partial class CalypsoLockGenerator
         if(swing)
         {
             const float radius=.10f;
-            var length=h[2]-radius;
+            var thinX=h[0]<=h[2];
+            var thick=thinX?h[0]:h[2];
+            var length=(thinX?h[2]:h[0])-radius;
             var height=h[1]-radius;
+            var leafAlong=thinX?Vector3.UnitZ:Vector3.UnitX;
+            var thickDir=thinX?Vector3.UnitX:Vector3.UnitZ;
             var boundary=new List<Vector3>();
-            // +Y cross +Z points to starboard.
             for(int k=0;k<4;k++)
             for(int j=0;j<=6;j++)
             {
                 var angle=(k+j/6f)*MathF.PI/2;
-                boundary.Add(pivot+new Vector3(0,(k is 0 or 3 ? height : -height)+radius*MathF.Cos(angle),
-                    (k<2 ? length : -length)+radius*MathF.Sin(angle)));
+                var y=(k is 0 or 3 ? height : -height)+radius*MathF.Cos(angle);
+                var a=(k<2 ? length : -length)+radius*MathF.Sin(angle);
+                boundary.Add(pivot+Vector3.UnitY*y+leafAlong*a);
             }
-            LoftSolid(part,[boundary.Select(p=>p+Vector3.UnitX*h[0]).ToArray(),
-                boundary.Select(p=>p-Vector3.UnitX*h[0]).ToArray()]);
+            LoftSolid(part,[boundary.Select(p=>p+thickDir*thick).ToArray(),
+                boundary.Select(p=>p-thickDir*thick).ToArray()]);
+            if(!thinX && part.MeshIndices is { Count: > 0 } idx)
+                for(int i=0;i<idx.Count;i+=3)
+                    (idx[i+1],idx[i+2])=(idx[i+2],idx[i+1]);
             part.Properties["seal"]=JsonSerializer.SerializeToElement("rounded continuous perimeter, replaceable gasket");
             return;
         }
