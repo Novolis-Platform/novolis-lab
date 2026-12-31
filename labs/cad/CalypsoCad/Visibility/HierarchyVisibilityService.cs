@@ -158,7 +158,11 @@ internal sealed class HierarchyVisibilityService
             else if (string.Equals(e.Kind, "space", StringComparison.OrdinalIgnoreCase))
                 owner = ShipHierarchyIds.CompartmentEnvelopes;
             else if (string.Equals(e.Kind, "opening", StringComparison.OrdinalIgnoreCase)
-                     || n.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase))
+                     || n.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase)
+                     || n.EndsWith("-sill", StringComparison.OrdinalIgnoreCase)
+                     || n.EndsWith("-lintel", StringComparison.OrdinalIgnoreCase)
+                     || n.EndsWith("-jamb-hinge", StringComparison.OrdinalIgnoreCase)
+                     || n.EndsWith("-jamb-latch", StringComparison.OrdinalIgnoreCase))
                 owner = ShipHierarchyIds.Closures;
             else if (n.StartsWith("outfit-", StringComparison.OrdinalIgnoreCase))
                 owner = ShipHierarchyIds.Furniture;

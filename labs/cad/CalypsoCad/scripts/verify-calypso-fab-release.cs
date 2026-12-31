@@ -54,6 +54,25 @@ if (stdout.Contains("FAIL fab release:", StringComparison.Ordinal))
     Environment.Exit(1);
 }
 
+var arrangement = new ProcessStartInfo("dotnet")
+{
+    Arguments = $"run --file \"{Path.Combine(CalypsoInputs.Project, "scripts", "verify-calypso-arrangement.cs")}\"",
+    UseShellExecute = false,
+    RedirectStandardOutput = true,
+    RedirectStandardError = true,
+    CreateNoWindow = true,
+};
+using var arr = Process.Start(arrangement) ?? throw new InvalidOperationException("Failed to start arrangement verify");
+stdout = arr.StandardOutput.ReadToEnd();
+stderr = arr.StandardError.ReadToEnd();
+arr.WaitForExit();
+Console.WriteLine(stdout);
+if (arr.ExitCode != 0)
+{
+    Console.Error.WriteLine(stderr);
+    Environment.Exit(arr.ExitCode);
+}
+
 var visual = new ProcessStartInfo("dotnet")
 {
     Arguments = $"run --file \"{Path.Combine(CalypsoInputs.Project, "scripts", "verify-calypso-visual-gate.cs")}\"{(args.Contains("--skip-emit") ? " -- --skip-emit" : "")}",

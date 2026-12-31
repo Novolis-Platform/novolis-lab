@@ -1,5 +1,6 @@
 using System.Numerics;
 using CalypsoCad.Blueprints;
+using CalypsoCad.Structure;
 using Novolis.Cad.Primitives;
 using Novolis.Ship.Primitives;
 
@@ -107,18 +108,17 @@ internal static class CalypsoInteriorGeometryChecks
         IReadOnlyList<CadEntity> openings)
     {
         var failures = new List<string>();
-        foreach (var opening in openings.Where(o =>
-                     o.Name?.StartsWith("CREW", StringComparison.OrdinalIgnoreCase) == true
-                     || o.Name?.StartsWith("PAX", StringComparison.OrdinalIgnoreCase) == true))
+        foreach (var opening in openings.Where(o => o.Name is { } name && HatchCatalog.IsSlam(name)))
         {
             if (opening.Name is not { } id || !TryOpeningBounds(opening, out var clear))
                 continue;
 
             var frameParts = doc.Entities.Where(e =>
                     e.Name is { } name
-                    && (string.Equals(name, $"outfit-hatch-sill-{id}", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(name, $"outfit-hatch-lintel-{id}", StringComparison.OrdinalIgnoreCase)
-                        || name.StartsWith($"outfit-hatch-jamb-{id}-", StringComparison.OrdinalIgnoreCase)))
+                    && (string.Equals(name, $"{id}-sill", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(name, $"{id}-lintel", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(name, $"{id}-jamb-hinge", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(name, $"{id}-jamb-latch", StringComparison.OrdinalIgnoreCase)))
                 .Where(e => TryBoxBounds(e, out _))
                 .ToList();
             if (frameParts.Count < 4)
@@ -151,9 +151,9 @@ internal static class CalypsoInteriorGeometryChecks
         }
 
         return new Result(
-            "cabin hatch frames stay on cabin openings",
+            "slam hatch frames stay on their openings",
             failures.Count == 0,
-            failures.Count == 0 ? "10 cabin frames co-located with their live openings" : string.Join(", ", failures.Take(10)));
+            failures.Count == 0 ? "32 slam module frames co-located with their live openings" : string.Join(", ", failures.Take(10)));
     }
 
     private static Vector3 OpeningCenter(Bounds bounds) =>
@@ -278,16 +278,17 @@ internal static class CalypsoInteriorGeometryChecks
             // sandwich is not mistaken for a body or cabinet in the doorway.
             var equipmentClear = clear with { Y0 = clear.Y0 + 0.08f };
 
-            foreach (var solid in doc.Entities.Where(e => e.Kind == "box" && !IsExterior(e)))
+            foreach (var solid in doc.Entities.Where(e =>
+                         (e.Kind == "box" || HasBooleanProperty(e, "motionEnvelope")) && !IsExterior(e)))
             {
                 if ((opening.Name=="EXT-CARGO-AFT" && solid.Properties?.ContainsKey("rampPart")==true && solid.Name!.StartsWith("ramp-jack-"))
                     || IsHatchFrame(solid.Name)
                     || IsStructuralBox(solid)
-                    // A seated pressure leaf occupies its own opening when closed.
+                    || IsOpeningDressing(solid, opening.Name)
+                    // Closed sliding leaves occupy D3 when the ship is sealed.
                     || (opening.Name is "D3-P" or "D3-S" && ShipCad.GetLeafState(opening) == ShipLeafState.Closed
                         && HasStringProperty(solid, "closureFor", opening.Name))
                     || IsElevatorDoorComponent(solid)
-                    || IsHatchHardware(solid)
                     || (IsElevatorLandingOpening(opening)
                         && HasStringProperty(solid, "verticalCore", "ELEV_S"))
                     || !TryBoxBounds(solid, out var box))
@@ -1849,12 +1850,34 @@ internal static class CalypsoInteriorGeometryChecks
         && exterior.ValueKind == System.Text.Json.JsonValueKind.True;
 
     private static bool IsHatchFrame(string? name) =>
-        name?.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase) == true;
+        name?.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase) == true
+        || name?.EndsWith("-sill", StringComparison.OrdinalIgnoreCase) == true
+        || name?.EndsWith("-lintel", StringComparison.OrdinalIgnoreCase) == true
+        || name?.EndsWith("-jamb-hinge", StringComparison.OrdinalIgnoreCase) == true
+        || name?.EndsWith("-jamb-latch", StringComparison.OrdinalIgnoreCase) == true;
 
     private static bool IsHatchHardware(CadEntity entity) =>
         HasBooleanProperty(entity, "hatchModule")
         || HasBooleanProperty(entity, "accelerator")
         || (entity.Properties is not null && entity.Properties.ContainsKey("closureFor"));
+
+    private static bool IsOpeningDressing(CadEntity entity, string? openingName)
+    {
+        if (openingName is null || entity.Name is not { } name)
+            return false;
+        if (!name.StartsWith(openingName + "-", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return name.EndsWith("-sill", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith("-lintel", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-jamb-", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-gasket", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-hinge-", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-dog-", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-accelerator-", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-rebate", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-guide", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("-seat-", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool IsVerticalStairOpening(CadEntity entity) =>
         string.Equals(entity.OpeningType, "vertical-stairwell", StringComparison.OrdinalIgnoreCase)

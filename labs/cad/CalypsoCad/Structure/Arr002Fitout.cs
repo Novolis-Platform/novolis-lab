@@ -254,7 +254,8 @@ internal static partial class CalypsoLockGenerator
                 Part(id + "-return", level, sign * (edge + spec.EngineeringLadderX + .43f)/2, up - .06f, ladderStation,
                     edge - spec.EngineeringLadderX - .43f, .12f, 1.1f);
                 Part(id + "-guard", level, sign * inside, up + 1, ladderStation + 1.12f, .05f, .06f, 1.14f);
-                Part(id + "-gate", level, x, up + 1, ladderStation + .55f, .86f, .06f, .05f);
+                // Keep the ladder gate on the landing lip, clear of the ENG hatch swing.
+                Part(id + "-gate", level, x, up + 1, ladderStation + .32f, .86f, .06f, .05f);
                 AddCargoCatwalkLadder(entities, id + "-ladder", level, level-1, side, x, ladderStation,
                     decks[level] + .08f, up + .02f, spec.LadderWidth, loa);
             }

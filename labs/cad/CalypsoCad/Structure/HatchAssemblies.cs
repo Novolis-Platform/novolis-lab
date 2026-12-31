@@ -73,7 +73,7 @@ internal static partial class CalypsoLockGenerator
         var steelHalf = size == "S" ? 0.105f : size == "L" ? 0.285f : 0.075f;
         AddSlamParts(doc.Entities, prefix: "", w, h, sill, size,
             origin: Vector3.Zero, along: Vector3.UnitX, up: Vector3.UnitY, seat: Vector3.UnitZ,
-            hand, parkHalfTurn: false, parkFlat: false, deck: 0, level: 0, steelHalf);
+            hand, parkHalfTurn: false, parkFlat: false, parkAwayFromSeat: false, deck: 0, level: 0, steelHalf);
         return doc;
     }
 
@@ -171,8 +171,7 @@ internal static partial class CalypsoLockGenerator
         }
         else if (id.StartsWith("ENG-", StringComparison.Ordinal))
         {
-            // Park flat aft of the opening on the ENG face so the leaf clears
-            // ladders, the corridor rail, and the 1.20 m equipment path.
+            // Park 180° aft on the ENG face so the leaf stays out of the corridor.
             seat = origin.X >= 0f ? -Vector3.UnitX : Vector3.UnitX;
             hand = -1f;
             seatToward = "ENG";
@@ -204,29 +203,37 @@ internal static partial class CalypsoLockGenerator
         props["swingClearM"] = JsonSerializer.SerializeToElement(HatchCatalog.SwingClear);
         props["gasketM"] = JsonSerializer.SerializeToElement(HatchCatalog.GasketT);
 
-        var parkFlat = id.StartsWith("ENG-", StringComparison.Ordinal)
-            || id.StartsWith("LOUNGE-ACCESS-", StringComparison.Ordinal);
+        // ENG parks 180° aft on the ENG face so the leaf stays out of the corridor.
+        // Lounge parks 90° toward ACCESS so the swing misses lounge storage.
+        var parkFlat = id.StartsWith("ENG-", StringComparison.Ordinal);
+        var parkAwayFromSeat = id.StartsWith("LOUNGE-ACCESS-", StringComparison.Ordinal);
         var steelHalf = SteelHalfTowardSeat(entities, door, origin, seat);
         var seatOff = HatchCatalog.SeatOff(steelHalf);
         props["steelHalfM"] = JsonSerializer.SerializeToElement(steelHalf);
         props["seatOffM"] = JsonSerializer.SerializeToElement(seatOff);
         AddSlamParts(entities, id, width, height, sill, size, origin, along, Vector3.UnitY, seat,
-            hand, stair, parkFlat, deck, door.Level, steelHalf);
+            hand, stair, parkFlat, parkAwayFromSeat, deck, door.Level, steelHalf);
 
         var leafW = width + 2f * HatchCatalog.LeafLap;
         var leafH = height + 2f * HatchCatalog.LeafLap;
         var closedBottom = deck + sill - HatchCatalog.LeafLap;
         var closed = origin + Vector3.UnitY * (closedBottom - deck + leafH * 0.5f) + seat * seatOff;
         var pivot = closed + along * (hand * (width * 0.5f));
+        var parkSeat = parkAwayFromSeat ? -seat : seat;
         var parked = parkFlat
             ? pivot + along * (hand * (leafW * 0.5f + HatchCatalog.LeafHalfT))
             : stair
-                ? pivot + along * (hand * HatchCatalog.LeafHalfT) - seat * (leafW * 0.5f + HatchCatalog.ParkClear)
-                : pivot + along * (hand * HatchCatalog.LeafHalfT) + seat * (leafW * 0.5f + HatchCatalog.ParkClear);
+                ? pivot + along * (hand * HatchCatalog.LeafHalfT) - parkSeat * (leafW * 0.5f + HatchCatalog.ParkClear)
+                : pivot + along * (hand * HatchCatalog.LeafHalfT) + parkSeat * (leafW * 0.5f + HatchCatalog.ParkClear);
         parked.Y += HatchCatalog.HingeRise;
         props["pivot"] = JsonSerializer.SerializeToElement(new[] { pivot.X, pivot.Y, pivot.Z });
         props["closedCenter"] = JsonSerializer.SerializeToElement(new[] { closed.X, closed.Y, closed.Z });
         props["parkedCenter"] = JsonSerializer.SerializeToElement(new[] { parked.X, parked.Y, parked.Z });
+        // 180° park is ambiguous: pick the arc that stays on the seat side.
+        var swingSign = 0f;
+        if (parkFlat)
+            swingSign = origin.X >= 0f ? 1f : -1f;
+        props["swingSign"] = JsonSerializer.SerializeToElement(swingSign);
     }
 
     private static void PlaceSliding(List<CadEntity> entities, CadEntity door)
@@ -257,7 +264,7 @@ internal static partial class CalypsoLockGenerator
     private static void AddSlamParts(
         List<CadEntity> entities, string prefix, float w, float h, float sill, string size,
         Vector3 origin, Vector3 along, Vector3 up, Vector3 seat, float hand, bool parkHalfTurn,
-        bool parkFlat, float deck, int level, float steelHalf)
+        bool parkFlat, bool parkAwayFromSeat, float deck, int level, float steelHalf)
     {
         string Name(string part) => string.IsNullOrEmpty(prefix) ? part : prefix + "-" + part;
         var steel = new[] { 0.48f, 0.55f, 0.59f };
@@ -296,11 +303,12 @@ internal static partial class CalypsoLockGenerator
         var closed = origin + along * 0f + up * (closedBottom - deck + leafH * 0.5f)
             + seat * seatOff;
         var pivot = closed + along * (hand * (w * 0.5f));
+        var parkSeat = parkAwayFromSeat ? -seat : seat;
         var parked = parkFlat
             ? pivot + along * (hand * (leafW * 0.5f + HatchCatalog.LeafHalfT))
             : parkHalfTurn
-                ? pivot + along * (hand * HatchCatalog.LeafHalfT) - seat * (leafW * 0.5f + HatchCatalog.ParkClear)
-                : pivot + along * (hand * HatchCatalog.LeafHalfT) + seat * (leafW * 0.5f + HatchCatalog.ParkClear);
+                ? pivot + along * (hand * HatchCatalog.LeafHalfT) - parkSeat * (leafW * 0.5f + HatchCatalog.ParkClear)
+                : pivot + along * (hand * HatchCatalog.LeafHalfT) + parkSeat * (leafW * 0.5f + HatchCatalog.ParkClear);
         parked += up * rise;
 
         var leafHalf = parkFlat

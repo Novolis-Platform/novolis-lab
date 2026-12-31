@@ -459,7 +459,8 @@ internal static class CalypsoAcceptance
         Add("hatches on partition walls", interiorHatches.Count == 0 || onPartition >= interiorHatches.Count * 0.85f,
             $"onPartition={onPartition}/{interiorHatches.Count}");
         Add("passageway hatch frames (room doors)", doc.Entities.Count(e =>
-            e.Name?.StartsWith("outfit-hatch-jamb-", StringComparison.OrdinalIgnoreCase) == true) >= 8);
+            e.Name?.EndsWith("-jamb-hinge", StringComparison.OrdinalIgnoreCase) == true
+            || e.Name?.EndsWith("-jamb-latch", StringComparison.OrdinalIgnoreCase) == true) >= 64);
         // One-model: openings are BH/frame plate cutouts — not a second portal-bar forest.
         Add("no floating passage-portal bars",
             doc.Entities.Count(e => e.Name?.Contains("-passage-portal-", StringComparison.OrdinalIgnoreCase) == true) == 0);
@@ -920,6 +921,9 @@ internal static class CalypsoAcceptance
 
         foreach (var interior in CalypsoInteriorGeometryChecks.Evaluate(doc))
             Add($"interior geometry · {interior.Name}", interior.Ok, interior.Detail);
+
+        foreach (var hatch in CalypsoHatchGeometryChecks.Evaluate(doc))
+            Add($"hatch geometry · {hatch.Name}", hatch.Ok, hatch.Detail);
 
         foreach (var (name, ok, detail) in Visibility.HierarchyVisibilityAcceptance.Run())
             Add($"hierarchy visibility · {name}", ok, detail);

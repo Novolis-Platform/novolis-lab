@@ -207,7 +207,9 @@ internal static class StructuralRoleMap
         }
 
         if (name.StartsWith("outfit-AIRLOCK", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase))
+            || name.StartsWith("outfit-hatch-", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith("-jamb-hinge", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith("-jamb-latch", StringComparison.OrdinalIgnoreCase))
         {
             return (CadSystem.Closures, CadPartKind.AirlockStructure, PartFunction.Replaceable,
                 "Closure", "closures-airlock");

@@ -2865,12 +2865,12 @@ internal static partial class CalypsoLockGenerator
         foreach (var hatch in lockDoc.Hatches ?? [])
         {
             var id = hatch.Id ?? "";
-            // No floating jamb forest: PASS/HOLD are BH cutouts; D3 vacuum; D1/D2 airlock leaves.
-            // Keep frames for room↔corridor doors only.
+            // Slam and sliding modules now carry the live sill, jambs, and lintel.
+            // The old 100 mm outfit-hatch bars blocked the pallet lip and duplicated
+            // those frames. PASS openings stay unframed circulation cuts.
             if (string.Equals(hatch.To, "SPACE", StringComparison.OrdinalIgnoreCase)
-                || id.StartsWith("D3-", StringComparison.OrdinalIgnoreCase)
-                || id.StartsWith("D1-", StringComparison.OrdinalIgnoreCase)
-                || id.StartsWith("D2-", StringComparison.OrdinalIgnoreCase)
+                || HatchCatalog.IsSlam(id)
+                || HatchCatalog.IsSliding(id)
                 || id.StartsWith("PASS-", StringComparison.OrdinalIgnoreCase)
                 || id.StartsWith("HOLD-", StringComparison.OrdinalIgnoreCase))
                 continue;

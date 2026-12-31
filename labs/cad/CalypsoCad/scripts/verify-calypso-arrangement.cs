@@ -3,7 +3,10 @@
 // Static dimensional checks on emitted entities. No payload or pressure certification.
 #:property TargetFramework=net11.0
 #:property PublishAot=false
+#:package Novolis.Cad.Primitives@2027.0.*
 #:include ../Session/CalypsoInputs.cs
+#:include ../Structure/HatchCatalog.cs
+#:include ../Review/CalypsoHatchGeometryChecks.cs
 #:include ../Session/AccessInterlock.cs
 #:include ../Session/GoodsMotion.cs
 #:include ../Session/LockCycle.cs
@@ -19,11 +22,16 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using CalypsoCad.Session;
+using CalypsoCad.Review;
+using Novolis.Cad.Primitives;
 
 if (!CalypsoInputs.UsesArr002)
-    throw new InvalidOperationException("Set CALYPSO_VARIANT=arr-002 for these checks.");
+    throw new InvalidOperationException("Calypso arrangement checks require an accepted or arr-002 vessel selection.");
 var root = CalypsoInputs.Output;
 using var model = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "calypso.cadjson")));
+var cadDoc = JsonSerializer.Deserialize<CadDocument>(File.ReadAllBytes(Path.Combine(root, "calypso.cadjson")),
+    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+    ?? throw new InvalidOperationException("Failed to deserialize calypso.cadjson");
 using var hull = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Hull));
 using var ga = JsonDocument.Parse(File.ReadAllBytes(CalypsoInputs.Arrangement));
 var entities = model.RootElement.GetProperty("entities").EnumerateArray().ToArray();
@@ -689,52 +697,8 @@ foreach(var side in new[]{-1,1})
     var y=(level==0 ? 4.4f : 8f)+1.08f;
     Clearance(new Box($"ENG bridge connection {side} D{level}",new(side*3.96f,y,-11.75f),new(.35f,1.04f,1.05f)));
 }
-foreach(var (id,opening) in openings)
-{
-    var properties=opening.GetProperty("properties");
-    if(!properties.TryGetProperty("mechanism",out var kind)) continue;
-    if(kind.GetString()=="slam-shut")
-    {
-        var hinge=Point(properties.GetProperty("pivot"));
-        var closed=Point(properties.GetProperty("closedCenter"));
-        var rest=Point(properties.GetProperty("parkedCenter"));
-        var leaf=Part(id+"-swing-leaf");
-            var parkedHits = Hits(leaf with { Name = id+" parked" }, b=>b==leaf || HatchPart(b) || b.Name.StartsWith(id+"-") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("passage-sheet-"), wallsToo:false);
-            Check(parkedHits.Length==0, id+" parked", string.Join(", ", parkedHits.Take(8)));
-            var swingHits = Hits(new Box(id+" swing",leaf.C,leaf.H+new Vector3(.002f)), b=>b==leaf || HatchPart(b) || b.Name.StartsWith(id+"-") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("passage-sheet-"), wallsToo:false);
-            Check(swingHits.Length==0, id+" swing", string.Join(", ", swingHits.Take(8)));
-            var hatchGasket=Part(id+"-gasket");
-            var hingePin=Part(id+"-hinge-0-pin");
-            var seatOff=properties.GetProperty("seatOffM").GetSingle();
-            var openingCenter=opening.GetProperty("footprint").EnumerateArray().Select(Point).Aggregate(Vector3.Zero,(a,b)=>a+b)
-                / opening.GetProperty("footprint").GetArrayLength();
-            var closedPlan=new Vector3(closed.X-openingCenter.X,0,closed.Z-openingCenter.Z);
-            Check(Math.Abs(closedPlan.Length()-seatOff)<.003f && Math.Abs(Vector3.Distance(closed,hatchGasket.C)-(.026f+.002f))<.02f &&
-                Math.Abs(hingePin.C.Y-(closed.Y-leaf.H.Y+.18f))<.05f,
-                id+" closed leaf seats on the gasket", $"seat {closedPlan.Length():F3} m, gasket gap {Vector3.Distance(closed,hatchGasket.C):F3} m");
-    }
-    else
-    {
-        var normal=id.StartsWith("D2-") ? -Vector3.UnitZ : (id.EndsWith("-P") ? 1 : -1)*Vector3.UnitX;
-        var along=id.StartsWith("D2-") ? Vector3.UnitX : -Vector3.UnitZ;
-        foreach(var sign in new[]{-1,1})
-        {
-            var panel=Part(id+"-pressure-leaf-"+sign);
-            var offset=id.StartsWith("D1-") ? normal*-.020f : normal*.055f;
-            var slide=id.StartsWith("D1-") ? -Vector3.UnitZ : sign*along;
-            Clearance(new Box(panel.Name+" unseat",panel.C+offset/2,panel.H+Vector3.Abs(offset)/2),
-                b=>b==panel || HatchPart(b) || b.Name.Contains("-deck") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("bh-"));
-            var track=id.StartsWith("D1-") ? normal*-.025f : Vector3.Zero;
-            var slideBox=new Box(panel.Name+" slide",panel.C+offset+track+slide*.31f,panel.H+Vector3.Abs(track)+Vector3.Abs(slide)*.31f);
-            if(id.StartsWith("D1-"))
-            {
-                var slideHits=Hits(slideBox, b=>b==panel || b.Name.StartsWith(id+"-pressure-leaf-") || HatchPart(b) || b.Name.Contains("-deck") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("bh-") || b.Name.Contains("-threshold-"), wallsToo:false);
-                Check(slideHits.Length==0, slideBox.Name, string.Join(", ", slideHits.Take(8)));
-            }
-            else Clearance(slideBox, b=>b==panel || HatchPart(b) || b.Name.Contains("-deck") || b.Name.StartsWith("deck-sandwich-") || b.Name.StartsWith("bh-"));
-        }
-    }
-}
+foreach (var hatch in CalypsoHatchGeometryChecks.Evaluate(cadDoc))
+    Check(hatch.Ok, hatch.Name, hatch.Detail);
 // A compact steerable mover with the operator behind the upright tiller.
 // Bound every yaw angle by the diagonal of the combined plan rectangle.
 var study=ga.RootElement.GetProperty("operations").GetProperty("transportStudy");
@@ -770,10 +734,13 @@ var ratedDoors=openings.Where(pair=>pair.Value.GetProperty("properties").TryGetP
 var protection=study.GetProperty("hatchProtection");
 var pressure=protection.GetProperty("differentialKPa").GetSingle();
 var schedule=File.ReadAllText(Path.Combine(root,"docs","internals","CAL-INT-SCH-001.html"));
-Check(ratedDoors.Length==38 && schedule.Split("slam-shut").Length==33 && schedule.Split("opposed-sliding").Length==5 &&
-    schedule.Split("stacked-aft-sliding").Length==3 &&
+var slamScheduled=ratedDoors.Count(pair=>pair.Value.GetProperty("properties").GetProperty("mechanism").GetString()=="slam-shut");
+var opposedScheduled=ratedDoors.Count(pair=>pair.Value.GetProperty("properties").GetProperty("mechanism").GetString()=="opposed-sliding");
+var stackedScheduled=ratedDoors.Count(pair=>pair.Value.GetProperty("properties").GetProperty("mechanism").GetString()=="stacked-aft-sliding");
+Check(ratedDoors.Length==38 && slamScheduled==32 && opposedScheduled==4 && stackedScheduled==2 &&
     ratedDoors.All(pair=>schedule.Contains(pair.Key) && pair.Value.GetProperty("properties").GetProperty("retention")
-        .GetString()!.Contains("both directions")), "32 swinging and six sliding pressure boundaries scheduled");
+        .GetString()!.Contains("both directions")), "32 swinging and six sliding pressure boundaries scheduled",
+    $"slam={slamScheduled} opposed={opposedScheduled} stacked={stackedScheduled}");
 foreach(var group in ratedDoors.GroupBy(d=>d.Value.GetProperty("properties").GetProperty("seatToward").GetString()))
 {
     var doorsInZone=group.ToArray();
