@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>CalypsoInternalsCad</RootNamespace>
     <ApplicationTitle>Calypso Internals CAD</ApplicationTitle>
+    <!-- Rebuild against published Novolis.Avalonia.Cad studio APIs. -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
 

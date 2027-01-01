@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>CalypsoCad</RootNamespace>
     <ApplicationTitle>Calypso CAD</ApplicationTitle>
+    <!-- Rebuild against published Novolis.Avalonia.Cad studio APIs. -->
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
   <ItemGroup>
